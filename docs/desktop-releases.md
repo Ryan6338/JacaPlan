@@ -70,6 +70,8 @@ Instead of local signing, you can create a draft from a manual workflow run. Cre
 4. For initial distribution, give each user the executable for their platform from the public release page. Place it in a user-writable directory and name it `jacaplan` or `jacaplan.exe`. Set the executable bit on Unix. The detached updater signatures are separate from OS code signing and notarization. Follow your organisation’s platform approval process. Follow the [per-user setup guide](../manual/src/updates.md).
 5. Validate the next release using an older portable copy. Check that the version button highlights and opens the new release notes. Try a save and restart, then check that the new version is shown. On Windows the previous executable is kept alongside the installation with the suffix `.exe.jacaplan-previous`.
 
+Publishing a signed draft creates a lightweight tag. Its push starts a read-only tag check and skips the publish job. Only annotated tags from the local signing process can start publication. A `publish-v<version>` retry also requires an annotated tag.
+
 ## Verify the payload
 
 A binary is named `jacaplan-<version>-<os>-<arch>` with `.exe` appended on Windows. Its signature is the 64-byte Ed25519 signature in the adjacent `.sig` asset. The signed message is the exact filename, a line feed, the standard base64 SHA-256 digest of the executable, and a final line feed. This binds the update to the intended version and platform. The app ignores draft and prerelease versions and never installs an equal or older version.
