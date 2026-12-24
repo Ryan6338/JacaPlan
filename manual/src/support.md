@@ -1,0 +1,19 @@
+# Support and licences
+
+Select **?** beside the version number to open **About JacaPlan**. It shows the installed version and build date. Expand **Attributions**, **Fonts** or **Licences** to read the bundled notices offline. In **Licences**, type a dependency name to find its terms.
+
+Select **Report an issue** in the title bar to open a GitHub draft. On smaller windows, open the arrow beside **?** first. **Copy diagnostic information** in About copies only the version, available build details and target platform. Paste those details into the draft if they are useful.
+
+Use the [JacaPlan issue tracker](https://github.com/Ryan6338/JacaPlan/issues) for build, scheduling and documentation questions. Include the JacaPlan revision, operating system, smallest reproducible steps and a synthetic plan where possible.
+
+Send vulnerability details through the repository's private vulnerability reporting feature once enabled. If you already have a confidential way to reach a maintainer, ask for the reporting channel there. Keep credentials, personal information and work plans out of public reports.
+
+JacaPlan’s original source, examples and documentation are available under your choice of the [MIT License](licenses/LICENSE-MIT.txt) or the [Apache License 2.0](licenses/LICENSE-APACHE.txt). Copyright © 2026 Ryan Marple. Third-party source, fonts and manual assets retain their separate licences. See the source tree’s `NOTICE` and `ATTRIBUTION.md` for details.
+
+See [manual asset notices](site-notices.md) for licences and credits that accompany the generated site.
+
+## Warranty and liability
+
+JacaPlan is provided as is. To the extent permitted by applicable law, the copyright holders, maintainers, and contributors disclaim express and implied warranties and exclude liability for loss or damage arising from use of, inability to use, or reliance on JacaPlan or its outputs. Check schedules, calculations, and exports before relying on them.
+
+The applicable software licence governs its warranty and liability terms. This notice preserves any rights, remedies, guarantees, or liabilities that applicable law protects from exclusion or limitation.

@@ -1,0 +1,87 @@
+[workspace]
+members = ["crates/core", "crates/formats", "crates/mcp"]
+resolver = "3"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/Ryan6338/JacaPlan"
+
+[workspace.dependencies]
+chrono = { version = "0.4", features = ["serde"] }
+serde = { version = "1", features = ["derive", "rc"] }
+thiserror = "2"
+
+[package]
+name = "jacaplan"
+description = "Desktop project planner with Gantt charts, resource scheduling, cost tracking and offline reports"
+readme = "README.md"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+default-run = "jacaplan"
+
+[features]
+default = ["desktop"]
+shared-projects = ["desktop"]
+desktop = ["external-refresh", "dep:ring", "dep:semver", "dep:eframe", "dep:pulldown-cmark", "dep:egui-winit", "dep:wayland-client", "dep:wayland-protocols", "dep:image", "dep:rfd", "dep:ashpd", "dep:async-signal", "dep:futures-lite", "dep:tempfile", "dep:url", "dep:base64", "dep:getrandom", "dep:sha2", "dep:jacaplan-mcp", "dep:raw-window-handle", "dep:windows", "dep:windows-core"]
+external-refresh = ["dep:reqwest", "dep:serde"]
+
+[dependencies]
+jacaplan-core = { path = "crates/core" }
+jacaplan-formats = { path = "crates/formats" }
+jacaplan-mcp = { path = "crates/mcp", optional = true, default-features = false }
+chrono.workspace = true
+anyhow = "1"
+eframe = { version = "0.32.3", default-features = false, features = ["accesskit", "default_fonts", "glow", "wayland", "x11"], optional = true }
+pulldown-cmark = { version = "0.13", default-features = false, optional = true }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"], optional = true }
+rfd = { version = "0.15", optional = true }
+url = { version = "2", optional = true }
+
+base64 = { version = "0.22", optional = true }
+ring = { version = "0.17", optional = true }
+semver = { version = "1", optional = true }
+getrandom = { version = "0.3", optional = true }
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"], optional = true }
+serde = { workspace = true, optional = true }
+serde_json = "1"
+sha2 = { version = "0.11", optional = true }
+
+[dev-dependencies]
+accesskit_consumer = "0.28"
+tempfile = "3"
+
+[build-dependencies]
+cc = "1"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+async-signal = { version = "0.2", optional = true }
+egui-winit = { version = "0.32.3", default-features = false, features = ["clipboard", "wayland"], optional = true }
+wayland-client = { version = "0.31", features = ["system", "dlopen"], optional = true }
+wayland-protocols = { version = "0.32", features = ["client", "staging"], optional = true }
+ashpd = { version = "0.11", default-features = false, features = ["async-std"], optional = true }
+futures-lite = { version = "2", optional = true }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+raw-window-handle = { version = "0.6", optional = true }
+windows = { version = "0.61", features = ["Win32_System_Com", "Win32_UI_Shell_Common", "Win32_Graphics_Gdi", "Win32_UI_WindowsAndMessaging", "Win32_UI_Input_KeyboardAndMouse"], optional = true }
+windows-core = { version = "0.61", optional = true }
+
+[target.'cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))'.dependencies]
+tempfile = { version = "3", optional = true }
+
+[[bin]]
+name = "jacaplan"
+path = "src/main.rs"
+required-features = ["desktop"]
+
+[[bin]]
+name = "jacaplan-cli"
+path = "src/bin/jacaplan-cli.rs"
+
+[[bench]]
+name = "schedule_views"
+harness = false

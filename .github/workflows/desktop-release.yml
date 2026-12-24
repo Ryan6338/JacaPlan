@@ -1,0 +1,293 @@
+name: Build desktop release
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Commit SHA on main (at least 7 characters, blank for latest)
+        type: string
+        required: false
+      create_draft:
+        description: Sign the builds and create a draft GitHub release
+        type: boolean
+        default: false
+  push:
+    branches: ['release-v*', 'publish-v*']
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+# Independent build-only runs may target different commits on main.
+concurrency: jacaplan-desktop-release-${{ github.event_name == 'workflow_dispatch' && !inputs.create_draft && github.run_id || github.ref }}
+
+env:
+  RETENTION_DAYS: ${{ github.event_name == 'workflow_dispatch' && 14 || 3 }}
+
+jobs:
+  source:
+    if: >-
+      !github.event.repository.private &&
+      ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+       (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/release-v') &&
+        !github.event.deleted && vars.JACAPLAN_UPDATE_REPOSITORY == github.repository))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      commit: ${{ steps.select.outputs.commit }}
+      version: ${{ steps.select.outputs.version }}
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Select and verify the source commit
+        id: select
+        env:
+          REQUESTED_COMMIT: ${{ inputs.commit }}
+          CREATE_DRAFT: ${{ inputs.create_draft }}
+          UPDATE_REPOSITORY: ${{ vars.JACAPLAN_UPDATE_REPOSITORY }}
+        run: |
+          set -euo pipefail
+          revision="${REQUESTED_COMMIT:-$GITHUB_SHA}"
+          if [[ ! "$revision" =~ ^[0-9a-fA-F]{7,40}$ ]]; then
+            echo "::error::Enter a commit SHA of 7 to 40 hexadecimal characters."
+            exit 1
+          fi
+          commit=$(git rev-parse --verify "$revision^{commit}")
+          if [[ "$commit" != "${revision,,}"* ]] || ! git merge-base --is-ancestor "$commit" "$GITHUB_SHA"; then
+            echo "::error::The selected commit must be in the history of main at dispatch."
+            exit 1
+          fi
+          version=$(git show "$commit:Cargo.toml" | python3 -c 'import sys, tomllib; print(tomllib.load(sys.stdin.buffer)["workspace"]["package"]["version"])')
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if [[ "$GITHUB_EVENT_NAME" == "push" ]]; then
+            test "$GITHUB_REF_NAME" = "release-v$version"
+          elif [[ "$CREATE_DRAFT" == "true" ]]; then
+            if [[ "$UPDATE_REPOSITORY" != "$GITHUB_REPOSITORY" ]]; then
+              echo "::error::Set JACAPLAN_UPDATE_REPOSITORY to $GITHUB_REPOSITORY before signing."
+              exit 1
+            fi
+            if ! git diff --quiet "$GITHUB_SHA" "$commit" -- packaging/desktop-release.pub; then
+              echo "::error::The selected commit uses a different release key from main."
+              exit 1
+            fi
+          fi
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Building JacaPlan $version from $commit"
+
+  build:
+    needs: source
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            platform: linux-x86_64
+          - runner: ubuntu-24.04-arm
+            platform: linux-aarch64
+          - runner: windows-latest
+            platform: windows-x86_64.exe
+          - runner: macos-15
+            platform: macos-aarch64
+          - runner: macos-15-intel
+            platform: macos-x86_64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    env:
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+        with:
+          ref: ${{ needs.source.outputs.commit }}
+          persist-credentials: false
+      - name: Install desktop prerequisites
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libegl-dev libgl-dev libwayland-dev libxkbcommon-dev
+      - name: Build portable planner
+        shell: bash
+        env:
+          JACAPLAN_UPDATE_REPOSITORY: ${{ github.repository }}
+          JACAPLAN_GITHUB_ISSUE_URL: https://github.com/${{ github.repository }}/issues/new
+          PLATFORM: ${{ matrix.platform }}
+          BUILD_COMMIT: ${{ needs.source.outputs.commit }}
+          VERSION: ${{ needs.source.outputs.version }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$BUILD_COMMIT"
+          JACAPLAN_UPDATE_KEY="$(tr -d '\r\n' < packaging/desktop-release.pub)"
+          export JACAPLAN_UPDATE_KEY
+          test -n "$JACAPLAN_UPDATE_KEY"
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          if [[ "$PLATFORM" == "linux-x86_64" ]]; then
+            python3 scripts/desktop-licences.py --check
+          fi
+          cargo test --locked --bin jacaplan -- updates:: about:: markdown:: crash_report:: titlebar
+          cargo build --release --locked --bin jacaplan
+          suffix=""
+          if [[ "$RUNNER_OS" == "Windows" ]]; then suffix=".exe"; fi
+          mkdir -p dist
+          cp "target/release/jacaplan$suffix" "dist/jacaplan-$VERSION-$PLATFORM"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: planner-${{ matrix.platform }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: ${{ env.RETENTION_DAYS }}
+
+  digests:
+    needs: [source, build]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          pattern: planner-*
+          path: dist
+          merge-multiple: true
+      - name: Record SHA-256 digests for local signing
+        working-directory: dist
+        env:
+          BUILD_COMMIT: ${{ needs.source.outputs.commit }}
+          VERSION: ${{ needs.source.outputs.version }}
+        run: |
+          set -euo pipefail
+          binaries=(jacaplan-"$VERSION"-*)
+          test "${#binaries[@]}" -eq 5
+          sha256sum "${binaries[@]}" | tee SHA256SUMS
+          {
+            echo "### JacaPlan $VERSION"
+            echo "Build $GITHUB_RUN_ID from [$BUILD_COMMIT]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$BUILD_COMMIT)"
+            echo
+            sed 's/^/    /' SHA256SUMS
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: checksums-${{ needs.source.outputs.commit }}
+          path: dist/SHA256SUMS
+          if-no-files-found: error
+          retention-days: ${{ env.RETENTION_DAYS }}
+
+  publish:
+    if: >-
+      vars.JACAPLAN_UPDATE_REPOSITORY == github.repository &&
+      !github.event.repository.private &&
+      github.event_name == 'push' && !github.event.deleted &&
+      (github.ref_type == 'tag' || startsWith(github.ref, 'refs/heads/publish-v'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    concurrency: jacaplan-publish
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+        with:
+          # Checking out a tag directly can replace its annotation with the
+          # peeled commit SHA. Fetch all tags while checking out main instead.
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify the release tag and retrieve the reviewed build
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME#publish-}"
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          ref="refs/tags/$tag"
+          git rev-parse --verify "$ref^{tag}"
+          commit=$(git rev-parse --verify "$ref^{commit}")
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then test "$commit" = "$GITHUB_SHA"; fi
+          git merge-base --is-ancestor "$commit" origin/main
+          git checkout --detach "$commit"
+          git for-each-ref --format='%(contents:body)' "$ref" > signatures.json
+          run=$(GITHUB_REF_NAME="$tag" python3 scripts/release-tag.py check signatures.json)
+          # A dispatch records main's tip as head_sha, even for an older selection.
+          IFS=$'\t' read -r event branch sha < <(
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq '
+              select(.conclusion == "success" and .path == ".github/workflows/desktop-release.yml")
+              | [.event, .head_branch, .head_sha] | @tsv'
+          )
+          if [[ "$event" == "workflow_dispatch" ]]; then
+            test "$branch" = main
+            git merge-base --is-ancestor "$commit" "$sha"
+            gh run download "$run" --name "checksums-$commit" --dir "$RUNNER_TEMP/reviewed"
+          else
+            test "$event" = push
+            test "$branch" = "release-$tag"
+            test "$(git rev-parse "$sha^{tree}")" = "$(git rev-parse HEAD^{tree})"
+          fi
+          echo "event=$event" >> "$GITHUB_OUTPUT"
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          run-id: ${{ steps.source.outputs.run }}
+          github-token: ${{ github.token }}
+          pattern: planner-*
+          path: dist
+          merge-multiple: true
+      - name: Match the selected commit's checksums
+        if: steps.source.outputs.event == 'workflow_dispatch'
+        working-directory: dist
+        run: sha256sum jacaplan-* | cmp - "$RUNNER_TEMP/reviewed/SHA256SUMS"
+      - name: Verify all five signed executables
+        env:
+          RELEASE_TAG: ${{ steps.source.outputs.tag }}
+        run: GITHUB_REF_NAME="$RELEASE_TAG" python3 scripts/release-tag.py verify signatures.json dist
+      - name: Publish a stable release with the verified assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.source.outputs.tag }}
+        run: |
+          set -euo pipefail
+          gh release create "$RELEASE_TAG" dist/* --verify-tag --draft \
+            --title "JacaPlan $RELEASE_TAG" --notes-file notes.md
+          gh release edit "$RELEASE_TAG" --draft=false --latest
+          gh api "repos/$GITHUB_REPOSITORY/releases/latest" > latest.json
+          python3 scripts/release-tag.py confirm latest.json dist
+
+  draft:
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&
+      inputs.create_draft && vars.JACAPLAN_UPDATE_REPOSITORY == github.repository
+    needs: [source, digests]
+    runs-on: ubuntu-24.04
+    environment: desktop-release
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      BUILD_COMMIT: ${{ needs.source.outputs.commit }}
+      VERSION: ${{ needs.source.outputs.version }}
+    steps:
+      # Only the signing scripts from the dispatch revision receive the secret.
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          pattern: planner-*
+          path: dist
+          merge-multiple: true
+      - name: Sign all five executables
+        env:
+          JACAPLAN_UPDATE_SIGNING_KEY: ${{ secrets.JACAPLAN_UPDATE_SIGNING_KEY }}
+        run: |
+          JACAPLAN_UPDATE_KEY="$(tr -d '\r\n' < packaging/desktop-release.pub)"
+          export JACAPLAN_UPDATE_KEY
+          python3 scripts/sign-updates.py dist "$VERSION"
+      - name: Create a draft for review
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v$VERSION" dist/* --draft --target "$BUILD_COMMIT" \
+            --title "JacaPlan v$VERSION" --generate-notes

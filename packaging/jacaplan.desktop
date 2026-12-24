@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=JacaPlan
+GenericName=Project Scheduler
+Comment=Plan schedules with a task grid and Gantt chart
+Exec=jacaplan %f
+Terminal=false
+Categories=Office;ProjectManagement;
+MimeType=application/x-jacaplan;
+StartupWMClass=jacaplan

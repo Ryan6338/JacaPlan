@@ -1,0 +1,167 @@
+use super::*;
+
+/// Each line contributes to exactly one stage until it is rolled up.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct Costs {
+    pub scheduled: Price,
+    pub committed: Price,
+    pub actual: Price,
+}
+
+impl Costs {
+    pub(super) fn leaf(status: Status, price: Price) -> Self {
+        let mut costs = Self::default();
+        *match status {
+            Status::ToOrder => &mut costs.scheduled,
+            Status::Ordered => &mut costs.committed,
+            Status::Received => &mut costs.actual,
+        } = price;
+        costs
+    }
+
+    pub(super) fn add(&mut self, other: Self, quantity: u32) -> Result<(), PlanError> {
+        for (dest, part) in [
+            (&mut self.scheduled, other.scheduled),
+            (&mut self.committed, other.committed),
+            (&mut self.actual, other.actual),
+        ] {
+            dest.cents = part
+                .cents
+                .checked_mul(quantity.into())
+                .and_then(|cost| dest.cents.checked_add(cost))
+                .ok_or_else(overflow)?;
+            dest.estimated |= part.estimated;
+        }
+        self.scheduled
+            .cents
+            .checked_add(self.committed.cents)
+            .and_then(|sum| sum.checked_add(self.actual.cents))
+            .ok_or_else(overflow)?;
+        Ok(())
+    }
+
+    pub fn forecast(self) -> Price {
+        Price {
+            cents: self.scheduled.cents + self.committed.cents + self.actual.cents,
+            estimated: self.scheduled.estimated
+                || self.committed.estimated
+                || self.actual.estimated,
+        }
+    }
+
+    /// By value. A zero-value BOM has no percentage denominator.
+    pub fn progress(self, received_only: bool) -> String {
+        let total = self.forecast().cents;
+        let value = self.actual.cents
+            + if received_only {
+                0
+            } else {
+                self.committed.cents
+            };
+        if total == 0 {
+            return "—".into();
+        }
+        if value == total {
+            return "100%".into();
+        }
+        if value == 0 {
+            return "0%".into();
+        }
+        let percent = 100.0 * value as f64 / total as f64;
+        if percent >= 99.95 {
+            return ">99.9%".into();
+        }
+        if percent < 0.05 {
+            return "<0.1%".into();
+        }
+        let text = format!("{percent:.1}");
+        format!("{}%", text.trim_end_matches(".0"))
+    }
+}
+
+fn overflow() -> PlanError {
+    invalid("The assembly price exceeds the supported range.")
+}
+
+/// Per-line budgets are keyed by stable IDs. The dated project budget includes
+/// ancestor quantities and survives reordering, removal and price changes.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+pub struct Budget {
+    pub lines: BTreeMap<ItemId, Price>,
+    pub total: Price,
+    pub daily: BTreeMap<NaiveDate, Price>,
+}
+
+impl Budget {
+    pub(crate) fn capture(forecast: &Forecast) -> Self {
+        Self {
+            lines: forecast
+                .costs
+                .iter()
+                .map(|(&id, cost)| (id, cost.forecast()))
+                .collect(),
+            total: forecast.total_price,
+            daily: forecast
+                .daily
+                .iter()
+                .map(|(&date, cost)| (date, cost.forecast()))
+                .collect(),
+        }
+    }
+
+    pub(crate) fn valid(&self, book: &Book, other_cost: u128) -> bool {
+        self.lines.len() <= MAX_TASKS
+            && self.lines.iter().all(|(id, line)| {
+                (1..=book.last_id).contains(&id.0) && line.cents <= self.total.cents
+            })
+            && self.daily.keys().copied().all(valid_date)
+            && self
+                .daily
+                .values()
+                .try_fold(0_u128, |sum, price| sum.checked_add(price.cents))
+                == Some(self.total.cents)
+            && self.total.cents.checked_add(other_cost).is_some()
+    }
+}
+
+impl Book {
+    /// Use the same effective quantities in project cash flow and price simulation.
+    pub(crate) fn visit_project_costs(
+        &self,
+        mut visit: impl FnMut(&Item, Price) -> Result<(), PlanError>,
+    ) -> Result<(), PlanError> {
+        let mut parents = Vec::new();
+        for (index, item) in self.items().iter().enumerate() {
+            parents.truncate(item.depth);
+            if self.is_summary(index) {
+                parents.push(item.details.quantity);
+                continue;
+            }
+            let d = &item.details;
+            let mut price = Price {
+                cents: u128::from(d.price_cents) * u128::from(d.quantity),
+                estimated: d.price_estimated,
+            };
+            for &qty in &parents {
+                price.cents = price
+                    .cents
+                    .checked_mul(u128::from(qty))
+                    .ok_or_else(overflow)?;
+            }
+            visit(item, price)?;
+        }
+        Ok(())
+    }
+}
+
+impl Forecast {
+    pub(super) fn distribute(&mut self, book: &Book) -> Result<(), PlanError> {
+        book.visit_project_costs(|item, price| {
+            let day = self.cost_dates[&item.id];
+            self.daily
+                .entry(day)
+                .or_default()
+                .add(Costs::leaf(item.details.status(), price), 1)
+        })
+    }
+}

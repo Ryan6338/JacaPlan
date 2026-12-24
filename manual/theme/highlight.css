@@ -1,0 +1,50 @@
+.hljs {
+    display: block;
+    color: #203a3b;
+    background: #f2f7f6;
+}
+
+.hljs-comment,
+.hljs-quote {
+    color: #526664;
+}
+
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-section,
+.hljs-title,
+.hljs-name {
+    color: #68438a;
+    font-weight: 600;
+}
+
+.hljs-string,
+.hljs-attribute,
+.hljs-regexp,
+.hljs-link {
+    color: #126052;
+}
+
+.hljs-number,
+.hljs-literal,
+.hljs-built_in,
+.hljs-symbol,
+.hljs-meta {
+    color: #904727;
+}
+
+.hljs-addition {
+    background: #dceee5;
+}
+
+.hljs-deletion {
+    background: #f8e2e0;
+}
+
+.hljs-emphasis {
+    font-style: italic;
+}
+
+.hljs-strong {
+    font-weight: 700;
+}

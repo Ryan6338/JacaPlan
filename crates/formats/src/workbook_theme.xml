@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="JacaPlan">
+  <a:themeElements>
+    <a:clrScheme name="JacaPlan">
+      <a:dk1><a:srgbClr val="20242B"/></a:dk1>
+      <a:lt1><a:srgbClr val="FFFFFF"/></a:lt1>
+      <a:dk2><a:srgbClr val="363C49"/></a:dk2>
+      <a:lt2><a:srgbClr val="F1F4F5"/></a:lt2>
+      <a:accent1><a:srgbClr val="186C63"/></a:accent1>
+      <a:accent2><a:srgbClr val="7057A5"/></a:accent2>
+      <a:accent3><a:srgbClr val="A5452F"/></a:accent3>
+      <a:accent4><a:srgbClr val="3F6393"/></a:accent4>
+      <a:accent5><a:srgbClr val="526A39"/></a:accent5>
+      <a:accent6><a:srgbClr val="855D30"/></a:accent6>
+      <a:hlink><a:srgbClr val="235A9F"/></a:hlink>
+      <a:folHlink><a:srgbClr val="68468D"/></a:folHlink>
+    </a:clrScheme>
+    <a:fontScheme name="JacaPlan">
+      <a:majorFont>
+        <a:latin typeface="Liberation Sans"/>
+        <a:ea typeface=""/>
+        <a:cs typeface=""/>
+      </a:majorFont>
+      <a:minorFont>
+        <a:latin typeface="Liberation Sans"/>
+        <a:ea typeface=""/>
+        <a:cs typeface=""/>
+      </a:minorFont>
+    </a:fontScheme>
+    <a:fmtScheme name="JacaPlan">
+      <a:fillStyleLst>
+        <a:solidFill><a:schemeClr val="phClr"/></a:solidFill>
+        <a:solidFill><a:schemeClr val="phClr"><a:tint val="40000"/></a:schemeClr></a:solidFill>
+        <a:solidFill><a:schemeClr val="phClr"><a:tint val="70000"/></a:schemeClr></a:solidFill>
+      </a:fillStyleLst>
+      <a:lnStyleLst>
+        <a:ln w="6350"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln>
+        <a:ln w="12700"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln>
+        <a:ln w="19050"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln>
+      </a:lnStyleLst>
+      <a:effectStyleLst>
+        <a:effectStyle><a:effectLst/></a:effectStyle>
+        <a:effectStyle><a:effectLst/></a:effectStyle>
+        <a:effectStyle><a:effectLst/></a:effectStyle>
+      </a:effectStyleLst>
+      <a:bgFillStyleLst>
+        <a:solidFill><a:schemeClr val="phClr"/></a:solidFill>
+        <a:solidFill><a:schemeClr val="phClr"><a:tint val="85000"/></a:schemeClr></a:solidFill>
+        <a:solidFill><a:schemeClr val="phClr"><a:tint val="95000"/></a:schemeClr></a:solidFill>
+      </a:bgFillStyleLst>
+    </a:fmtScheme>
+  </a:themeElements>
+</a:theme>

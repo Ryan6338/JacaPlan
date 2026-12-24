@@ -1,0 +1,18 @@
+[book]
+title = "JacaPlan Manual"
+description = "Plan, track and share schedules with JacaPlan."
+language = "en"
+src = "manual/src"
+
+[build]
+build-dir = "book-output"
+create-missing = false
+
+[output.html]
+theme = "manual/theme"
+git-repository-url = "https://github.com/Ryan6338/JacaPlan"
+no-section-label = true
+input-404 = "404.md"
+
+[output.html.search]
+enable = true

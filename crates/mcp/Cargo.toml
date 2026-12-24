@@ -1,0 +1,39 @@
+[package]
+name = "jacaplan-mcp"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[features]
+default = ["stdio-server"]
+stdio-server = ["dep:rmcp", "dep:tokio", "dep:jacaplan-formats", "dep:thiserror"]
+
+[[bin]]
+name = "jacaplan-mcp"
+path = "src/main.rs"
+required-features = ["stdio-server"]
+
+[[test]]
+name = "stdio"
+required-features = ["stdio-server"]
+
+[dev-dependencies]
+jacaplan-formats = { path = "../formats" }
+
+[dependencies]
+anyhow = "1"
+base64 = "0.23"
+chrono.workspace = true
+getrandom = "0.3"
+hmac = "0.12"
+jacaplan-core = { path = "../core" }
+jacaplan-formats = { path = "../formats", optional = true }
+rmcp = { version = "3.12.1", optional = true, default-features = false, features = ["server", "macros", "schemars", "transport-io"] }
+schemars = "1"
+serde.workspace = true
+serde_json = "1"
+sha2 = "0.10"
+tempfile = "3"
+thiserror = { workspace = true, optional = true }
+tokio = { version = "1", optional = true, features = ["macros", "rt-multi-thread"] }

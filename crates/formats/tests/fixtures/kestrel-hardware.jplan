@@ -1,0 +1,906 @@
+{
+  "version": 1,
+  "plan": {
+    "name": "Kestrel hardware follow-on",
+    "start": "2026-06-08",
+    "calendar": {
+      "working_week": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        false,
+        false
+      ],
+      "holidays": {}
+    },
+    "tasks": [
+      {
+        "id": 1,
+        "name": "Characterize motor bench",
+        "depth": 0,
+        "duration_minutes": 180,
+        "predecessors": []
+      },
+      {
+        "id": 2,
+        "name": "Review controller board",
+        "depth": 0,
+        "duration_minutes": 1920,
+        "predecessors": [
+          1
+        ]
+      },
+      {
+        "id": 3,
+        "name": "Release enclosure drawing",
+        "depth": 0,
+        "duration_minutes": 960,
+        "predecessors": []
+      },
+      {
+        "id": 4,
+        "name": "Machine and deliver enclosure",
+        "depth": 0,
+        "duration_minutes": 960,
+        "predecessors": [
+          3
+        ]
+      },
+      {
+        "id": 5,
+        "name": "Qualify firmware revision",
+        "depth": 0,
+        "duration_minutes": 3360,
+        "predecessors": []
+      },
+      {
+        "id": 6,
+        "name": "EVT build commitment",
+        "depth": 0,
+        "duration_minutes": 0,
+        "predecessors": [
+          2,
+          4,
+          5
+        ]
+      },
+      {
+        "id": 7,
+        "name": "Assemble EVT units",
+        "depth": 0,
+        "duration_minutes": 480,
+        "predecessors": [
+          6
+        ]
+      },
+      {
+        "id": 8,
+        "name": "Configure chamber instruments",
+        "depth": 0,
+        "duration_minutes": 180,
+        "predecessors": [
+          7
+        ]
+      },
+      {
+        "id": 9,
+        "name": "48-hour enclosure soak",
+        "depth": 0,
+        "duration_minutes": 2880,
+        "duration_basis": "elapsed",
+        "predecessors": [
+          8
+        ]
+      },
+      {
+        "id": 10,
+        "name": "EVT design review",
+        "depth": 0,
+        "duration_minutes": 0,
+        "predecessors": [
+          9
+        ]
+      }
+    ],
+    "next_id": 11,
+    "resources": {
+      "pool": {
+        "1": {
+          "id": 1,
+          "name": "Environmental chamber",
+          "kind": "work",
+          "group": "",
+          "material_label": "",
+          "max_units": 10000,
+          "standard_rate": 0,
+          "cost_per_use": 0,
+          "calendar": null,
+          "planning": {
+            "capacity_class": "facility",
+            "base_calendar": null,
+            "calendar": {
+              "week": [
+                [
+                  {
+                    "start": 0,
+                    "finish": 1440
+                  }
+                ],
+                [
+                  {
+                    "start": 0,
+                    "finish": 1440
+                  }
+                ],
+                [
+                  {
+                    "start": 0,
+                    "finish": 1440
+                  }
+                ],
+                [
+                  {
+                    "start": 0,
+                    "finish": 1440
+                  }
+                ],
+                [
+                  {
+                    "start": 0,
+                    "finish": 1440
+                  }
+                ],
+                [
+                  {
+                    "start": 0,
+                    "finish": 1440
+                  }
+                ],
+                [
+                  {
+                    "start": 0,
+                    "finish": 1440
+                  }
+                ]
+              ],
+              "exceptions": []
+            },
+            "capacity": [
+              {
+                "from": "2026-06-22",
+                "through": "2026-06-23",
+                "units": 0
+              }
+            ],
+            "overtime_rate": 0,
+            "accrual": "prorated",
+            "rates": {}
+          }
+        },
+        "2": {
+          "id": 2,
+          "name": "Chamber technician",
+          "kind": "work",
+          "group": "",
+          "material_label": "",
+          "max_units": 10000,
+          "standard_rate": 0,
+          "cost_per_use": 0,
+          "calendar": null
+        }
+      },
+      "tasks": {
+        "1": {
+          "task_type": "fixed_units",
+          "effort_driven": false,
+          "work": null,
+          "assignments": {},
+          "planning": {
+            "calendar": null,
+            "ignore_resource_calendar": false,
+            "priority": 500,
+            "manual_start": null,
+            "manual_finish": null,
+            "splits": [],
+            "actual_start": "2026-06-08T08:00:00",
+            "actual_finish": "2026-06-08T11:00:00",
+            "remaining_duration": null,
+            "percent_complete": 100,
+            "assignments": {}
+          }
+        },
+        "8": {
+          "task_type": "fixed_units",
+          "effort_driven": false,
+          "work": null,
+          "assignments": {
+            "2": {
+              "work_units": 10000
+            }
+          }
+        },
+        "9": {
+          "task_type": "fixed_units",
+          "effort_driven": false,
+          "work": null,
+          "assignments": {},
+          "planning": {
+            "facility_reservations": {
+              "1": {
+                "units": 1,
+                "length": 2880,
+                "contiguous": true
+              }
+            },
+            "calendar": null,
+            "ignore_resource_calendar": false,
+            "priority": 500,
+            "manual_start": null,
+            "manual_finish": null,
+            "splits": [],
+            "actual_start": null,
+            "actual_finish": null,
+            "remaining_duration": null,
+            "percent_complete": null,
+            "assignments": {}
+          }
+        }
+      },
+      "next_id": 3,
+      "leveled": false,
+      "currency": "USD",
+      "calendars": {},
+      "project_calendar": null,
+      "status_date": null,
+      "reschedule_remaining": false,
+      "leveling": {
+        "scope": "all",
+        "within_slack": false,
+        "split": false,
+        "independent": false,
+        "include_proposed": false,
+        "interval": "minute",
+        "order": "priority",
+        "from": null,
+        "through": null
+      }
+    },
+    "baseline": {
+      "saved_on": "2026-06-08",
+      "finish": "2026-06-20T11:00:00",
+      "currency": "USD",
+      "work": 180,
+      "cost": "0",
+      "periods": [
+        {
+          "start": "2026-06-18T00:00:00",
+          "finish": "2026-06-19T00:00:00",
+          "unit": 2,
+          "amount": {
+            "work": 180
+          }
+        }
+      ],
+      "tasks": {
+        "1": {
+          "start": "2026-06-08T08:00:00",
+          "finish": "2026-06-08T11:00:00",
+          "duration": 180,
+          "work": 0,
+          "cost": "0",
+          "splits": []
+        },
+        "2": {
+          "start": "2026-06-08T11:00:00",
+          "finish": "2026-06-12T11:00:00",
+          "duration": 1920,
+          "work": 0,
+          "cost": "0",
+          "splits": []
+        },
+        "3": {
+          "start": "2026-06-08T08:00:00",
+          "finish": "2026-06-09T17:00:00",
+          "duration": 960,
+          "work": 0,
+          "cost": "0",
+          "splits": []
+        },
+        "4": {
+          "start": "2026-06-10T08:00:00",
+          "finish": "2026-06-11T17:00:00",
+          "duration": 960,
+          "work": 0,
+          "cost": "0",
+          "splits": []
+        },
+        "5": {
+          "start": "2026-06-08T08:00:00",
+          "finish": "2026-06-16T17:00:00",
+          "duration": 3360,
+          "work": 0,
+          "cost": "0",
+          "splits": []
+        },
+        "6": {
+          "start": "2026-06-16T17:00:00",
+          "finish": "2026-06-16T17:00:00",
+          "duration": 0,
+          "work": 0,
+          "cost": "0",
+          "splits": []
+        },
+        "7": {
+          "start": "2026-06-17T08:00:00",
+          "finish": "2026-06-17T17:00:00",
+          "duration": 480,
+          "work": 0,
+          "cost": "0",
+          "splits": []
+        },
+        "8": {
+          "start": "2026-06-18T08:00:00",
+          "finish": "2026-06-18T11:00:00",
+          "duration": 180,
+          "work": 180,
+          "cost": "0",
+          "periods": [
+            {
+              "start": "2026-06-18T00:00:00",
+              "finish": "2026-06-19T00:00:00",
+              "unit": 2,
+              "amount": {
+                "work": 180
+              }
+            }
+          ],
+          "splits": []
+        },
+        "9": {
+          "start": "2026-06-18T11:00:00",
+          "finish": "2026-06-20T11:00:00",
+          "duration": 2880,
+          "duration_basis": "elapsed",
+          "work": 0,
+          "cost": "0",
+          "splits": []
+        },
+        "10": {
+          "start": "2026-06-20T11:00:00",
+          "finish": "2026-06-20T11:00:00",
+          "duration": 0,
+          "work": 0,
+          "cost": "0",
+          "splits": []
+        }
+      },
+      "resources": {
+        "2": {
+          "work": 180,
+          "cost": "0",
+          "periods": [
+            {
+              "start": "2026-06-18T00:00:00",
+              "finish": "2026-06-19T00:00:00",
+              "unit": 2,
+              "amount": {
+                "work": 180
+              }
+            }
+          ]
+        }
+      },
+      "assignments": {
+        "8": {
+          "2": {
+            "start": "2026-06-18T08:00:00",
+            "finish": "2026-06-18T11:00:00",
+            "usage": {
+              "work": 180,
+              "cost": "0",
+              "periods": [
+                {
+                  "start": "2026-06-18T00:00:00",
+                  "finish": "2026-06-19T00:00:00",
+                  "unit": 2,
+                  "amount": {
+                    "work": 180
+                  }
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "project_records": {
+      "entries": {
+        "1": {
+          "title": "Prototype enclosures",
+          "owner": "Supply lead",
+          "due": "2026-06-11",
+          "details": "Standard supplier working calendar. The tracked lot is only partly accepted.",
+          "tasks": [
+            3,
+            4
+          ],
+          "kind": {
+            "type": "supplier",
+            "supplier": "Synthetic enclosure supplier",
+            "reference": "EVT enclosure lot",
+            "promises": [],
+            "received": null,
+            "acceptance": null,
+            "flow": {
+              "required": 8,
+              "ordered": 8,
+              "released_on": null,
+              "ordered_on": "2026-06-08",
+              "fabrication_on": null,
+              "shipped_on": null,
+              "quoted_lead_time": null,
+              "forecast_delivery": "2026-06-11",
+              "alternative": "",
+              "anchors": {
+                "release": 3,
+                "fabrication": 4
+              },
+              "events": [
+                {
+                  "date": "2026-06-11",
+                  "lot": "EVT lot A",
+                  "result": {
+                    "kind": "receipt",
+                    "quantity": 4
+                  }
+                },
+                {
+                  "date": "2026-06-12",
+                  "lot": "EVT lot A",
+                  "result": {
+                    "kind": "inspection",
+                    "accepted": 3,
+                    "rejected": 1,
+                    "inspector": "Incoming inspection"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "criteria": [],
+      "closure": null,
+      "next_id": 2
+    },
+    "engineering": {
+      "artefacts": {
+        "4": {
+          "title": "Controller PCB",
+          "reference": {
+            "source": "Synthetic design archive",
+            "object": "pcb",
+            "url": "https://example.invalid/kestrel/pcb/PCB-C",
+            "revision": "PCB-C",
+            "observation": null
+          },
+          "archived": false
+        },
+        "5": {
+          "title": "Enclosure CAD",
+          "reference": {
+            "source": "Synthetic design archive",
+            "object": "cad",
+            "url": "https://example.invalid/kestrel/cad/M-2",
+            "revision": "M-2",
+            "observation": null
+          },
+          "archived": false
+        },
+        "6": {
+          "title": "Controller firmware",
+          "reference": {
+            "source": "Synthetic design archive",
+            "object": "firmware",
+            "url": "https://example.invalid/kestrel/firmware/FW-7",
+            "revision": "FW-7",
+            "observation": null
+          },
+          "archived": false
+        }
+      },
+      "outcomes": {
+        "1": {
+          "title": "Demonstrate stable enclosure",
+          "learning_objective": "Measure controller stability under soak",
+          "completion_criteria": "Approve the scoped chamber report"
+        }
+      },
+      "releases": {
+        "2": {
+          "title": "EVT handoff",
+          "phase": "Prototype"
+        }
+      },
+      "gates": {
+        "3": {
+          "definition": {
+            "title": "EVT design review",
+            "milestone": 10,
+            "reviewer": "Design reviewer",
+            "stage": "EVT",
+            "outcome": 1,
+            "release": 2,
+            "criteria": {
+              "1": {
+                "title": "Qualified chamber results",
+                "owner": "Test lead",
+                "phase": "exit",
+                "mandatory": true,
+                "state": "unknown",
+                "evidence": []
+              }
+            }
+          }
+        }
+      },
+      "configurations": {
+        "7": {
+          "manifest": {
+            "title": "Kestrel EVT assembly",
+            "owner": "Configuration lead",
+            "revision": "EVT-C",
+            "entries": {
+              "Controller PCB": {
+                "kind": "pcb",
+                "required": true,
+                "pin": {
+                  "artefact": 4,
+                  "assurance": "version_label"
+                }
+              },
+              "Controller firmware": {
+                "kind": "firmware",
+                "required": true,
+                "pin": {
+                  "artefact": 6,
+                  "assurance": "version_label"
+                }
+              },
+              "Enclosure CAD": {
+                "kind": "mechanical",
+                "required": true,
+                "pin": {
+                  "artefact": 5,
+                  "assurance": "version_label"
+                }
+              }
+            }
+          },
+          "predecessor": null,
+          "release": {
+            "released": "2026-06-08",
+            "released_by": "Design reviewer",
+            "entries": {
+              "Controller PCB": {
+                "kind": "pcb",
+                "required": true,
+                "source": {
+                  "pin": {
+                    "artefact": 4,
+                    "assurance": "version_label"
+                  },
+                  "title": "Controller PCB",
+                  "reference": {
+                    "source": "Synthetic design archive",
+                    "object": "pcb",
+                    "url": "https://example.invalid/kestrel/pcb/PCB-C",
+                    "revision": "PCB-C",
+                    "observation": null
+                  }
+                }
+              },
+              "Controller firmware": {
+                "kind": "firmware",
+                "required": true,
+                "source": {
+                  "pin": {
+                    "artefact": 6,
+                    "assurance": "version_label"
+                  },
+                  "title": "Controller firmware",
+                  "reference": {
+                    "source": "Synthetic design archive",
+                    "object": "firmware",
+                    "url": "https://example.invalid/kestrel/firmware/FW-7",
+                    "revision": "FW-7",
+                    "observation": null
+                  }
+                }
+              },
+              "Enclosure CAD": {
+                "kind": "mechanical",
+                "required": true,
+                "source": {
+                  "pin": {
+                    "artefact": 5,
+                    "assurance": "version_label"
+                  },
+                  "title": "Enclosure CAD",
+                  "reference": {
+                    "source": "Synthetic design archive",
+                    "object": "cad",
+                    "url": "https://example.invalid/kestrel/cad/M-2",
+                    "revision": "M-2",
+                    "observation": null
+                  }
+                }
+              }
+            },
+            "exceptions": {}
+          }
+        }
+      },
+      "builds": {
+        "8": {
+          "planned": {
+            "title": "EVT controller build",
+            "owner": "Build lead",
+            "objective": "Confirm enclosure fit and controller stability",
+            "milestone": 6,
+            "configuration": 7,
+            "quantity": 8,
+            "minimum": 4,
+            "prerequisites": {
+              "Accepted assembly fit evidence": {
+                "kind": "evidence",
+                "task": 2,
+                "review": null
+              }
+            },
+            "materials": {
+              "1": {
+                "per_unit": 1,
+                "spares": 0,
+                "yield_percent": 100,
+                "reserved": 3
+              }
+            }
+          },
+          "actual": null
+        }
+      },
+      "requirements": {
+        "9": {
+          "key": "PCB",
+          "current": 10,
+          "retirement": null
+        },
+        "11": {
+          "key": "THERMAL",
+          "current": 12,
+          "retirement": null
+        },
+        "13": {
+          "key": "FIT",
+          "current": 14,
+          "retirement": null
+        }
+      },
+      "requirement_revisions": {
+        "10": {
+          "requirement": 9,
+          "previous": null,
+          "definition": {
+            "revision": "1",
+            "statement": "Verify controller continuity",
+            "owner": "Test lead",
+            "rationale": "Prototype readiness evidence",
+            "source": null,
+            "status": "active",
+            "verification": "test"
+          }
+        },
+        "12": {
+          "requirement": 11,
+          "previous": null,
+          "definition": {
+            "revision": "1",
+            "statement": "Verify enclosure stability during soak",
+            "owner": "Test lead",
+            "rationale": "Prototype readiness evidence",
+            "source": null,
+            "status": "active",
+            "verification": "test"
+          }
+        },
+        "14": {
+          "requirement": 13,
+          "previous": null,
+          "definition": {
+            "revision": "1",
+            "statement": "Verify assembly fit",
+            "owner": "Test lead",
+            "rationale": "Prototype readiness evidence",
+            "source": null,
+            "status": "active",
+            "verification": "test"
+          }
+        }
+      },
+      "verification_activities": {
+        "15": {
+          "title": "Continuity inspection",
+          "owner": "Test lead",
+          "scope": {
+            "requirement": 10,
+            "configuration": 7,
+            "build": null
+          },
+          "method": "test",
+          "task": 2,
+          "procedure": null
+        },
+        "16": {
+          "title": "Chamber stability test",
+          "owner": "Test lead",
+          "scope": {
+            "requirement": 12,
+            "configuration": 7,
+            "build": null
+          },
+          "method": "test",
+          "task": 9,
+          "procedure": null
+        }
+      },
+      "verification_runs": {
+        "17": {
+          "activity": 15,
+          "recorded": "2026-06-12",
+          "reviewer": "Test lead",
+          "outcome": {
+            "kind": "passed"
+          },
+          "evidence": [
+            {
+              "label": "Archived continuity sheet",
+              "url": "https://example.invalid/kestrel/continuity",
+              "observation": {
+                "checked": "2026-06-12",
+                "available": false
+              }
+            }
+          ],
+          "design": [
+            4,
+            5,
+            6
+          ]
+        },
+        "18": {
+          "activity": 16,
+          "recorded": "2026-06-12",
+          "reviewer": "Test lead",
+          "outcome": {
+            "kind": "passed"
+          },
+          "evidence": [
+            {
+              "label": "Archived chamber trial",
+              "url": "https://example.invalid/kestrel/chamber-trial",
+              "observation": {
+                "checked": "2026-06-12",
+                "available": true
+              }
+            }
+          ],
+          "design": [
+            4,
+            5,
+            6
+          ]
+        }
+      },
+      "relationships": [
+        {
+          "from": {
+            "type": "backlog",
+            "id": 1
+          },
+          "kind": "contributes_to",
+          "to": {
+            "type": "outcome",
+            "id": 1
+          }
+        },
+        {
+          "from": {
+            "type": "outcome",
+            "id": 1
+          },
+          "kind": "required_for",
+          "to": {
+            "type": "release",
+            "id": 2
+          }
+        },
+        {
+          "from": {
+            "type": "requirement",
+            "id": 10
+          },
+          "kind": "allocated_to",
+          "to": {
+            "type": "artefact",
+            "id": 4
+          }
+        },
+        {
+          "from": {
+            "type": "requirement",
+            "id": 10
+          },
+          "kind": "targets",
+          "to": {
+            "type": "task",
+            "id": 6
+          }
+        },
+        {
+          "from": {
+            "type": "requirement",
+            "id": 12
+          },
+          "kind": "allocated_to",
+          "to": {
+            "type": "artefact",
+            "id": 5
+          }
+        },
+        {
+          "from": {
+            "type": "requirement",
+            "id": 12
+          },
+          "kind": "targets",
+          "to": {
+            "type": "task",
+            "id": 6
+          }
+        },
+        {
+          "from": {
+            "type": "requirement",
+            "id": 14
+          },
+          "kind": "targets",
+          "to": {
+            "type": "task",
+            "id": 6
+          }
+        }
+      ],
+      "next_id": 19
+    },
+    "backlog": {
+      "blocks": [],
+      "items": [
+        {
+          "id": 1,
+          "details": {
+            "title": "Review stability data",
+            "status": "ready",
+            "owner": null,
+            "remaining": null,
+            "completed": 0
+          },
+          "block": null
+        }
+      ],
+      "next_id": 2
+    }
+  }
+}

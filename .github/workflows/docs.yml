@@ -1,0 +1,79 @@
+name: Manual
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: Deploy the verified manual from main
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# Queue publishing runs before they build so an older build cannot deploy last.
+# Keep verification-only runs in a separate group.
+concurrency:
+  group: github-pages-${{ github.ref }}-${{ github.event_name == 'push' || inputs.deploy }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+        with:
+          persist-credentials: false
+      - name: Install mdBook 0.5.3
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/mdbook.tar.gz"
+          mkdir -p "$RUNNER_TEMP/mdbook-bin"
+          curl --fail --silent --show-error --location \
+            'https://github.com/rust-lang/mdBook/releases/download/v0.5.3/mdbook-v0.5.3-x86_64-unknown-linux-gnu.tar.gz' \
+            --output "$archive"
+          printf '%s  %s\n' 'e2fd508a4fac06cbaa9f88b97d27bdc3b55a08946304ca845879fe26a3699e11' "$archive" | sha256sum --check
+          tar -xzf "$archive" -C "$RUNNER_TEMP/mdbook-bin" mdbook
+          echo "$RUNNER_TEMP/mdbook-bin" >> "$GITHUB_PATH"
+      - name: Build and verify manual
+        shell: bash
+        env:
+          REPO_NAME: ${{ github.event.repository.name }}
+          REPO_OWNER: ${{ github.repository_owner }}
+        run: |
+          set -euo pipefail
+          mount="/$REPO_NAME/"
+          if [[ "${REPO_NAME,,}" == "${REPO_OWNER,,}.github.io" ]]; then
+            mount="/"
+          fi
+          mdbook --version
+          mdbook test
+          MDBOOK_OUTPUT__HTML__SITE_URL="$mount" mdbook build
+          python3 scripts/check-manual.py book-output --mount "$mount"
+      - name: Upload verified HTML
+        if: &publish >-
+          github.ref == 'refs/heads/main' &&
+          ((github.event_name == 'push' && !github.event.deleted) || inputs.deploy)
+        uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4.0.0
+        with:
+          path: book-output
+
+  deploy:
+    if: *publish
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy verified manual
+        id: deployment
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5

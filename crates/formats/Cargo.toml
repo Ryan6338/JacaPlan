@@ -1,0 +1,32 @@
+[package]
+name = "jacaplan-formats"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+ab_glyph = "0.2"
+flate2 = "1"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+jacaplan-core = { path = "../core" }
+chrono.workspace = true
+serde.workspace = true
+anyhow = "1"
+same-file = "1"
+serde_json = "1"
+sha2 = "0.11"
+thiserror.workspace = true
+roxmltree = "0.21"
+pdf-writer = "0.15"
+epaint_default_fonts = "0.32.3"
+ttf-parser = "0.25"
+
+tempfile = "3"
+csv = "1.4"
+rust_xlsxwriter = "0.107"
+zip = { version = "9.1", default-features = false }
+calamine = { version = "0.40", features = ["chrono"] }
+
+[target.'cfg(any(target_os = "linux", target_os = "macos"))'.dependencies]
+rustix = { version = "1.1.6", features = ["fs"] }

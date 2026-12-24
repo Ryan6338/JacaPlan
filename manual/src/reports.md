@@ -1,0 +1,17 @@
+# Reports and templates
+
+Open **Reports** and choose **New report…**. Start with a delivery, capacity or budget preset, or choose a blank page. Check its title, status date, table scope, chart measures and baseline before sharing. New presets are editable. Preview the layout after changing page setup, chart series or filters, then export the report as PDF.
+
+A report is saved in the native plan. Use **Organizer…** to copy a report from another plan. A copied report still needs the receiving plan to have the fields, baseline and data the report expects. Use **File → Export → Project template…** for a reusable project starting point. Use **File → New from template…** to check which plan data was copied.
+
+If a report is empty, confirm that its filters match the current rows and that its date range includes planned or actual work. Check saved settings before creating a replacement.
+
+## Review procurement and the project budget
+
+Under **Budget review**, choose **Procurement overview** for forecast, saved budget, variance, the three purchasing stages and value-weighted progress. The chart compares cumulative forecast, baseline and actual purchases. Set the baseline slot on each comparison card and chart when using a numbered baseline. The default is the first slot.
+
+**Cost overview** includes the BOM in the project forecast. Project actuals include received purchases. Project remaining cost includes both scheduled and committed purchases. Project scheduled cost is the full forecast across all stages. The phase table, task and resource reports, work progress and earned value remain specific to tasks and resources. Enter each purchase in the BOM only once and avoid duplicating the amount in a task fixed cost or resource assignment.
+
+Page two of a new **Cash flow** report compares the project forecast with its baseline and shows procurement by period. With a project-wide cash flow chart selected, choose **Costs → Whole project**, **Procurement only** or **Excluding procurement**. Use two charts with the latter two choices for a split view. Planned purchases appear on their planned order date or calculated release date. As orders and receipts are entered, the live forecast moves to the applicable date. The baseline stays on the dates captured. Actual chart values respect the report status date.
+
+After saving a lead time simulation, add **Procurement availability** to show P50, P80 and P90 delivery dates in a report. Rerun and save after changes to the schedule or risk inputs.
