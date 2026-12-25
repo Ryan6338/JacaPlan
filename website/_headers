@@ -1,0 +1,17 @@
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), geolocation=(), microphone=(), payment=(), usb=()
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src https://api.github.com/repos/Ryan6338/JacaPlan/releases/latest; base-uri 'none'; frame-ancestors 'none'; form-action 'none'
+
+https://jacaplan.com/*
+  Strict-Transport-Security: max-age=604800
+
+https://jacaplan.pages.dev/*
+  X-Robots-Tag: noindex
+
+/samples/*
+  Content-Type: application/octet-stream
+  Content-Disposition: attachment
+  X-Robots-Tag: noindex
