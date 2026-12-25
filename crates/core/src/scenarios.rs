@@ -270,7 +270,7 @@ impl Comparison {
         let start = |schedule: &Schedule| schedule.start.map(|point| point.datetime());
         let scheduled_cost = |plan: &Plan, schedule: &Schedule| Cost {
             currency: plan.resources.currency.clone(),
-            cents: schedule.resources.total_cost.to_string(),
+            cents: schedule.project_cost().to_string(),
         };
         let mut milestones = Vec::new();
         let previous: BTreeMap<_, _> = current.rows.iter().map(|row| (row.task, row)).collect();

@@ -203,12 +203,14 @@ impl Column {
                 let Some(saved) = plan.baseline_at(slot) else {
                     return String::new();
                 };
-                let Some(budget) = &saved.procurement else {
-                    return String::new();
-                };
-                let price = id.map_or(budget.total, |id| {
-                    budget.lines.get(&id).copied().unwrap_or_default()
-                });
+                let price = saved
+                    .procurement
+                    .as_ref()
+                    .map_or_else(Default::default, |budget| {
+                        id.map_or(budget.total, |id| {
+                            budget.lines.get(&id).copied().unwrap_or_default()
+                        })
+                    });
                 if self == Self::Baseline {
                     return price_text(price, &saved.currency);
                 }

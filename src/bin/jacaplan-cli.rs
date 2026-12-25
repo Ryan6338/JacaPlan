@@ -341,8 +341,8 @@ fn run() -> Result<()> {
             println!(
                 "{} | Forecast cost {} | Actual cost {}",
                 plan.name,
-                money(schedule.total_cost),
-                money(schedule.actual_cost)
+                money(session.schedule().project_cost()),
+                money(session.schedule().project_actual_cost())
             );
             for (&id, resource) in &plan.resources.pool {
                 println!("#{id} {} | {}", resource.name, resource.kind);

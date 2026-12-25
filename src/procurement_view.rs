@@ -285,20 +285,23 @@ impl App {
                 count(Status::Received)
             ));
             ui.separator();
-            if items.is_empty() {
+            if let Some(saved) = self.session.plan().baseline_at(self.baseline_slot) {
+                ui.weak(format!(
+                    "{} · Project {} · Procurement {}",
+                    jacaplan_core::baseline_name(self.baseline_slot),
+                    crate::resources::money(saved.usage.cost, &saved.currency),
+                    grid::price_text(
+                        saved
+                            .procurement
+                            .as_ref()
+                            .map_or_else(Default::default, |budget| budget.total),
+                        &saved.currency
+                    )
+                ));
+            } else if items.is_empty() {
                 ui.weak("Add an item, then indent its components to build an assembly.");
             } else {
-                if let Some(saved) = self.session.plan().baseline_at(self.baseline_slot)
-                    && let Some(budget) = &saved.procurement
-                {
-                    ui.weak(format!(
-                        "{} · {}",
-                        jacaplan_core::baseline_name(self.baseline_slot),
-                        grid::price_text(budget.total, &saved.currency)
-                    ));
-                } else {
-                    ui.weak("Type to edit a cell. Double-click an item for details.");
-                }
+                ui.weak("Type to edit a cell. Double-click an item for details.");
             }
         });
         ui.add_space(5.0);

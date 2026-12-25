@@ -290,8 +290,8 @@ impl IndicatorField {
                             .ok()?,
                     ))
                 }
-                Self::Cost => cost_value(schedule.resources.total_cost),
-                Self::ActualCost => cost_value(schedule.resources.actual_cost),
+                Self::Cost => cost_value(schedule.project_cost()),
+                Self::ActualCost => cost_value(schedule.project_actual_cost()),
                 Self::BaselineCost => cost_value(plan.baseline.as_ref()?.usage.cost),
                 Self::BaselineStart => plan
                     .baseline

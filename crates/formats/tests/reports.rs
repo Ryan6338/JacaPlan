@@ -2524,6 +2524,8 @@ fn procurement_metrics_and_baselines_round_trip_and_xml_discloses_omissions() {
     assert_eq!(value(ReportMetric::RemainingCost), "USD 75.00");
     assert_eq!(value(ReportMetric::ProcurementCommitted), "USD 75.00");
     assert_eq!(value(ReportMetric::ProcurementScheduled), "USD 0.00");
+    assert_eq!(value(ReportMetric::ProjectBudget), "USD 100.00");
+    assert_eq!(value(ReportMetric::ProjectVariance), "USD 0.00");
     assert_eq!(value(ReportMetric::ProcurementBaseline), "USD 100.00");
     assert_eq!(value(ReportMetric::ProcurementVariance), "USD 0.00");
     assert_eq!(value(ReportMetric::Purchased), "100%");

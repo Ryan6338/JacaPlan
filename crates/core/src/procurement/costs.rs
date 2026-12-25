@@ -90,11 +90,67 @@ pub struct Budget {
     pub lines: BTreeMap<ItemId, Price>,
     pub total: Price,
     pub daily: BTreeMap<NaiveDate, Price>,
+    /// Older budgets have only line prices and aggregate cash flow. Keep the
+    /// original leaf allocations independent of later changes to the BOM.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub purchases: BTreeMap<ItemId, SavedPurchase>,
+}
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+pub struct SavedPurchase {
+    #[serde(with = "crate::rules::decimal")]
+    pub cost: u128,
+    pub cost_date: NaiveDate,
+    pub start: chrono::NaiveDateTime,
+    pub finish: chrono::NaiveDateTime,
+    pub duration: TaskDuration,
 }
 
 impl Budget {
-    pub(crate) fn capture(forecast: &Forecast) -> Self {
-        Self {
+    pub(crate) fn capture(plan: &crate::Plan, forecast: &Forecast) -> Result<Self, PlanError> {
+        let calendar = Timetable::from_epoch(plan, NaiveDate::from_ymd_opt(1, 1, 1).unwrap());
+        let mut purchases = BTreeMap::new();
+        plan.procurement.visit_project_costs(|item, price| {
+            let d = &item.details;
+            let finish = forecast.available[&item.id].datetime();
+            // Back up from the scheduled arrival to the first minute of
+            // the wait, skipping non-working time for working durations.
+            let (start, duration) = if let Some(received) = d.received_date {
+                let start = d.ordered_date.unwrap_or(received).and_time(NaiveTime::MIN);
+                (
+                    start,
+                    TaskDuration {
+                        length: crate::WorkDuration::from_minutes(
+                            (finish - start).num_minutes() as u64
+                        ),
+                        basis: crate::DurationBasis::Elapsed,
+                        estimated: None,
+                    },
+                )
+            } else {
+                let end = calendar.minute(finish);
+                let minutes = d.lead_time.length.minutes();
+                let start = if d.lead_time.basis.is_working() {
+                    calendar.shift(end, -(minutes as i64))?
+                } else {
+                    end.checked_sub(minutes).ok_or(PlanError::DateRange)?
+                };
+                (calendar.point(start)?.datetime(), d.lead_time)
+            };
+            purchases.insert(
+                item.id,
+                SavedPurchase {
+                    cost: price.cents,
+                    cost_date: forecast.cost_dates[&item.id],
+                    start,
+                    finish,
+                    duration,
+                },
+            );
+            Ok(())
+        })?;
+        Ok(Self {
+            purchases,
             lines: forecast
                 .costs
                 .iter()
@@ -106,11 +162,12 @@ impl Budget {
                 .iter()
                 .map(|(&date, cost)| (date, cost.forecast()))
                 .collect(),
-        }
+        })
     }
 
-    pub(crate) fn valid(&self, book: &Book, other_cost: u128) -> bool {
+    pub(crate) fn valid(&self, book: &Book, project_cost: u128) -> bool {
         self.lines.len() <= MAX_TASKS
+            && self.valid_purchases()
             && self.lines.iter().all(|(id, line)| {
                 (1..=book.last_id).contains(&id.0) && line.cents <= self.total.cents
             })
@@ -120,13 +177,42 @@ impl Budget {
                 .values()
                 .try_fold(0_u128, |sum, price| sum.checked_add(price.cents))
                 == Some(self.total.cents)
-            && self.total.cents.checked_add(other_cost).is_some()
+            && self.total.cents <= project_cost
+    }
+
+    fn valid_purchases(&self) -> bool {
+        if self.purchases.is_empty() {
+            return true;
+        }
+        let mut daily = BTreeMap::<NaiveDate, u128>::new();
+        for (id, purchase) in &self.purchases {
+            if !self.lines.contains_key(id)
+                || !crate::rules::valid_minute(purchase.start)
+                || !crate::rules::valid_minute(purchase.finish)
+                || purchase.finish < purchase.start
+                || purchase.duration.length.minutes()
+                    > (purchase.finish - purchase.start).num_minutes() as u64
+            {
+                return false;
+            }
+            let amount = daily.entry(purchase.cost_date).or_default();
+            let Some(total) = amount.checked_add(purchase.cost) else {
+                return false;
+            };
+            *amount = total;
+        }
+        daily.len() == self.daily.len()
+            && daily.iter().all(|(date, &cost)| {
+                self.daily
+                    .get(date)
+                    .is_some_and(|price| price.cents == cost)
+            })
     }
 }
 
 impl Book {
-    /// Use the same effective quantities in project cash flow and price simulation.
-    pub(crate) fn visit_project_costs(
+    /// Visit each purchase once with all assembly quantities included, as in project cash flow.
+    pub fn visit_project_costs(
         &self,
         mut visit: impl FnMut(&Item, Price) -> Result<(), PlanError>,
     ) -> Result<(), PlanError> {

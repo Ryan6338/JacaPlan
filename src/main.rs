@@ -2139,6 +2139,12 @@ impl App {
                         .weak(),
                 );
             }
+            if let Some(saved) = baseline {
+                ui.label(format!(
+                    "Project budget {}",
+                    resources::money(saved.usage.cost, &saved.currency)
+                ));
+            }
             let can_compare = self.session.plan().baselines().nth(1).is_some();
             if self.session.plan().baselines().next().is_some() {
                 if menu::check(ui, &mut self.tracking, "Tracking Gantt").changed() {
@@ -2159,7 +2165,7 @@ impl App {
                 }
                 menu::divider(ui);
             }
-            if self.view == ScheduleView::Procurement {
+            if !self.session.plan().procurement.is_empty() {
                 ui.weak("A project baseline includes tasks, resources and procurement.");
             }
             let set = if exists {

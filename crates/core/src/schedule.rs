@@ -369,6 +369,15 @@ fn validate_scope(plan: &Plan, local_rows: usize) -> Result<HashMap<TaskId, usiz
 }
 
 impl Schedule {
+    /// Forecast for the entire project. Calculation checks this sum for overflow.
+    pub fn project_cost(&self) -> u128 {
+        self.resources.total_cost + self.procurement.total_price.cents
+    }
+
+    pub fn project_actual_cost(&self) -> u128 {
+        self.resources.actual_cost + self.procurement.total_costs.actual.cents
+    }
+
     pub fn calculate(plan: &Plan) -> Result<Self, PlanError> {
         if !plan.external_links.entries.is_empty() {
             return crate::master::calculate_standalone(plan);

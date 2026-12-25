@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, HashMap, btree_map::Entry};
 
 mod costs;
-pub use costs::{Budget, Costs};
+pub use costs::{Budget, Costs, SavedPurchase};
 
 #[cfg(test)]
 mod tests;
