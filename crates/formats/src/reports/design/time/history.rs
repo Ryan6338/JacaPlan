@@ -91,10 +91,15 @@ impl History {
         data: ReportTimeData,
         scope: ReportCostScope,
     ) -> Self {
-        let scope = if matches!(subject, Subject::Project) && data == ReportTimeData::CashFlow {
-            scope
-        } else {
-            ReportCostScope::ExcludingProcurement
+        let scope = match (subject, data) {
+            (Subject::Project, ReportTimeData::CashFlow) => scope,
+            (
+                Subject::Project,
+                ReportTimeData::EarnedValue
+                | ReportTimeData::EarnedVariance
+                | ReportTimeData::EarnedIndices,
+            ) => ReportCostScope::Combined,
+            _ => ReportCostScope::ExcludingProcurement,
         };
         let purchases_only = scope == ReportCostScope::Procurement;
         let plan = report.plan;
@@ -285,16 +290,16 @@ impl SavedHistory {
         baseline: &Baseline,
         scope: ReportCostScope,
     ) -> Option<Self> {
-        let combined;
+        let scoped;
         let (usage, first, last): (&BaselineUsage, Option<NaiveDateTime>, Option<NaiveDateTime>) =
             match subject {
-                Subject::Project if scope != ReportCostScope::ExcludingProcurement => {
-                    combined = baseline.project_cost_usage(scope)?;
+                Subject::Project if scope != ReportCostScope::Combined => {
+                    scoped = baseline.project_cost_usage(scope)?;
                     if scope == ReportCostScope::Procurement {
-                        (&combined, None, None)
+                        (&scoped, None, None)
                     } else {
                         (
-                            &combined,
+                            &scoped,
                             baseline.tasks.values().filter_map(|task| task.start).min(),
                             baseline.finish,
                         )

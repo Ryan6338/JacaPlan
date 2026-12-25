@@ -46,7 +46,11 @@ impl BaselineTask {
 }
 
 impl Baseline {
-    pub(crate) fn capture(plan: &Plan, schedule: &Schedule, saved_on: NaiveDate) -> Self {
+    pub(crate) fn capture(
+        plan: &Plan,
+        schedule: &Schedule,
+        saved_on: NaiveDate,
+    ) -> Result<Self, PlanError> {
         let mut tasks = schedule
             .rows
             .iter()
@@ -86,7 +90,7 @@ impl Baseline {
                 );
             }
         }
-        Self {
+        let mut saved = Self {
             saved_on: Some(saved_on),
             finish: schedule.finish.map(|point| point.datetime()),
             currency: plan.resources.currency.clone(),
@@ -107,7 +111,8 @@ impl Baseline {
             resources,
             assignments,
             procurement: (!plan.procurement.is_empty())
-                .then(|| crate::procurement::Budget::capture(&schedule.procurement)),
+                .then(|| crate::procurement::Budget::capture(plan, &schedule.procurement))
+                .transpose()?,
             report_budget: (!plan.report_budget.is_empty()).then(|| plan.report_budget.clone()),
             fixed_costs: schedule
                 .resources
@@ -115,34 +120,82 @@ impl Baseline {
                 .iter()
                 .map(|(&task, row)| (task, capture_fixed_cost(plan, task, row)))
                 .collect(),
-        }
+        };
+        saved.include_purchases()?;
+        Ok(saved)
     }
 
-    /// Keep purchase costs separate from task/resource usage and earned value.
+    /// Called on task-only totals at capture, selected-task rollup, or legacy file load.
+    pub(crate) fn include_purchases(&mut self) -> Result<(), PlanError> {
+        let Some(budget) = &self.procurement else {
+            return Ok(());
+        };
+        let mut project = Totals {
+            cost: self.usage.cost,
+            work: self.usage.work.minutes(),
+            periods: std::mem::take(&mut self.usage.periods),
+            ..Default::default()
+        };
+        project.add(Totals {
+            cost: budget.total.cents,
+            periods: budget.periods(),
+            ..Default::default()
+        })?;
+        self.usage = project.usage()?;
+        // A procurement-only project has no task finish. Match the scheduler's
+        // risk forecast by using the last saved delivery in that case.
+        if self.finish.is_none() {
+            self.finish = budget.purchases.values().map(|row| row.finish).max();
+        }
+        Ok(())
+    }
+
+    /// Project usage is inclusive. Derive narrower report scopes from its
+    /// saved breakdown, never from today's prices or task links.
     pub fn project_cost_usage(
         &self,
         scope: crate::report::ReportCostScope,
     ) -> Option<BaselineUsage> {
         use crate::report::ReportCostScope::*;
-        let mut usage = match scope {
-            Procurement => BaselineUsage::default(),
-            Combined | ExcludingProcurement => self.usage.clone(),
-        };
-        if scope == Procurement && self.procurement.is_none() {
-            return None;
+        match scope {
+            Combined => Some(self.usage.clone()),
+            Procurement => {
+                let Some(budget) = &self.procurement else {
+                    // Purchases added after the baseline have a zero budget.
+                    return Some(BaselineUsage::default());
+                };
+                Some(BaselineUsage {
+                    cost: budget.total.cents,
+                    periods: budget.periods(),
+                    ..Default::default()
+                })
+            }
+            ExcludingProcurement => {
+                let mut usage = self.usage.clone();
+                if let Some(budget) = &self.procurement {
+                    usage.cost = usage.cost.checked_sub(budget.total.cents)?;
+                    let mut purchases = budget.periods().into_iter().peekable();
+                    for period in &mut usage.periods {
+                        if let BaselineAmount::Cost(cost) = &mut period.amount
+                            && let Some(purchase) = purchases.peek()
+                            && (period.start, period.finish, period.unit)
+                                == (purchase.start, purchase.finish, purchase.unit)
+                            && let BaselineAmount::Cost(amount) = purchase.amount
+                        {
+                            *cost = cost.checked_sub(amount)?;
+                            purchases.next();
+                        }
+                    }
+                    if purchases.next().is_some() {
+                        return None;
+                    }
+                    usage
+                        .periods
+                        .retain(|p| p.amount != BaselineAmount::Cost(0));
+                }
+                Some(usage)
+            }
         }
-        if scope != ExcludingProcurement
-            && let Some(saved) = &self.procurement
-        {
-            usage.cost = usage.cost.checked_add(saved.total.cents)?;
-            usage.periods.extend(daily_periods(
-                saved
-                    .daily
-                    .iter()
-                    .map(|(&date, price)| (date, WorkDuration::ZERO, price.cents)),
-            ));
-        }
-        Some(usage)
     }
 
     pub fn assignment(&self, task: TaskId, resource: ResourceId) -> Option<&BaselineAssignment> {
@@ -272,6 +325,16 @@ fn capture_assignment(row: &AssignmentTiming) -> BaselineAssignment {
                     .map(|(&date, value)| (date, value.work, value.cost)),
             ),
         },
+    }
+}
+
+impl crate::procurement::Budget {
+    fn periods(&self) -> Vec<BaselinePeriod> {
+        daily_periods(
+            self.daily
+                .iter()
+                .map(|(&day, price)| (day, WorkDuration::ZERO, price.cents)),
+        )
     }
 }
 
@@ -581,6 +644,7 @@ pub(crate) fn capture_selected(
         if first_capture || rollup.to_all_summaries {
             saved.finish = project.finish;
             saved.usage = project.usage()?;
+            saved.include_purchases()?;
         }
     }
     saved.saved_on = Some(saved_on);

@@ -905,9 +905,8 @@ impl<'a> ReportData<'a> {
     }
 
     fn project_costs(&self) -> [u128; 3] {
-        let purchases = self.schedule.procurement.total_costs;
-        let total = self.schedule.resources.total_cost + purchases.forecast().cents;
-        let actual = self.schedule.resources.actual_cost + purchases.actual.cents;
+        let total = self.schedule.project_cost();
+        let actual = self.schedule.project_actual_cost();
         [total, actual, total.saturating_sub(actual)]
     }
 
@@ -957,11 +956,14 @@ impl<'a> ReportData<'a> {
                     metric,
                     ReportMetric::ProjectBudget | ReportMetric::ProjectVariance
                 );
-                if !project && saved.procurement.is_none() {
-                    return "—".into();
-                }
-                let budget = saved.procurement.as_ref().map_or(0, |b| b.total.cents)
-                    + if project { saved.usage.cost } else { 0 };
+                let budget = if project {
+                    saved.usage.cost
+                } else {
+                    saved
+                        .procurement
+                        .as_ref()
+                        .map_or(0, |budget| budget.total.cents)
+                };
                 if matches!(
                     metric,
                     ReportMetric::ProjectBudget | ReportMetric::ProcurementBaseline

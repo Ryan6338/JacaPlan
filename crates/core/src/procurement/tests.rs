@@ -966,3 +966,115 @@ fn price_risk_uses_nested_quantities_freezes_receipts_and_keeps_schedule_draws()
     edit(&mut s, Edit::Remove(ItemId(2)));
     assert!(s.plan().schedule_risk.prices.is_empty());
 }
+
+#[test]
+fn one_project_baseline_includes_purchases_once_through_rollup_and_reload() {
+    use crate::{Accrual, BaselineAmount, BaselineRollup, FixedCost, report::ReportCostScope};
+    let mut s = session();
+    let start = s.plan().start;
+    let fixed = |cents| Command::SetFixedCost {
+        task: TaskId(1),
+        cost: FixedCost {
+            cents,
+            accrual: Accrual::Start,
+        },
+    };
+    s.execute(fixed(5000)).unwrap();
+    let mut item = part("Shared bearing", "1d", &[], &[2, 3]);
+    item.quantity = 2;
+    item.price_cents = 600;
+    add(&mut s, item.clone());
+    s.execute(Command::CaptureBaseline(start)).unwrap();
+    s.execute(Command::CaptureBaselineSlot {
+        slot: 7,
+        saved_on: start,
+    })
+    .unwrap();
+    let saved = s.plan().baseline_at(7).unwrap();
+    assert_eq!(saved.usage.cost, 6200);
+    assert_eq!(saved.usage.periods.len(), 1);
+    assert_eq!(saved.usage.periods[0].amount, BaselineAmount::Cost(6200));
+    assert_eq!(saved.tasks[&TaskId(1)].usage.cost, 5000);
+    assert_eq!(saved.tasks[&TaskId(2)].usage.cost, 0);
+    assert_eq!(saved.tasks[&TaskId(3)].usage.cost, 0);
+    for (scope, cents) in [
+        (ReportCostScope::Combined, 6200),
+        (ReportCostScope::Procurement, 1200),
+        (ReportCostScope::ExcludingProcurement, 5000),
+    ] {
+        let usage = saved.project_cost_usage(scope).unwrap();
+        assert_eq!(usage.cost, cents);
+        assert_eq!(usage.totals_for(start, 1).1, Some(cents));
+    }
+    item.price_cents = 800;
+    item.ordered_date = Some(start.succ_opt().unwrap());
+    edit(
+        &mut s,
+        Edit::Update {
+            id: ItemId(1),
+            details: item,
+        },
+    );
+    s.execute(fixed(7000)).unwrap();
+    assert_eq!(s.schedule().project_cost(), 8600);
+    for _ in 0..2 {
+        s.execute(Command::CaptureTaskBaselines {
+            slot: 7,
+            saved_on: start.succ_opt().unwrap(),
+            tasks: [TaskId(1)].into(),
+            rollup: BaselineRollup {
+                to_all_summaries: true,
+                from_subtasks: false,
+            },
+        })
+        .unwrap();
+        let saved = s.plan().baseline_at(7).unwrap();
+        assert_eq!(saved.usage.cost, 8200);
+        assert_eq!(saved.usage.totals_for(start, 1).1, Some(8200));
+        assert_eq!(
+            saved.usage.totals_for(start.succ_opt().unwrap(), 1).1,
+            Some(0)
+        );
+        let data = serde_json::to_vec(s.plan()).unwrap();
+        let reopened: Plan = serde_json::from_slice(&data).unwrap();
+        assert_eq!(&reopened, s.plan());
+        s = Session::new(reopened).unwrap();
+    }
+    s.execute(Command::ClearBaselineSlot(7)).unwrap();
+    assert!(s.plan().baseline_at(7).is_none());
+    assert_eq!(s.plan().baseline_at(0).unwrap().usage.cost, 6200);
+    s.execute(Command::Undo).unwrap();
+    assert_eq!(s.plan().baseline_at(7).unwrap().usage.cost, 8200);
+}
+
+#[test]
+fn project_earns_the_original_purchase_price_once_on_receipt() {
+    let mut s = session();
+    let date = |day| NaiveDate::from_ymd_opt(2026, 1, day).unwrap();
+    let mut item = part("Shared component", "1d", &[], &[2, 3]);
+    item.price_cents = 900;
+    item.quantity = 2;
+    add(&mut s, item.clone());
+    s.execute(Command::CaptureBaseline(date(9))).unwrap();
+    item.price_cents = 1200;
+    item.received_date = Some(date(14));
+    edit(
+        &mut s,
+        Edit::Update {
+            id: ItemId(1),
+            details: item,
+        },
+    );
+    let report = |day| crate::EarnedValueReport::calculate(s.plan(), s.schedule(), date(day), 0);
+    let before = report(13);
+    assert_eq!(before.project.budget, Some(1800));
+    assert_eq!(before.project.planned, Some(1800));
+    assert_eq!(before.project.actual, Some(0));
+    assert_eq!(before.project.earned, Some(0));
+    let after = report(14);
+    assert_eq!(after.project.budget, Some(1800));
+    assert_eq!(after.project.earned, Some(1800));
+    assert_eq!(after.project.actual, Some(2400));
+    assert_eq!(after.project.cost_variance, Some(-600));
+    assert!(after.tasks.iter().all(|task| task.values.budget == Some(0)));
+}

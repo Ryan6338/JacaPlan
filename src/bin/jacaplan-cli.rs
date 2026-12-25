@@ -13,7 +13,7 @@ mod external_work;
 const USAGE: &str = "Usage:
   jacaplan-cli inspect <plan.jplan|plan.xml|master.jmaster>
   jacaplan-cli resources <plan.jplan|plan.xml>
-  jacaplan-cli export <plan.jplan|plan.xml> <output.xml>
+  jacaplan-cli export <plan.jplan|plan.xml> <output.xml> [--no-procurement-as-tasks | --procurement-as-tasks]
   jacaplan-cli pdf <plan.jplan|plan.xml> <output.pdf> <start-YYYY-MM-DD> <end-YYYY-MM-DD> [baseline-slot ...]
   jacaplan-cli reports <plan.jplan>
   jacaplan-cli report-pdf <plan.jplan> <output.pdf> <report-name>
@@ -341,8 +341,8 @@ fn run() -> Result<()> {
             println!(
                 "{} | Forecast cost {} | Actual cost {}",
                 plan.name,
-                money(schedule.total_cost),
-                money(schedule.actual_cost)
+                money(session.schedule().project_cost()),
+                money(session.schedule().project_actual_cost())
             );
             for (&id, resource) in &plan.resources.pool {
                 println!("#{id} {} | {}", resource.name, resource.kind);
@@ -373,11 +373,19 @@ fn run() -> Result<()> {
                 }
             }
         }
-        (Some("export"), [source, destination]) => {
+        (Some("export"), [source, destination, flags @ ..]) => {
+            let mut options = mspdi::ExportOptions::default();
+            for flag in flags {
+                match flag.to_str() {
+                    Some("--procurement-as-tasks") => options.procurement_as_tasks = true,
+                    Some("--no-procurement-as-tasks") => options.procurement_as_tasks = false,
+                    _ => bail!("Unknown XML export option {}", flag.display()),
+                }
+            }
             check_export(source, destination)?;
             mspdi::check_destination(destination)?;
             let session = load(source)?;
-            let xml = report_omissions(mspdi::review_export(session.plan())?);
+            let xml = report_omissions(mspdi::review_export_with_options(session.plan(), options)?);
             mspdi::write_reviewed_export(destination, &xml, Some(source))?;
         }
         (Some("import"), [source, destination]) => {

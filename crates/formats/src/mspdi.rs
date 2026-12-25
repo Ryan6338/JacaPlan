@@ -16,6 +16,7 @@ mod leveling;
 mod network_layout;
 mod planned_work;
 mod planning;
+mod procurement;
 mod rates;
 mod recurrence;
 mod resources;
@@ -882,29 +883,70 @@ fn element(xml: &mut String, indent: usize, tag: &str, content: impl std::fmt::D
     .unwrap();
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct ExportOptions {
+    /// Export purchases as linked tasks with their costs and dates in every saved baseline.
+    pub procurement_as_tasks: bool,
+}
+
+impl Default for ExportOptions {
+    fn default() -> Self {
+        Self {
+            procurement_as_tasks: true,
+        }
+    }
+}
+
+pub fn export(plan: &Plan) -> Result<String> {
+    Ok(review_export(plan)?.value)
+}
+
 pub fn review_export(plan: &Plan) -> Result<Review<String>> {
-    let value = export(plan)?;
+    review_export_with_options(plan, ExportOptions::default())
+}
+
+pub fn review_export_with_options(plan: &Plan, options: ExportOptions) -> Result<Review<String>> {
     let mut omissions: BTreeSet<String> = plan
         .comments
         .iter()
         .filter(|(_, comment)| !comment.images.is_empty())
         .map(|(task, _)| format!("Task #{task}: attached comment pictures"))
         .collect();
-    if !plan.procurement.is_empty() {
-        omissions.insert(
-            "Procurement items and automatic lead-time links require a native JacaPlan file".into(),
-        );
-    }
-    if plan
+    let has_items = !plan.procurement.is_empty();
+    let has_budgets = plan
         .baselines()
-        .any(|(_, saved)| saved.procurement.is_some())
-    {
-        omissions.insert("Procurement baselines require a native JacaPlan file".into());
-    }
+        .any(|(_, saved)| saved.procurement.is_some());
+    let value = if !has_items && !has_budgets {
+        export_plan(plan, None)?
+    } else if !options.procurement_as_tasks {
+        // Recalculate the exchange copy without purchase links. Otherwise the
+        // XML can retain task dates that depend on predecessors we omitted.
+        let mut copy = plan.clone();
+        if has_items {
+            copy.procurement = Default::default();
+            omissions.insert("Procurement items and automatic lead-time links are omitted. Dependent task dates may change.".into());
+        }
+        if has_budgets {
+            procurement::baselines::omit(&mut copy)?;
+            omissions.insert("Procurement baselines are omitted from this export.".into());
+        }
+        export_plan(&copy, None)?
+    } else if has_items {
+        let original = Schedule::calculate(plan)?;
+        let mut copy = procurement::project(plan, &original)?;
+        procurement::baselines::merge(plan, &mut copy, &mut omissions)?;
+        omissions.insert("The editable bill of materials stays in the native file. Purchases import as ordinary tasks.".into());
+        export_plan(&copy, Some((plan, &original)))?
+    } else {
+        // Deleted purchases still contribute to the historical project budget.
+        let mut copy = plan.clone();
+        procurement::baselines::merge(plan, &mut copy, &mut omissions)?;
+        export_plan(&copy, None)?
+    };
     Ok(Review { value, omissions })
 }
 
-pub fn export(plan: &Plan) -> Result<String> {
+fn export_plan(plan: &Plan, source: Option<(&Plan, &Schedule)>) -> Result<String> {
     let mut exchange_issues = BTreeSet::new();
     for (&task, row) in &plan.resources.tasks {
         for (&resource, assignment) in &row.planning.assignments {
@@ -985,6 +1027,9 @@ pub fn export(plan: &Plan) -> Result<String> {
         "Schedule XML cannot store recovery scenarios. Save the plan as a native .jplan file."
     );
     let schedule = Schedule::calculate(plan)?;
+    if let Some((original, before)) = source {
+        procurement::verify(original, before, &schedule)?;
+    }
     let pins = date_pins::collect(plan, &schedule);
     let split_sources = leveling::split_sources(plan, &schedule);
     let mut issues = BTreeSet::new();
@@ -1098,7 +1143,6 @@ pub fn export(plan: &Plan) -> Result<String> {
     if units.days_per_month != jacaplan_core::WorkTimeUnits::default().days_per_month {
         element(&mut xml, 2, "DaysPerMonth", units.days_per_month);
     }
-    element(&mut xml, 2, "DurationFormat", 7);
     if !plan.resources.default_fixed_cost_accrual.is_default() {
         element(
             &mut xml,
@@ -1107,6 +1151,7 @@ pub fn export(plan: &Plan) -> Result<String> {
             fixed_cost::code(plan.resources.default_fixed_cost_accrual),
         );
     }
+    element(&mut xml, 2, "DurationFormat", 7);
     if plan.resources.manual_actual_costs {
         element(&mut xml, 2, "EditableActualCosts", 1);
     }
@@ -1141,8 +1186,8 @@ pub fn export(plan: &Plan) -> Result<String> {
             earned_value::code(plan.earned_value.default_method),
         );
     }
-    custom_fields::write_definitions(&mut xml, plan);
     wbs::write(&mut xml, &plan.wbs_scheme);
+    custom_fields::write_definitions(&mut xml, plan);
     calendars.write(&mut xml);
     xml.push_str("  <Tasks>\n");
     baseline::write_summary(&mut xml, plan, &schedule);
@@ -1242,12 +1287,12 @@ pub fn export(plan: &Plan) -> Result<String> {
         if recurring.contains(&task.id) {
             element(&mut xml, 6, "Recurring", 1);
         }
-        element(&mut xml, 6, "Milestone", u8::from(timing.milestone));
-        element(&mut xml, 6, "Summary", u8::from(summary));
-        element(&mut xml, 6, "Critical", u8::from(timing.critical()));
         if timing.estimated {
             element(&mut xml, 6, "Estimated", 1);
         }
+        element(&mut xml, 6, "Milestone", u8::from(timing.milestone));
+        element(&mut xml, 6, "Summary", u8::from(summary));
+        element(&mut xml, 6, "Critical", u8::from(timing.critical()));
         if let Some(slack) = timing.slack {
             element(
                 &mut xml,
@@ -1262,17 +1307,20 @@ pub fn export(plan: &Plan) -> Result<String> {
             plan.fixed_cost(task.id),
             plan.resources.default_fixed_cost_accrual,
         );
-        if !schedule.resources.fixed_costs.is_empty()
-            && let Some(&(_, cost)) = schedule.resources.task_totals.get(&task.id)
-        {
+        let cost = schedule
+            .resources
+            .task_totals
+            .get(&task.id)
+            .filter(|_| !schedule.resources.fixed_costs.is_empty())
+            .map(|&(_, cost)| cost);
+        if let Some(settings) = settings {
+            planning::write_progress(&mut xml, &settings.planning, timing, progress, cost);
+        } else if let Some(cost) = cost {
             element(&mut xml, 6, "Cost", cost);
-            element(&mut xml, 6, "RemainingCost", cost - progress.actual_cost);
-            if settings.is_none() && progress.actual_cost != 0 {
+            if progress.actual_cost != 0 {
                 element(&mut xml, 6, "ActualCost", progress.actual_cost);
             }
-        }
-        if let Some(settings) = settings {
-            planning::write_progress(&mut xml, &settings.planning, timing, progress);
+            element(&mut xml, 6, "RemainingCost", cost - progress.actual_cost);
         }
         let calendar_uid =
             calendars.task_uid(settings.and_then(|settings| settings.planning.calendar.as_deref()));
@@ -1287,6 +1335,13 @@ pub fn export(plan: &Plan) -> Result<String> {
             timing,
             pin.and_then(|pin| pin.constraint(timing)),
         );
+        if let Some(comment) = plan
+            .comments
+            .get(&task.id)
+            .filter(|comment| !comment.text.trim().is_empty())
+        {
+            element(&mut xml, 6, "Notes", &comment.text);
+        }
         earned_value::write_task(&mut xml, plan, task.id, summary);
         planning::write_links(&mut xml, plan, task);
         interim::write_task(&mut xml, plan, task.id);
@@ -1327,13 +1382,6 @@ pub fn export(plan: &Plan) -> Result<String> {
                     element(&mut xml, 6, field, text);
                 }
             }
-        }
-        if let Some(comment) = plan
-            .comments
-            .get(&task.id)
-            .filter(|comment| !comment.text.trim().is_empty())
-        {
-            element(&mut xml, 6, "Notes", &comment.text);
         }
         xml.push_str("    </Task>\n");
     }

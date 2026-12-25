@@ -652,7 +652,7 @@ impl App {
                     |ui| {
                         crate::baseline_usage::Comparison {
                             plan,
-                            schedule,
+                            schedule: project_schedule,
                             saved,
                             periods: &periods,
                             metric,
@@ -669,14 +669,14 @@ impl App {
             ui.label(
                 RichText::new(format!(
                     "Forecast cost {}",
-                    money(schedule.total_cost, currency)
+                    money(project_schedule.project_cost(), currency)
                 ))
                 .strong(),
             );
-            if schedule.actual_cost > 0 {
+            if project_schedule.project_actual_cost() > 0 {
                 ui.label(format!(
                     "Actual cost {}",
-                    money(schedule.actual_cost, currency)
+                    money(project_schedule.project_actual_cost(), currency)
                 ));
             }
             if !schedule.overallocations.is_empty() {

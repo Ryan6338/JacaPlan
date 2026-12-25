@@ -1846,6 +1846,7 @@ fn task_usage_edits_a_dated_actual_cost_directly_in_the_table() {
 fn baseline_work_and_cost_are_visible_in_resource_and_task_usage() {
     use jacaplan_core::{
         AssignmentAmount, Command, Resource, ResourceId, ResourceKind, TaskId, TaskResources,
+        procurement::{Details, Edit},
     };
 
     let ctx = Context::default();
@@ -1855,6 +1856,23 @@ fn baseline_work_and_cost_are_visible_in_resource_and_task_usage() {
     let resource = ResourceId(1);
     let mut crew = Resource::new(ResourceId(0), "Baseline crew", ResourceKind::Work);
     crew.standard_rate = 1000;
+    assert!(app.command(Command::Procurement(Edit::Add {
+        after: None,
+        details: Details {
+            name: "Shared component".into(),
+            part_number: String::new(),
+            supplier: String::new(),
+            quantity: 2,
+            price_cents: 600,
+            price_estimated: false,
+            planned_date: None,
+            ordered_date: None,
+            received_date: None,
+            lead_time: "0d".parse().unwrap(),
+            predecessors: Default::default(),
+            required_by: [TaskId(3), TaskId(5)].into(),
+        },
+    })));
     assert!(app.command(Command::SaveResource(crew)));
     assert!(app.command(Command::SetTaskResources {
         id: task,
@@ -1895,6 +1913,9 @@ fn baseline_work_and_cost_are_visible_in_resource_and_task_usage() {
     assert!(shown(&output, "Baseline crew"));
     assert!(shown(&output, "Task total"));
     assert!(shown(&output, "Project total"));
+    assert!(shown(&output, "USD 92.00"));
+    assert!(shown(&output, "USD 52.00"));
+    assert!(shown(&output, "USD 12.00"));
     assert!(shown(&output, "2026-01-09 17:00"));
     assert!(shown(&output, "−USD 40.00"));
     assert_eq!(app.session.plan(), &original);

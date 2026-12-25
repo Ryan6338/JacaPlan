@@ -382,11 +382,13 @@ pub(crate) fn valid_minute(at: NaiveDateTime) -> bool {
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(remote = "Self")]
 pub struct Baseline {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub saved_on: Option<NaiveDate>,
     pub finish: Option<NaiveDateTime>,
     pub currency: String,
+    /// The whole project, including each purchase once in the cost and dated totals.
     #[serde(flatten)]
     pub usage: BaselineUsage,
     pub tasks: BTreeMap<TaskId, BaselineTask>,
@@ -396,10 +398,37 @@ pub struct Baseline {
     pub assignments: BTreeMap<TaskId, BTreeMap<ResourceId, BaselineAssignment>>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub fixed_costs: BTreeMap<TaskId, BaselineFixedCost>,
+    /// Breakdown of the purchases already included in project usage.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub procurement: Option<crate::procurement::Budget>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub report_budget: Option<crate::report::ReportBudget>,
+}
+
+// Version 1 stores the task subtotal and the purchase breakdown in the same
+// slot. Preserve that representation for older readers and for saved risk
+// and scenario fingerprints. Everywhere in the app, usage is the full total.
+impl Serialize for Baseline {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        if self.procurement.is_none() {
+            return Self::serialize(self, serializer);
+        }
+        let mut stored = self.clone();
+        stored.usage = self
+            .project_cost_usage(crate::report::ReportCostScope::ExcludingProcurement)
+            .ok_or_else(|| serde::ser::Error::custom("Inconsistent project baseline costs"))?;
+        Self::serialize(&stored, serializer)
+    }
+}
+
+impl<'de> Deserialize<'de> for Baseline {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let mut saved = Self::deserialize(deserializer)?;
+        saved
+            .include_purchases()
+            .map_err(serde::de::Error::custom)?;
+        Ok(saved)
+    }
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]

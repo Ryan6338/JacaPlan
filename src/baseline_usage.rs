@@ -8,7 +8,7 @@ use chrono::NaiveDateTime;
 use eframe::egui::{self, RichText, Ui};
 use jacaplan_core::{
     AssignmentTiming, Baseline, BaselineAssignment, BaselineUsage, Plan, ResourceId,
-    ResourceSchedule, TaskId, WorkDuration, baseline_name,
+    ResourceSchedule, Schedule, TaskId, WorkDuration, baseline_name, report::ReportCostScope,
 };
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -79,7 +79,7 @@ fn grouped<'a, K: Ord, R: Ord>(
 
 pub(super) struct Comparison<'a> {
     pub plan: &'a Plan,
-    pub schedule: &'a ResourceSchedule,
+    pub schedule: &'a Schedule,
     pub saved: &'a Baseline,
     pub periods: &'a [crate::usage_range::Period],
     pub metric: SavedMetric,
@@ -93,7 +93,9 @@ impl Comparison<'_> {
         selected: Option<TaskId>,
         scope: Option<TaskId>,
     ) {
-        let groups = grouped(self.schedule, self.saved, |task, resource| (task, resource));
+        let groups = grouped(&self.schedule.resources, self.saved, |task, resource| {
+            (task, resource)
+        });
         let names: BTreeMap<_, _> = self
             .plan
             .tasks
@@ -120,6 +122,7 @@ impl Comparison<'_> {
                 if scope.is_none() {
                     let work = self
                         .schedule
+                        .resources
                         .assignments
                         .values()
                         .flatten()
@@ -130,9 +133,20 @@ impl Comparison<'_> {
                         editor,
                         "Project total",
                         (None, self.saved.finish),
-                        (work, self.schedule.total_cost),
+                        (work, self.schedule.project_cost()),
                         Some(&self.saved.usage),
                     );
+                    if self.saved.procurement.is_some() || !self.plan.procurement.is_empty() {
+                        let purchases = self.saved.project_cost_usage(ReportCostScope::Procurement);
+                        self.total_row(
+                            ui,
+                            editor,
+                            "    Procurement",
+                            (None, None),
+                            (0, self.schedule.procurement.total_price.cents),
+                            purchases.as_ref(),
+                        );
+                    }
                 }
                 for task in self.plan.tasks.iter().map(|task| task.id).chain(former) {
                     if rows.as_ref().is_some_and(|rows| {
@@ -162,6 +176,7 @@ impl Comparison<'_> {
                     ) {
                         let (work, cost) = self
                             .schedule
+                            .resources
                             .task_totals
                             .get(&task)
                             .copied()
@@ -196,7 +211,9 @@ impl Comparison<'_> {
         editor: &mut TableEdits,
         scope: Option<&BTreeSet<ResourceId>>,
     ) {
-        let mut groups = grouped(self.schedule, self.saved, |task, resource| (resource, task));
+        let mut groups = grouped(&self.schedule.resources, self.saved, |task, resource| {
+            (resource, task)
+        });
         for &id in self.saved.resources.keys() {
             groups.entry(id).or_default();
         }

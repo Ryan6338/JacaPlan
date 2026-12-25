@@ -293,7 +293,7 @@ impl App {
                     |ui| {
                         Comparison {
                             plan,
-                            schedule: &schedule.resources,
+                            schedule,
                             saved,
                             periods: &periods,
                             metric,
@@ -894,10 +894,7 @@ fn fixed_cost_rows(
                     let input = plan.fixed_cost(task);
                     let timing = schedule.resources.fixed_costs.get(&task);
                     let (total, spent) = if task == project {
-                        (
-                            schedule.resources.total_cost,
-                            schedule.resources.actual_cost,
-                        )
+                        (schedule.project_cost(), schedule.project_actual_cost())
                     } else {
                         (
                             schedule

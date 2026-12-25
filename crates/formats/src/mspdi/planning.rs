@@ -249,6 +249,7 @@ pub(super) fn write_progress(
     planning: &TaskPlanning,
     timing: &Timing,
     progress: ProgressTotals,
+    cost: Option<u128>,
 ) {
     if let Some(percent) = planning.percent_complete {
         element(xml, 6, "PercentComplete", percent);
@@ -263,6 +264,9 @@ pub(super) fn write_progress(
             "PercentWorkComplete",
             super::assignment_progress::percentage(progress.actual_work, total),
         );
+    }
+    if let Some(cost) = cost {
+        element(xml, 6, "Cost", cost);
     }
     if !progress.overtime_work.is_zero() {
         element(
@@ -314,6 +318,9 @@ pub(super) fn write_progress(
             "RemainingDuration",
             resources::xml_duration(remaining),
         );
+    }
+    if let Some(cost) = cost {
+        element(xml, 6, "RemainingCost", cost - progress.actual_cost);
     }
     if !progress.actual_work.is_zero() {
         element(

@@ -54,6 +54,8 @@ fn exports_never_replace_their_source() {
         ("html", &[]),
         ("csv", &["tasks"]),
         ("export", &[]),
+        ("export", &["--procurement-as-tasks"]),
+        ("export", &["--no-procurement-as-tasks"]),
         ("import", &[]),
         ("usage-xlsx", &[]),
         ("master-network-pdf", &[]),
@@ -75,6 +77,88 @@ fn exports_never_replace_their_source() {
         );
         assert_eq!(fs::read(&source).unwrap(), PLAN);
     }
+}
+
+#[test]
+fn xml_export_includes_purchases_by_default_and_supports_opt_out() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("purchase.jplan");
+    let xml = dir.path().join("copy.xml");
+    let mut file: serde_json::Value = serde_json::from_slice(PLAN).unwrap();
+    file["plan"]["procurement"] = serde_json::json!({
+        "last_id": 1, "items": [{"id": 1, "depth": 0, "details": {
+            "name": "Bearing", "part_number": "001", "supplier": "Shop",
+            "quantity": 2, "price_cents": 3500, "ordered_date": null, "received_date": null,
+            "lead_time": {"length": 480, "basis": "working"},
+            "predecessors": [2], "required_by": [3]
+        }}]
+    });
+    let bytes = serde_json::to_vec(&file).unwrap();
+    fs::write(&source, &bytes).unwrap();
+    let export = |args: &[&str]| {
+        cli()
+            .arg("export")
+            .arg(&source)
+            .arg(&xml)
+            .args(args)
+            .output()
+            .unwrap()
+    };
+    let explicit = export(&["--procurement-as-tasks"]);
+    assert!(explicit.status.success());
+    let previous = fs::read(&xml).unwrap();
+    let linked = export(&[]);
+    assert!(
+        linked.status.success(),
+        "{}",
+        String::from_utf8_lossy(&linked.stderr)
+    );
+    assert_eq!(fs::read(&xml).unwrap(), previous);
+    let copy = jacaplan_formats::mspdi::open(&xml).unwrap();
+    let purchase = copy
+        .tasks
+        .iter()
+        .find(|task| task.name == "Bearing")
+        .unwrap();
+    assert_eq!(copy.fixed_cost(purchase.id).cents, 7000);
+    assert!(copy.tasks[2].predecessors.contains(&purchase.id));
+    assert_eq!(fs::read(&source).unwrap(), bytes);
+    let mut session = jacaplan_formats::open_native_session(&source).unwrap();
+    session
+        .execute(jacaplan_core::Command::CaptureBaseline(
+            session.plan().start,
+        ))
+        .unwrap();
+    jacaplan_formats::save_native(&source, session.plan()).unwrap();
+    let previous = fs::read(&xml).unwrap();
+    let removed = export(&["--procurement-as-tasks", "--merge-procurement-baselines"]);
+    assert!(!removed.status.success());
+    assert!(String::from_utf8_lossy(&removed.stderr).contains("Unknown XML export option"));
+    assert_eq!(fs::read(&xml).unwrap(), previous);
+    let merged = export(&[]);
+    assert!(
+        merged.status.success(),
+        "{}",
+        String::from_utf8_lossy(&merged.stderr)
+    );
+    let imported = jacaplan_formats::mspdi::open(&xml).unwrap();
+    let baseline = imported.baseline_at(0).unwrap();
+    assert_eq!(baseline.usage.cost, 7000);
+    assert_eq!(baseline.fixed_costs[&purchase.id].cents, 7000);
+
+    let disabled = export(&["--no-procurement-as-tasks"]);
+    assert!(
+        disabled.status.success(),
+        "{}",
+        String::from_utf8_lossy(&disabled.stderr)
+    );
+    let task_only = jacaplan_formats::mspdi::open(&xml).unwrap();
+    assert_eq!(task_only.tasks, session.plan().tasks);
+    assert_eq!(task_only.baseline_at(0).unwrap().usage.cost, 0);
+    assert_eq!(
+        jacaplan_formats::open_native(&source).unwrap(),
+        *session.plan()
+    );
 }
 
 #[test]

@@ -2792,7 +2792,7 @@ fn capture_baseline(
     if !crate::planning::valid_date(saved_on) {
         return Err(PlanError::DateRange);
     }
-    plan.set_baseline_at(slot, Some(Baseline::capture(plan, schedule, saved_on)))
+    plan.set_baseline_at(slot, Some(Baseline::capture(plan, schedule, saved_on)?))
 }
 
 pub(crate) fn cleanup_removed_tasks(plan: &mut Plan, removed: &BTreeSet<TaskId>) {

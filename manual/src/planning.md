@@ -145,9 +145,32 @@ The three amounts add to the forecast. Update the price if an invoice differs fr
 
 **Purchased %** divides committed plus actual cost by forecast cost. **Received %** divides actual cost by forecast cost. For a $1,000 assembly with $600 received, $250 on order and $150 still to order, the figures are 85% and 60%. A zero total shows a dash. Percentages use the value of each component, including quantities at every assembly level. A shared part counts once even when several tasks need it.
 
-Select a **Baseline** slot and choose **Set baseline** before placing orders. This saves the whole project, including line totals, the BOM total and the timing of forecast purchases. **Cost variance** equals current total minus baseline cost. A positive variance means an overrun. New rows have a zero budget in an existing procurement baseline. Removing an item leaves its saved cost in the original project budget. Incomparable currencies show a dash. Setting a baseline for selected tasks leaves purchase budgets unchanged. See [Reports and templates](reports.md) for chart options.
+Select a **Baseline** slot and choose **Set baseline** before placing orders. Tasks, resources and procurement share one project baseline. The bill of materials shows both the project budget and the purchase subtotal for that slot. A shared component contributes its cost once, even when several tasks need it. **Cost variance** equals current total minus baseline cost. A positive variance means an overrun. Purchases added after capture start with a zero baseline cost. Removing an item leaves its saved cost in the original project budget. Incomparable currencies show a dash. Setting a baseline for selected tasks leaves purchase budgets unchanged. See [Reports and templates](reports.md) for chart options.
 
-Keep the editable bill of materials, procurement baselines and automatic links in the `.jplan` file. Schedule XML omits them.
+### Export purchases to Microsoft Project
+
+Choose **File → Export → Schedule XML…**. For plans with purchases, **Export procurement items as tasks** starts checked each time. Choose **Continue export** to include purchases. Clear the checkbox to omit purchases, their baseline costs and their links for this export only. JacaPlan recalculates the exported schedule without the purchase links, so dependent tasks may move.
+
+With the option on, open the XML in Microsoft Project and expand **Procurement**. For example, if *Approve drawing* releases a motor with a five-day lead time and *Assemble drive* requires it, the motor appears as a five-day task between those two tasks.
+
+- **Links and quantities** follow the BOM hierarchy. Assemblies become summaries. Their release and requirement links apply to each component. A shared part appears once and links to every task that needs it.
+- **Duration** uses the working or elapsed lead time. An order date overrides the planned date and sets the start. A received item shows the actual elapsed time from order to receipt, or a completed milestone if only the receipt date is known.
+- **Fixed cost** includes the unit price, component quantity and all parent quantities. Two assemblies with three bearings each at $4 per bearing produce one $24 bearing task. Receipt marks the cost as actual.
+- **Notes** include the BOM number and quantity, plus applicable supplier, part number, unit price, lead time and purchase dates. The export also uses available custom fields for **Supplier**, **Part number** and **Lead time**.
+
+JacaPlan checks the original task dates, purchase availability and total project cost before writing the converted copy. The new purchase tasks can extend the project finish if an independent delivery arrives after the last scheduled task. Keep the `.jplan` file for the editable bill of materials. Importing the XML creates ordinary tasks.
+
+#### Saved purchase budgets
+
+**Export procurement items as tasks** automatically includes saved purchase costs and dates in the corresponding task baselines. This applies to the main baseline and Baseline 1 through Baseline 10.
+
+Each purchase carries its saved fixed cost once, even when several tasks need the same part. Assembly, Procurement and project totals include that cost. For example, a $500 task budget plus a $120 purchase budget gives a $620 project baseline. Changing the current price to $150 leaves the baseline at $620.
+
+New baselines record each purchase’s dates, duration and cost including parent quantities. Earlier baselines can supply saved costs and daily totals but lack individual delivery dates. The export leaves those dates blank. The review flags unmatched historical costs, which stay in the Procurement and project totals.
+
+If you removed every purchase after saving a baseline, the checkbox reads **Export procurement history**. It starts checked and keeps the saved amounts in project totals without adding tasks.
+
+The checkbox only affects the exported copy. JacaPlan always includes purchases in the project baseline.
 
 ## Make dates explainable
 

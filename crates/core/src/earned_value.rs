@@ -350,6 +350,47 @@ impl EarnedValueReport {
                 false,
             );
         }
+        // A shared purchase earns its saved value once, upon receipt. Keep it
+        // at project level so it never changes individual tasks' progress.
+        let purchases = &schedule.procurement;
+        project.forecast += purchases.total_price.cents;
+        project.actual += purchases
+            .daily
+            .range(..=through)
+            .map(|(_, day)| day.actual.cents)
+            .sum::<u128>();
+        if let Some(budget) = saved.and_then(|saved| saved.procurement.as_ref()) {
+            let costs = budget.project_costs(&plan.procurement);
+            let mut earned = Some(0u128);
+            for item in plan.procurement.items() {
+                if item
+                    .details
+                    .received_date
+                    .is_some_and(|date| date <= through)
+                    && budget.lines.contains_key(&item.id)
+                {
+                    if let Some(&amount) = costs.get(&item.id) {
+                        earned = earned.and_then(|total| total.checked_add(amount));
+                    } else if budget.purchases.is_empty() && budget.lines[&item.id].cents > 0 {
+                        // A legacy BOM whose quantities no longer reconcile.
+                        earned = None;
+                    }
+                }
+            }
+            project.add(Totals {
+                baselined_rows: 1,
+                budget: Some(budget.total.cents),
+                planned: Some(
+                    budget
+                        .daily
+                        .range(..=through)
+                        .map(|(_, price)| price.cents)
+                        .sum(),
+                ),
+                earned,
+                ..Default::default()
+            });
+        }
         Self {
             through,
             slot,
