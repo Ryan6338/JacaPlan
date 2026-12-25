@@ -1098,7 +1098,6 @@ pub fn export(plan: &Plan) -> Result<String> {
     if units.days_per_month != jacaplan_core::WorkTimeUnits::default().days_per_month {
         element(&mut xml, 2, "DaysPerMonth", units.days_per_month);
     }
-    element(&mut xml, 2, "DurationFormat", 7);
     if !plan.resources.default_fixed_cost_accrual.is_default() {
         element(
             &mut xml,
@@ -1107,6 +1106,7 @@ pub fn export(plan: &Plan) -> Result<String> {
             fixed_cost::code(plan.resources.default_fixed_cost_accrual),
         );
     }
+    element(&mut xml, 2, "DurationFormat", 7);
     if plan.resources.manual_actual_costs {
         element(&mut xml, 2, "EditableActualCosts", 1);
     }
@@ -1141,8 +1141,8 @@ pub fn export(plan: &Plan) -> Result<String> {
             earned_value::code(plan.earned_value.default_method),
         );
     }
-    custom_fields::write_definitions(&mut xml, plan);
     wbs::write(&mut xml, &plan.wbs_scheme);
+    custom_fields::write_definitions(&mut xml, plan);
     calendars.write(&mut xml);
     xml.push_str("  <Tasks>\n");
     baseline::write_summary(&mut xml, plan, &schedule);
@@ -1242,12 +1242,12 @@ pub fn export(plan: &Plan) -> Result<String> {
         if recurring.contains(&task.id) {
             element(&mut xml, 6, "Recurring", 1);
         }
-        element(&mut xml, 6, "Milestone", u8::from(timing.milestone));
-        element(&mut xml, 6, "Summary", u8::from(summary));
-        element(&mut xml, 6, "Critical", u8::from(timing.critical()));
         if timing.estimated {
             element(&mut xml, 6, "Estimated", 1);
         }
+        element(&mut xml, 6, "Milestone", u8::from(timing.milestone));
+        element(&mut xml, 6, "Summary", u8::from(summary));
+        element(&mut xml, 6, "Critical", u8::from(timing.critical()));
         if let Some(slack) = timing.slack {
             element(
                 &mut xml,
@@ -1262,17 +1262,20 @@ pub fn export(plan: &Plan) -> Result<String> {
             plan.fixed_cost(task.id),
             plan.resources.default_fixed_cost_accrual,
         );
-        if !schedule.resources.fixed_costs.is_empty()
-            && let Some(&(_, cost)) = schedule.resources.task_totals.get(&task.id)
-        {
+        let cost = schedule
+            .resources
+            .task_totals
+            .get(&task.id)
+            .filter(|_| !schedule.resources.fixed_costs.is_empty())
+            .map(|&(_, cost)| cost);
+        if let Some(settings) = settings {
+            planning::write_progress(&mut xml, &settings.planning, timing, progress, cost);
+        } else if let Some(cost) = cost {
             element(&mut xml, 6, "Cost", cost);
-            element(&mut xml, 6, "RemainingCost", cost - progress.actual_cost);
-            if settings.is_none() && progress.actual_cost != 0 {
+            if progress.actual_cost != 0 {
                 element(&mut xml, 6, "ActualCost", progress.actual_cost);
             }
-        }
-        if let Some(settings) = settings {
-            planning::write_progress(&mut xml, &settings.planning, timing, progress);
+            element(&mut xml, 6, "RemainingCost", cost - progress.actual_cost);
         }
         let calendar_uid =
             calendars.task_uid(settings.and_then(|settings| settings.planning.calendar.as_deref()));
@@ -1287,6 +1290,13 @@ pub fn export(plan: &Plan) -> Result<String> {
             timing,
             pin.and_then(|pin| pin.constraint(timing)),
         );
+        if let Some(comment) = plan
+            .comments
+            .get(&task.id)
+            .filter(|comment| !comment.text.trim().is_empty())
+        {
+            element(&mut xml, 6, "Notes", &comment.text);
+        }
         earned_value::write_task(&mut xml, plan, task.id, summary);
         planning::write_links(&mut xml, plan, task);
         interim::write_task(&mut xml, plan, task.id);
@@ -1327,13 +1337,6 @@ pub fn export(plan: &Plan) -> Result<String> {
                     element(&mut xml, 6, field, text);
                 }
             }
-        }
-        if let Some(comment) = plan
-            .comments
-            .get(&task.id)
-            .filter(|comment| !comment.text.trim().is_empty())
-        {
-            element(&mut xml, 6, "Notes", &comment.text);
         }
         xml.push_str("    </Task>\n");
     }
