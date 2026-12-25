@@ -71,6 +71,7 @@ cargo run --release --locked --bin jacaplan -- examples/parallel-tracks.jplan
 - **Automation** — Inspect and convert plans with the [CLI](https://ryan6338.github.io/JacaPlan/cli.html). Connect an [MCP client](https://ryan6338.github.io/JacaPlan/mcp.html) to a saved plan or a desktop session you explicitly enable.
 - **Contributing** — Read [CONTRIBUTING.md](CONTRIBUTING.md), run the [workspace checks](https://ryan6338.github.io/JacaPlan/build.html#contributor-checks) or follow the [macOS test plan](docs/macos-test-plan.md).
 - **Publishing** — [Build the manual](https://ryan6338.github.io/JacaPlan/publishing.html) or [package and sign a desktop release](docs/desktop-releases.md).
+- **Website** — [Preview or deploy the static landing page](docs/website.md) on Cloudflare Pages.
 
 ## Support
 

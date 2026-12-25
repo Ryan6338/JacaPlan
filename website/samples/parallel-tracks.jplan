@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "plan": {
+    "name": "Field Kit Launch",
+    "start": "2026-01-09",
+    "calendar": {
+      "working_week": [true, true, true, true, true, false, false],
+      "holidays": { "2026-01-12": "Site holiday" }
+    },
+    "tasks": [
+      { "id": 1, "name": "Hardware", "depth": 0, "duration_minutes": 480, "predecessors": [] },
+      { "id": 2, "name": "Task A · Bench setup", "depth": 1, "duration_minutes": 480, "predecessors": [] },
+      { "id": 3, "name": "Task B · Validate kit", "depth": 1, "duration_minutes": 1440, "predecessors": [2] },
+      { "id": 4, "name": "Field readiness", "depth": 0, "duration_minutes": 480, "predecessors": [] },
+      { "id": 5, "name": "Draft field guide", "depth": 1, "duration_minutes": 480, "predecessors": [] },
+      { "id": 6, "name": "Review field guide", "depth": 1, "duration_minutes": 480, "predecessors": [5] },
+      { "id": 7, "name": "Release to field", "depth": 0, "duration_minutes": 0, "predecessors": [3, 6] }
+    ],
+    "next_id": 8
+  }
+}

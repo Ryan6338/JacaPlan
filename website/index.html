@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>JacaPlan — Free, open-source project planning software</title>
+  <meta name="description" content="Plan projects offline with JacaPlan. Build Gantt charts, link tasks and check resource capacity. Free, open-source software for Windows, macOS and Linux.">
+  <link rel="canonical" href="https://jacaplan.com/">
+  <meta name="theme-color" content="#171222">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="JacaPlan">
+  <meta property="og:url" content="https://jacaplan.com/">
+  <meta property="og:title" content="JacaPlan — Free, open-source project planning software">
+  <meta property="og:description" content="Build Gantt charts offline, assign work and see how a delay changes your finish date. Available for Windows, macOS and Linux.">
+  <meta property="og:image" content="https://jacaplan.com/assets/field-kit-gantt.webp">
+  <meta property="og:image:type" content="image/webp">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="616">
+  <meta property="og:image:alt" content="JacaPlan showing the Field Kit Launch schedule as a Gantt chart with task dependencies and a release milestone.">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "WebSite",
+      "name": "JacaPlan",
+      "url": "https://jacaplan.com/"
+    }
+  </script>
+  <link rel="icon" type="image/png" href="assets/jacaplan.png">
+  <link rel="stylesheet" href="styles.css?v=3">
+  <script src="site.js?v=4" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header" id="top">
+    <div class="container header-inner">
+      <a class="brand" href="#top"><img src="assets/jacaplan.png" alt="" width="32" height="32">JacaPlan</a>
+      <nav class="site-nav" aria-label="Main">
+        <a href="#features">Features</a>
+        <a href="#demo">Demo</a>
+        <a href="#learn">Docs</a>
+      </nav>
+      <div class="header-actions">
+        <a class="repo-link" href="https://github.com/Ryan6338/JacaPlan">GitHub</a>
+        <a class="button button-small button-header" href="#download">Download</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow hero-eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>Open-source project planning</p>
+          <h1 id="hero-title">See what moves <span>your finish date.</span></h1>
+          <p>Build a schedule, assign work, and follow the impact of every delay. JacaPlan runs offline and saves plans to your own files.</p>
+          <div class="button-group">
+            <a class="button button-primary" href="#download">Download JacaPlan</a>
+            <a class="button button-outline" href="#demo">Try the demo</a>
+          </div>
+          <p class="platform-note">Windows, macOS, and Linux <span aria-hidden="true">·</span> Alpha</p>
+        </div>
+        <figure class="hero-figure">
+          <picture class="product-frame">
+            <source media="(prefers-reduced-motion: reduce)" srcset="assets/field-kit-gantt.webp">
+            <img class="product-image" src="assets/field-kit-walkthrough.gif" alt="JacaPlan shows how one extra day of bench setup moves the Field Kit Launch release from 15 to 16 January." width="1280" height="688" fetchpriority="high">
+          </picture>
+          <figcaption class="product-caption">
+            <strong>Field Kit Launch</strong>
+            <span class="walkthrough-actions">
+              <button class="animation-toggle" type="button" hidden>Stop animation</button>
+              <a class="walkthrough-link" href="assets/field-kit-walkthrough.gif">View larger</a>
+            </span>
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="section features" id="features" aria-labelledby="features-title">
+      <div class="container">
+        <div class="section-intro">
+          <div>
+            <p class="eyebrow">Features</p>
+            <h2 id="features-title">From first tasks to handover.</h2>
+          </div>
+          <p>Work out what drives the deadline, who has time to do the work, and how the project is tracking against the original plan.</p>
+        </div>
+        <div class="feature-grid">
+          <article class="feature-card">
+            <div class="feature-icon marks-schedule" aria-hidden="true"><i></i><i></i><i></i></div>
+            <h3>Gantt &amp; dependencies</h3>
+            <p>Drag task bars, set working calendars, and trace the critical path in the Gantt or network view.</p>
+          </article>
+          <article class="feature-card">
+            <div class="feature-icon marks-resources" aria-hidden="true"><i></i><i></i><i></i></div>
+            <h3>Resources &amp; capacity</h3>
+            <p>Assign people and equipment, then compare demand with available hours.</p>
+          </article>
+          <article class="feature-card">
+            <div class="feature-icon marks-progress" aria-hidden="true"><i></i><i></i><i></i></div>
+            <h3>Baselines &amp; costs</h3>
+            <p>Save the original schedule, enter actual work, and compare dates, costs, and earned value with the plan.</p>
+          </article>
+          <article class="feature-card">
+            <div class="feature-icon marks-risk" aria-hidden="true"><i></i><i></i><i></i></div>
+            <h3>Schedule risk</h3>
+            <p>Simulate uncertain task durations and delivery times to estimate the chance of meeting a deadline.</p>
+          </article>
+          <article class="feature-card">
+            <div class="feature-icon marks-linked" aria-hidden="true"><i></i><i></i><i></i></div>
+            <h3>Linked projects</h3>
+            <p>Coordinate dependencies and shared resources across separate schedules in a master plan.</p>
+          </article>
+          <article class="feature-card">
+            <div class="feature-icon marks-export" aria-hidden="true"><i></i><i></i><i></i></div>
+            <h3>Local files &amp; exports</h3>
+            <p>Keep editable <code>.jplan</code> files, exchange schedules as XML, and share PDF, spreadsheets, or interactive HTML.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section demo" id="demo" aria-labelledby="demo-title">
+      <div class="container demo-grid">
+        <div class="demo-copy">
+          <p class="eyebrow">Interactive example</p>
+          <h2 id="demo-title">What happens if a task slips?</h2>
+          <p>Give bench setup one more working day. Validation starts later and pushes the field release back by a day.</p>
+          <p class="demo-subtext">The shaded dates mark a weekend and a site holiday. The thin bars show the original schedule after you apply the delay.</p>
+          <a class="text-link" href="samples/parallel-tracks.jplan" download>Download the Field Kit sample <span class="file-type">.jplan</span></a>
+        </div>
+        <fieldset class="schedule-card">
+          <legend class="sr-only">Field Kit Launch schedule scenario</legend>
+          <input class="scenario-input sr-only" type="radio" name="scenario" id="original" checked>
+          <input class="scenario-input sr-only" type="radio" name="scenario" id="delayed">
+          <div class="schedule-top">
+            <h3>Field Kit Launch</h3>
+            <div class="scenario-options">
+              <label for="original">Original plan</label>
+              <label for="delayed">Add one day</label>
+            </div>
+          </div>
+          <div class="schedule-chart" aria-hidden="true">
+            <div class="schedule-row schedule-dates">
+              <span>January 2026</span>
+              <div class="date-track"><span>09</span><span>10</span><span>11</span><span>12</span><span>13</span><span>14</span><span>15</span><span>16</span></div>
+            </div>
+            <div class="schedule-row">
+              <span>Bench setup</span>
+              <div class="track">
+                <i class="bar bench-start"></i>
+                <i class="bar bench-extra"></i>
+                <i class="baseline bench-baseline"></i>
+              </div>
+            </div>
+            <div class="schedule-row">
+              <span>Validate kit</span>
+              <div class="track">
+                <i class="bar validation"></i>
+                <i class="baseline validation-baseline"></i>
+              </div>
+            </div>
+            <div class="schedule-row">
+              <span>Field release</span>
+              <div class="track">
+                <i class="milestone"></i>
+                <i class="baseline-milestone"></i>
+              </div>
+            </div>
+          </div>
+          <p class="schedule-result before">
+            <span><span class="sr-only">Bench setup is on 9 January and validation runs from 13 to 15 January. </span>Release to field</span>
+            <strong>Thu 15 Jan</strong>
+          </p>
+          <p class="schedule-result after">
+            <span><span class="sr-only">Bench setup is on 9 and 13 January. Validation runs from 14 to 16 January. </span>Release to field <span class="day-delta">+1 day</span></span>
+            <strong>Fri 16 Jan</strong>
+          </p>
+          <output class="sr-only" id="scenario-announcement" aria-live="polite"></output>
+        </fieldset>
+      </div>
+    </section>
+
+    <section class="section learn" id="learn" aria-labelledby="learn-title">
+      <div class="container">
+        <div class="section-intro">
+          <div>
+            <p class="eyebrow">Documentation &amp; examples</p>
+            <h2 id="learn-title">Open a plan and make a change.</h2>
+          </div>
+          <a class="text-link" href="https://ryan6338.github.io/JacaPlan/">Browse the manual</a>
+        </div>
+        <div class="learn-grid">
+          <article class="learn-card">
+            <h3>Your first schedule</h3>
+            <p>Add tasks, link dependencies, and use Field Kit Launch to check how JacaPlan applies a working calendar.</p>
+            <a class="text-link" href="https://ryan6338.github.io/JacaPlan/first-schedule.html">Read the walkthrough</a>
+          </article>
+          <article class="learn-card">
+            <h3>Orchard survey rover</h3>
+            <p>Review a project in progress. Change the camera delivery date and see how it affects the software backlog and handover.</p>
+            <a class="text-link" href="samples/orchard-pilot.jplan" download>Download the rover sample <span class="file-type">.jplan</span></a>
+          </article>
+          <article class="learn-card">
+            <h3>CLI &amp; MCP</h3>
+            <p>Inspect and export plans from the terminal, or connect an MCP client to a saved plan or enabled desktop session.</p>
+            <div class="learn-links">
+              <a class="text-link" href="https://ryan6338.github.io/JacaPlan/cli.html">CLI reference</a>
+              <a class="text-link" href="https://ryan6338.github.io/JacaPlan/mcp.html">MCP setup</a>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section download" id="download" aria-labelledby="download-title">
+      <div class="container download-grid">
+        <div class="download-copy">
+          <p class="eyebrow">Download</p>
+          <h2 id="download-title">Get JacaPlan.</h2>
+          <p>Choose an installer to add JacaPlan to your apps list. Portable downloads are also available for all three platforms.</p>
+          <p>JacaPlan is in alpha. Keep a backup of your plans when trying a new version.</p>
+          <div class="button-group">
+            <a class="text-link" href="https://ryan6338.github.io/JacaPlan/updates.html">Installation &amp; updates</a>
+            <a class="text-link" href="https://github.com/Ryan6338/JacaPlan/releases">All releases</a>
+            <a class="text-link" href="https://ryan6338.github.io/JacaPlan/build.html">Build from source</a>
+          </div>
+        </div>
+        <div class="platforms">
+          <p class="download-heading"><strong>Installers</strong> <a id="latest-release" href="https://github.com/Ryan6338/JacaPlan/releases/latest">Latest release on GitHub</a></p>
+          <dl id="installers">
+            <div>
+              <dt>Windows</dt>
+              <dd><a data-platform="windows-x86_64-setup.exe" href="https://github.com/Ryan6338/JacaPlan/releases/latest">x86-64 (.exe)</a></dd>
+            </div>
+            <div>
+              <dt>macOS</dt>
+              <dd>
+                <a data-platform="macos-aarch64.pkg" href="https://github.com/Ryan6338/JacaPlan/releases/latest">Apple silicon (.pkg)</a>
+                <a data-platform="macos-x86_64.pkg" href="https://github.com/Ryan6338/JacaPlan/releases/latest">Intel (.pkg)</a>
+              </dd>
+            </div>
+            <div>
+              <dt>Linux <small>Debian &amp; Ubuntu</small></dt>
+              <dd>
+                <a data-platform="linux-x86_64.deb" href="https://github.com/Ryan6338/JacaPlan/releases/latest">x86-64 (.deb)</a>
+                <a data-platform="linux-aarch64.deb" href="https://github.com/Ryan6338/JacaPlan/releases/latest">ARM64 (.deb)</a>
+              </dd>
+            </div>
+          </dl>
+          <p id="installer-note" hidden>Some installers are unavailable for this release. See portable downloads below.</p>
+          <details id="portable">
+            <summary>Portable downloads</summary>
+            <dl>
+              <div>
+                <dt>Windows</dt>
+                <dd><a data-platform="windows-x86_64.exe" href="https://github.com/Ryan6338/JacaPlan/releases/latest">x86-64 (.exe)</a></dd>
+              </div>
+              <div>
+                <dt>macOS</dt>
+                <dd>
+                  <a data-platform="macos-aarch64" href="https://github.com/Ryan6338/JacaPlan/releases/latest">Apple silicon</a>
+                  <a data-platform="macos-x86_64" href="https://github.com/Ryan6338/JacaPlan/releases/latest">Intel</a>
+                </dd>
+              </div>
+              <div>
+                <dt>Linux</dt>
+                <dd>
+                  <a data-platform="linux-x86_64" href="https://github.com/Ryan6338/JacaPlan/releases/latest">x86-64</a>
+                  <a data-platform="linux-aarch64" href="https://github.com/Ryan6338/JacaPlan/releases/latest">ARM64</a>
+                </dd>
+              </div>
+            </dl>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <a class="brand" href="#top"><img src="assets/jacaplan.png" alt="" width="30" height="30">JacaPlan</a>
+        <p><a href="https://github.com/Ryan6338/JacaPlan/blob/main/LICENSE-MIT">MIT</a> or <a href="https://github.com/Ryan6338/JacaPlan/blob/main/LICENSE-APACHE">Apache-2.0</a></p>
+      </div>
+      <nav aria-label="Project">
+        <a href="https://github.com/Ryan6338/JacaPlan">Source code</a>
+        <a href="https://github.com/Ryan6338/JacaPlan/blob/main/CONTRIBUTING.md">Contribute</a>
+        <a href="https://github.com/Ryan6338/JacaPlan/issues">Report an issue</a>
+      </nav>
+    </div>
+  </footer>
+
+  <dialog class="walkthrough-dialog" aria-labelledby="walkthrough-title">
+    <div class="dialog-header">
+      <h2 id="walkthrough-title">Field Kit Launch walkthrough</h2>
+      <form method="dialog"><button class="button button-small button-outline" autofocus>Close</button></form>
+    </div>
+    <div class="walkthrough-media"></div>
+    <p>Save a baseline, extend bench setup by one working day, and trace the delay through the network view. The field release moves from 15 to 16 January.</p>
+  </dialog>
+</body>
+</html>
