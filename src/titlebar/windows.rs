@@ -64,7 +64,7 @@ pub(super) fn max_hovered() -> bool {
 }
 
 pub(super) fn update(ctx: &Context, drag: Rect, maximize: Rect, fullscreen: bool) {
-    let blocked = ctx.memory(|m| m.top_modal_layer().is_some()) || egui::Popup::is_any_open(ctx);
+    let blocked = super::client_caption(ctx);
     let scale = ctx.pixels_per_point();
     let border = if fullscreen {
         0.0

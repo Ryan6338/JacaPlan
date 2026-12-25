@@ -67,7 +67,7 @@ impl App {
         let mut close = false;
         let mut action = None;
         let modal = egui::Modal::new(Id::new("report-organizer")).show(ctx, |ui| {
-            ui.set_width(630.0);
+            ui.set_width((ctx.screen_rect().width() - 32.0).clamp(320.0, 630.0));
             ui.heading("Report Organizer");
             ui.horizontal(|ui| {
                 if menu::command(ui, "Open project or layout…", true).clicked() {
