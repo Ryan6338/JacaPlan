@@ -125,6 +125,28 @@ pub fn save(path: &Path, plan: &Plan, schedule: &Schedule) -> Result<()> {
             measured,
         )?;
     }
+    for (&date, costs) in &schedule.procurement.daily {
+        table.row(
+            Source {
+                kind: "Current procurement",
+                task: TaskId(0),
+                resource: None,
+                baseline: None,
+                currency: &plan.resources.currency,
+            },
+            Some((date, date)),
+            "Day",
+            [
+                None,
+                None,
+                None,
+                None,
+                Some(costs.forecast().cents),
+                Some(costs.actual.cents),
+                None,
+            ],
+        )?;
+    }
     for (slot, saved) in plan.baselines() {
         let source = Source {
             kind: "Baseline assignment",
@@ -165,6 +187,20 @@ pub fn save(path: &Path, plan: &Plan, schedule: &Schedule) -> Result<()> {
             )?;
             represented.1 += cost;
         }
+        if let Some(budget) = &saved.procurement {
+            for (&date, price) in &budget.daily {
+                table.row(
+                    Source {
+                        kind: "Baseline procurement",
+                        ..source
+                    },
+                    Some((date, date)),
+                    "Day",
+                    [None, None, None, None, None, None, Some(price.cents)],
+                )?;
+                represented.1 += price.cents;
+            }
+        }
         let work = u128::from(saved.usage.work.minutes()).saturating_sub(represented.0);
         let cost = saved.usage.cost.saturating_sub(represented.1);
         if work != 0 || cost != 0 {
@@ -186,7 +222,7 @@ pub fn save(path: &Path, plan: &Plan, schedule: &Schedule) -> Result<()> {
     guide.set_column_width(0, 110)?;
     for (row, instruction) in [
         "Insert a PivotTable from the Usage sheet. Use Phase and Week starting as rows and sum Scheduled minutes.",
-        "Filter Series to Current assignment for hours, or include Current fixed cost when summing forecast or actual cost.",
+        "Filter Series to Current assignment for hours, or include Current fixed cost and Current procurement for total project cost.",
         "For a baseline comparison, filter to one Baseline slot. Scheduled minutes contains saved work on baseline rows.",
         "Currency values are integer cents. A blank value is unavailable or inapplicable. Zero records a measured zero.",
         "An undated row holds a recorded amount without period detail. A saved period across weeks keeps its original bounds and no week label.",
