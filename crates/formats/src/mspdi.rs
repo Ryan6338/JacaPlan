@@ -885,7 +885,7 @@ fn element(xml: &mut String, indent: usize, tag: &str, content: impl std::fmt::D
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct ExportOptions {
-    /// Export purchases as linked tasks with lead times and fixed costs.
+    /// Export purchases as linked tasks with their costs and dates in every saved baseline.
     pub procurement_as_tasks: bool,
 }
 
@@ -918,7 +918,7 @@ pub fn review_export_with_options(plan: &Plan, options: ExportOptions) -> Result
         .any(|(_, saved)| saved.procurement.is_some());
     let value = if !has_items && !has_budgets {
         export_plan(plan, None)?
-    } else if !options.procurement_as_tasks || !has_items {
+    } else if !options.procurement_as_tasks {
         // Recalculate the exchange copy without purchase links. Otherwise the
         // XML can retain task dates that depend on predecessors we omitted.
         let mut copy = plan.clone();
@@ -931,15 +931,17 @@ pub fn review_export_with_options(plan: &Plan, options: ExportOptions) -> Result
             omissions.insert("Procurement baselines are omitted from this export.".into());
         }
         export_plan(&copy, None)?
-    } else {
+    } else if has_items {
         let original = Schedule::calculate(plan)?;
         let mut copy = procurement::project(plan, &original)?;
-        if has_budgets {
-            procurement::baselines::omit(&mut copy)?;
-            omissions.insert("Procurement baselines are omitted from this export.".into());
-        }
+        procurement::baselines::merge(plan, &mut copy, &mut omissions)?;
         omissions.insert("The editable bill of materials stays in the native file. Purchases import as ordinary tasks.".into());
         export_plan(&copy, Some((plan, &original)))?
+    } else {
+        // Deleted purchases still contribute to the historical project budget.
+        let mut copy = plan.clone();
+        procurement::baselines::merge(plan, &mut copy, &mut omissions)?;
+        export_plan(&copy, None)?
     };
     Ok(Review { value, omissions })
 }

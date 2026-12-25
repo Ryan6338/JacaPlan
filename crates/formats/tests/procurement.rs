@@ -115,8 +115,22 @@ fn nested_assemblies_roll_up_quantities_and_inherit_links_once() {
     bearing.lead_time.estimated = Some(true);
     add(&mut s, Some(2), bearing);
     add(&mut s, Some(1), part("Wheel", "3d", &[], &[]));
-    let copy = projected(s.plan());
+    s.execute(Command::CaptureBaseline(s.plan().start)).unwrap();
+    let review = mspdi::review_export(s.plan()).unwrap();
+    assert!(
+        !review
+            .omissions
+            .iter()
+            .any(|s| s.contains("Procurement baselines"))
+    );
+    let copy = mspdi::parse(&review.value).unwrap();
     let schedule = Schedule::calculate(&copy).unwrap();
+    let baseline = copy.baseline_at(0).unwrap();
+    assert!(baseline.procurement.is_none());
+    assert_eq!(baseline.usage.cost, 20_000);
+    assert_eq!(baseline.tasks[&copy.tasks[10].id].usage.cost, 15_000);
+    assert_eq!(baseline.tasks[&copy.tasks[11].id].usage.cost, 5_000);
+    assert!(s.plan().baseline.as_ref().unwrap().procurement.is_some());
     for index in 7..=9 {
         assert!(copy.is_summary(index));
         assert_eq!(copy.fixed_cost(copy.tasks[index].id).cents, 0);
@@ -174,6 +188,19 @@ fn dated_purchases_respect_order_receipt_and_planned_dates() {
     );
     assert_eq!(after.resources.actual_cost, 2500);
     assert_eq!(after.resources.total_cost, 7500);
+
+    s.execute(Command::CaptureBaseline(s.plan().start)).unwrap();
+    let review = mspdi::review_export(s.plan()).unwrap();
+    let merged = mspdi::parse(&review.value).unwrap();
+    let baseline = merged.baseline_at(0).unwrap();
+    for index in 8..=10 {
+        let saved = &baseline.tasks[&merged.tasks[index].id];
+        assert_eq!(saved.start, Some(after.rows[index].start.datetime()));
+        assert_eq!(saved.finish, Some(after.rows[index].finish.datetime()));
+        assert_eq!(saved.duration, copy.tasks[index].duration);
+        assert_eq!(saved.duration_basis, copy.tasks[index].duration_basis);
+    }
+    assert_eq!(baseline.usage.cost, 7500);
 }
 
 #[test]
@@ -250,6 +277,203 @@ fn backward_schedule_starts_the_lead_time_when_released() {
         s.schedule().procurement.available[&ItemId(1)]
     );
     assert_eq!(after.rows[2].start, s.schedule().rows[2].start);
+}
+
+#[test]
+fn exporting_as_tasks_includes_each_purchase_once_in_its_own_baseline_slot() {
+    use jacaplan_core::{Accrual, FixedCost};
+    let mut s = support::sample();
+    let start = s.plan().start;
+    s.execute(Command::SetFixedCost {
+        task: TaskId(2),
+        cost: FixedCost {
+            cents: 5000,
+            accrual: Accrual::Start,
+        },
+    })
+    .unwrap();
+    let mut assembly = part("Assembly", "0d", &[2], &[3, 5]);
+    add(&mut s, None, assembly.clone());
+    let mut motor = part("Motor", "1d", &[], &[]);
+    add(&mut s, Some(1), motor.clone());
+    let saved_finish = s.schedule().procurement.available[&ItemId(2)].datetime();
+    s.execute(Command::CaptureBaseline(start)).unwrap();
+    assembly.quantity = 3;
+    s.execute(Command::Procurement(Edit::Update {
+        id: ItemId(1),
+        details: assembly,
+    }))
+    .unwrap();
+    motor.price_cents = 2000;
+    motor.lead_time = "2ed".parse().unwrap();
+    s.execute(Command::Procurement(Edit::Update {
+        id: ItemId(2),
+        details: motor.clone(),
+    }))
+    .unwrap();
+    s.execute(Command::CaptureBaselineSlot {
+        slot: 10,
+        saved_on: start.succ_opt().unwrap(),
+    })
+    .unwrap();
+    motor.price_cents = 2500;
+    s.execute(Command::Procurement(Edit::Update {
+        id: ItemId(2),
+        details: motor,
+    }))
+    .unwrap();
+    add(&mut s, Some(1), part("New part", "1d", &[], &[]));
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("saved.jplan");
+    jacaplan_formats::save_native(&path, s.plan()).unwrap();
+    let source = jacaplan_formats::open_native(&path).unwrap();
+    let review = mspdi::review_export(&source).unwrap();
+    assert!(
+        !review
+            .omissions
+            .iter()
+            .any(|text| text.contains("Procurement baselines"))
+    );
+    let copy = mspdi::parse(&review.value).unwrap();
+    let motor_id = copy.tasks[9].id;
+    assert_eq!(copy.fixed_cost(motor_id).cents, 15000);
+    for (number, amount) in [(0, 5000), (10, 12000)] {
+        let base = copy.baseline_at(number).unwrap();
+        let original = source.baseline_at(number).unwrap();
+        assert_eq!(base.saved_on, original.saved_on);
+        assert_eq!(base.tasks[&TaskId(2)], original.tasks[&TaskId(2)]);
+        assert_eq!(
+            base.fixed_costs[&TaskId(2)],
+            original.fixed_costs[&TaskId(2)]
+        );
+        assert_eq!(base.usage.cost, amount + 5000);
+        assert_eq!(base.usage.totals_for(start, 1).1, Some(amount + 5000));
+        assert_eq!(base.fixed_costs[&motor_id].cents as u128, amount);
+        assert_eq!(base.tasks[&motor_id].usage.cost, amount);
+        assert_eq!(base.tasks[&copy.tasks[7].id].usage.cost, amount);
+        assert_eq!(base.tasks[&copy.tasks[8].id].usage.cost, amount);
+        assert!(!base.tasks.contains_key(&copy.tasks[10].id));
+    }
+    let first = &copy.baseline_at(0).unwrap().tasks[&motor_id];
+    assert_eq!(first.finish, Some(saved_finish));
+    assert_eq!(first.duration, WorkDuration::DAY);
+    assert_eq!(first.start.unwrap().to_string(), "2026-01-13 08:00:00");
+    assert_eq!(
+        copy.baseline_at(10).unwrap().tasks[&motor_id].duration_basis,
+        DurationBasis::Elapsed
+    );
+    assert_eq!(source, s.plan().clone());
+}
+
+#[test]
+fn leaving_procurement_off_excludes_its_share_of_every_saved_slot() {
+    use jacaplan_core::{Accrual, FixedCost};
+    let mut s = support::sample();
+    s.execute(Command::SetFixedCost {
+        task: TaskId(2),
+        cost: FixedCost {
+            cents: 5000,
+            accrual: Accrual::Start,
+        },
+    })
+    .unwrap();
+    add(&mut s, None, part("Linked order", "1d", &[2], &[3, 5]));
+    for slot in [0, 10] {
+        s.execute(Command::CaptureBaselineSlot {
+            slot,
+            saved_on: s.plan().start,
+        })
+        .unwrap();
+    }
+    let review = mspdi::review_export_with_options(s.plan(), WITHOUT_PURCHASES).unwrap();
+    assert!(
+        review
+            .omissions
+            .iter()
+            .any(|s| s.contains("Procurement baselines"))
+    );
+    let copy = mspdi::parse(&review.value).unwrap();
+    assert_eq!(copy.tasks, s.plan().tasks);
+    let task_only = Schedule::calculate(&copy).unwrap();
+    assert!(task_only.rows[2].start < s.schedule().rows[2].start);
+    for slot in [0, 10] {
+        let saved = copy.baseline_at(slot).unwrap();
+        assert_eq!(saved.usage.cost, 5000);
+        assert_eq!(saved.usage.totals_for(s.plan().start, 1).1, Some(5000));
+        assert_eq!(s.plan().baseline_at(slot).unwrap().usage.cost, 7500);
+    }
+}
+
+#[test]
+fn earlier_budgets_use_saved_assembly_multipliers_without_inventing_dates() {
+    let mut s = support::sample();
+    let mut assembly = part("Frame", "0d", &[], &[]);
+    add(&mut s, None, assembly.clone());
+    add(&mut s, Some(1), part("Wheel", "1d", &[], &[]));
+    add(&mut s, Some(1), part("Hub", "1d", &[], &[]));
+    s.execute(Command::CaptureBaseline(s.plan().start)).unwrap();
+    assembly.quantity = 5;
+    s.execute(Command::Procurement(Edit::Update {
+        id: ItemId(1),
+        details: assembly,
+    }))
+    .unwrap();
+    let mut json = serde_json::to_value(s.plan()).unwrap();
+    json["baseline"]["procurement"]
+        .as_object_mut()
+        .unwrap()
+        .remove("purchases");
+    let old: Plan = serde_json::from_value(json).unwrap();
+    let review = mspdi::review_export(&old).unwrap();
+    assert!(
+        review
+            .omissions
+            .iter()
+            .any(|s| s.contains("no saved per-item dates"))
+    );
+    let copy = mspdi::parse(&review.value).unwrap();
+    let saved = copy.baseline_at(0).unwrap();
+    assert_eq!(saved.usage.cost, 10000);
+    for index in [9, 10] {
+        let row = &saved.tasks[&copy.tasks[index].id];
+        assert_eq!(row.usage.cost, 5000);
+        assert_eq!((row.start, row.finish), (None, None));
+    }
+}
+
+#[test]
+fn deleted_purchases_stay_in_totals_and_new_items_do_not_inherit_their_baselines() {
+    let mut s = support::sample();
+    add(&mut s, None, part("Removed", "1d", &[], &[]));
+    add(&mut s, None, part("Kept", "2d", &[], &[]));
+    s.execute(Command::CaptureBaseline(s.plan().start)).unwrap();
+    s.execute(Command::Procurement(Edit::Remove(ItemId(1))))
+        .unwrap();
+    add(&mut s, None, part("New", "1d", &[], &[]));
+    let review = mspdi::review_export(s.plan()).unwrap();
+    assert!(
+        review
+            .omissions
+            .iter()
+            .any(|s| s.contains("historical purchases"))
+    );
+    let copy = mspdi::parse(&review.value).unwrap();
+    let saved = copy.baseline_at(0).unwrap();
+    assert_eq!(saved.usage.cost, 5000);
+    assert_eq!(saved.tasks[&copy.tasks[7].id].usage.cost, 5000);
+    assert_eq!(saved.tasks[&copy.tasks[8].id].usage.cost, 2500);
+    assert!(!saved.tasks.contains_key(&copy.tasks[9].id));
+
+    for id in [ItemId(2), ItemId(3)] {
+        s.execute(Command::Procurement(Edit::Remove(id))).unwrap();
+    }
+    let review = mspdi::review_export(s.plan()).unwrap();
+    let copy = mspdi::parse(&review.value).unwrap();
+    assert_eq!(copy.tasks, s.plan().tasks);
+    let saved = copy.baseline_at(0).unwrap();
+    assert_eq!(saved.usage.cost, 5000);
+    assert_eq!(saved.usage.totals_for(s.plan().start, 1).1, Some(5000));
+    assert_eq!(Schedule::calculate(&copy).unwrap().resources.total_cost, 0);
 }
 
 #[test]
