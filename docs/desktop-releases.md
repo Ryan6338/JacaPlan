@@ -17,9 +17,29 @@ Local builds use the same `JACAPLAN_UPDATE_REPOSITORY` environment variable at c
 1. Open **Actions → Build desktop release → Run workflow** and select **main**.
 2. Paste the commit SHA from the history of `main`, or leave it blank for the tip at dispatch. A unique prefix of at least seven hexadecimal characters also works.
 3. Leave **Sign the builds and create a draft GitHub release** unchecked and choose **Run workflow**.
-4. Check the full commit SHA, version and run ID in the run summary. Download the five `planner-*` artifacts and `checksums-<commit>` from that run. Extract the executables and `SHA256SUMS` into one directory and run `sha256sum -c SHA256SUMS` there. The manual artifacts are retained for 14 days.
+4. Check the full commit SHA, version and run ID in the run summary. Download the five `planner-*` artifacts and `checksums-<commit>` from that run. Extract the five installers, five portable executables and `SHA256SUMS` into one directory and run `sha256sum -c SHA256SUMS` there. The manual artifacts are retained for 14 days.
 
-Each run tests and builds Windows x86-64, macOS Intel and Apple silicon, and Linux x86-64 and ARM64 from the same commit. The default run produces unsigned executables for review without creating a tag or release. To release these exact files, follow [local signing](#publish-with-the-local-signing-key) before the artifacts expire. For [GitHub environment signing](#create-a-draft-with-github-environment-signing), select the signing option when starting the build.
+Each run tests and builds Windows x86-64, macOS Intel and Apple silicon, and Linux x86-64 and ARM64 from the same commit. The default run produces installers and portable builds for review without creating a tag or release. To release these exact files, follow [local signing](#publish-with-the-local-signing-key) before the artifacts expire. For [GitHub environment signing](#create-a-draft-with-github-environment-signing), select the signing option when starting the build.
+
+## Installer checks
+
+The workflow packages the original portable executable on its native runner. Each `planner-*` artifact contains the pair for one platform. [The download page](https://jacaplan.com/#download) reads the latest stable release. See [website deployment](website.md#desktop-downloads) for the one-time site update.
+
+| Platform | Installer suffix | Checks in Actions |
+| --- | --- | --- |
+| Windows x86-64 | `windows-x86_64-setup.exe` | Compile with Inno Setup 6. Install into a clean user profile, check the Start shortcut, project open command and binary hash, then uninstall. |
+| macOS Apple silicon and Intel | `macos-aarch64.pkg`, `macos-x86_64.pkg` | Check the native architecture, assemble the app and icon, expand the package and verify the bundle seal and version. |
+| Debian and Ubuntu AMD64 and ARM64 | `linux-x86_64.deb`, `linux-aarch64.deb` | Calculate library dependencies, validate the desktop entry, extract and compare the payload and check MIME registration. |
+
+For a local build, place the [matching portable file](../README.md#download) in `dist/` with its full versioned release name. From the repository root, use the matching command with the workspace version.
+
+- **Windows** — Run `./packaging/windows.ps1 -Version 0.1.0` in PowerShell with Inno Setup 6 installed. Reserve `-TestInstall` for a disposable Windows profile.
+- **macOS** — Run `bash packaging/macos.sh 0.1.0` with Xcode Command Line Tools installed.
+- **Linux** — Run `bash packaging/linux.sh 0.1.0` with `dpkg-dev`, `desktop-file-utils` and `shared-mime-info` installed. The build host determines the minimum library versions.
+
+Before publishing, test launch from the apps list, opening a sample `.jplan`, upgrades and removal on each target. Keep a second document open with unsaved changes when testing file associations. Follow [the Mac test plan](macos-test-plan.md#other-mac-integration-paths) for Finder and Gatekeeper.
+
+**Platform trust** — The release key signs the downloads for verification with JacaPlan’s public key. Windows builds have no Authenticode signature. The Mac app receives an ad hoc signature inside its package. The workflow does not use Developer ID signing or notarization. Operating systems may warn or block these builds. If adding platform signing, complete it on the build runner before computing checksums. Changing a downloaded file invalidates its detached signature.
 
 ## Refresh embedded licences
 
@@ -45,7 +65,7 @@ Run `python3 scripts/test_release_artifacts.py` from the source root with Python
 
 1. Update the stable workspace version in `Cargo.toml` and `Cargo.lock`. Add a matching `## v<version>` section to [the changelog](../CHANGELOG.md). That section becomes the GitHub release notes and the offline notes.
 2. Use a successful [manual build](#build-a-commit-from-main) or push the reviewed source on a branch named `release-v<version>`. Keep a release branch until publication completes. Its artifacts expire after three days.
-3. Review the five executables and `SHA256SUMS` from the same run. For a manual build, check out the exact commit printed in the run summary before tagging, even if `main` has advanced. For a release branch, merge the PR and check out the commit on `main` with the identical source tree.
+3. Review all ten downloads and `SHA256SUMS` from the same run. For a manual build, check out the exact commit printed in the run summary before tagging, even if `main` has advanced. For a release branch, merge the PR and check out the commit on `main` with the identical source tree.
 4. On the signing machine, set `BUILD_COMMIT`, `RUN_ID` (the numeric Actions run ID), `VERSION` (without the leading v), `CHECKSUMS`, `SIGNING_KEY_FILE` and `TAG_MESSAGE` (an unused output path) to prepare an annotated tag. Review the tag and release notes before pushing. **Pushing this tag publishes the stable release** once the workflow verifies its contents.
 
 ```sh
@@ -56,7 +76,7 @@ git tag -n20 "v$VERSION"
 git push origin "refs/tags/v$VERSION"
 ```
 
-The tag carries only the run ID and the five detached signatures. The publish job verifies that the tag is on `main`, checks the source tree against the build, and verifies every binary with the pinned public key. It uploads all ten files to a draft, publishes it as latest and checks the GitHub asset digests. Confirm that the publish job succeeded before distributing the release.
+The tag carries only the run ID and the ten detached signatures. The publish job verifies that the tag is on `main`, checks the source tree against the build, and verifies every download with the pinned public key. It uploads all twenty files to a draft, publishes it as latest and checks the GitHub asset digests. Confirm that the publish job succeeded before distributing the release.
 
 If publication fails before creating a draft, check that the original artifacts are still available. Push a branch named `publish-v<version>` to retry publication with the existing annotated tag. The job checks out the tagged commit and uses the signatures and run ID recorded there. Keep the original tag intact. If a draft already exists, inspect and verify its assets before completing publication.
 
@@ -66,15 +86,15 @@ Instead of local signing, you can create a draft from a manual workflow run. Cre
 
 1. Set the stable workspace version in `Cargo.toml` and update `Cargo.lock`. Add a matching `## v<version>` section to [the changelog](../CHANGELOG.md) for offline release notes. Run the checks and merge to `main`. Use a new version for each release.
 2. [Build the selected commit from main](#build-a-commit-from-main) with **Sign the builds and create a draft GitHub release** checked. The signing scripts run from the dispatch revision of `main`. The selected commit must use the same update public key.
-3. The signing job checks the key pair, checks the five expected filenames and signs each file. It creates a draft tagged `v<version>` for the selected commit. Review its notes, confirm ten assets and test the builds before publishing a stable release marked latest. The published assets will be public.
-4. For initial distribution, give each user the executable for their platform from the public release page. Place it in a user-writable directory and name it `jacaplan` or `jacaplan.exe`. Set the executable bit on Unix. The detached updater signatures are separate from OS code signing and notarization. Follow your organisation’s platform approval process. Follow the [per-user setup guide](../manual/src/updates.md).
-5. Validate the next release using an older portable copy. Check that the version button highlights and opens the new release notes. Try a save and restart, then check that the new version is shown. On Windows the previous executable is kept alongside the installation with the suffix `.exe.jacaplan-previous`.
+3. The signing job checks the key pair, checks the ten expected filenames and signs each file. It creates a draft tagged `v<version>` for the selected commit. Review its notes, confirm twenty assets and test the builds before publishing a stable release marked latest. The published assets will be public.
+4. Direct users to [JacaPlan downloads](https://jacaplan.com/#download) and the [installation guide](../manual/src/updates.md). Check all ten download links against the published version.
+5. Validate the next release using an older portable copy and the Windows per-user installation. Check that the version button highlights and opens the new release notes. Try a save and restart, then check that the new version is shown. On Windows the previous executable is kept alongside the installation with the suffix `.exe.jacaplan-previous`.
 
 Publishing a signed draft creates a lightweight tag. Its push starts a read-only tag check and skips the publish job. Only annotated tags from the local signing process can start publication. A `publish-v<version>` retry also requires an annotated tag.
 
 ## Verify the payload
 
-A binary is named `jacaplan-<version>-<os>-<arch>` with `.exe` appended on Windows. Its signature is the 64-byte Ed25519 signature in the adjacent `.sig` asset. The signed message is the exact filename, a line feed, the standard base64 SHA-256 digest of the executable, and a final line feed. This binds the update to the intended version and platform. The app ignores draft and prerelease versions and never installs an equal or older version.
+Each installer and portable build is named `jacaplan-<version>-<suffix>` using the [release filenames](../README.md#download). Its signature is the 64-byte Ed25519 signature in the adjacent `.sig` asset. The signed message is the exact filename, a line feed, the standard base64 SHA-256 digest of the file, and a final line feed. This binds the update to the intended version and platform. The app ignores draft and prerelease versions and never installs an equal or older version.
 
 To verify a downloaded pair independently with OpenSSL 3, set `JACAPLAN_UPDATE_KEY` to the trusted base64 value from `packaging/desktop-release.pub` and run this in a disposable directory with the original asset names.
 

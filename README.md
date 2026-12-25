@@ -34,11 +34,17 @@ The thin bars show the original dates. Use **Save as** to keep the sample intact
 
 ## Download
 
-Choose a portable build from [GitHub Releases](https://github.com/Ryan6338/JacaPlan/releases) by its filename ending.
+Choose an installer from [JacaPlan downloads](https://jacaplan.com/#download) to add the app to your desktop’s applications list. Expand **Portable downloads** to run without installing. [GitHub Releases](https://github.com/Ryan6338/JacaPlan/releases) also lists each file by version.
 
-- **Windows** — `windows-x86_64.exe`
-- **macOS** — `macos-aarch64` for Apple silicon or `macos-x86_64` for Intel
-- **Linux** — `linux-x86_64` or `linux-aarch64` for ARM64
+| Platform | Installer filename ending | Portable filename ending |
+| --- | --- | --- |
+| Windows x86-64 | `windows-x86_64-setup.exe` | `windows-x86_64.exe` |
+| macOS Apple silicon | `macos-aarch64.pkg` | `macos-aarch64` |
+| macOS Intel | `macos-x86_64.pkg` | `macos-x86_64` |
+| Linux x86-64 | `linux-x86_64.deb` | `linux-x86_64` |
+| Linux ARM64 | `linux-aarch64.deb` | `linux-aarch64` |
+
+The Linux installers are for compatible Debian and Ubuntu systems. Use a portable build on other distributions.
 
 The `.sig` files are detached signatures. See the [installation and update guide](https://ryan6338.github.io/JacaPlan/updates.html) or [build from source](#for-developers).
 

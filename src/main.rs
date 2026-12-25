@@ -143,6 +143,8 @@ fn main() -> eframe::Result {
         let _ = session.spawn_reporter();
     }
     let options = jacaplan::windowing::native_options(titlebar::viewport().with_app_id("jacaplan"));
+    #[cfg(target_os = "macos")]
+    macos_quit::prepare_documents(path.is_none() && live_session.is_none());
     let result = eframe::run_native(
         "JacaPlan",
         options,
@@ -181,6 +183,8 @@ fn main() -> eframe::Result {
             {
                 app.desktop_theme = Some(theme::linux::watch(&cc.egui_ctx));
             }
+            #[cfg(target_os = "macos")]
+            let path = path.or_else(macos_quit::launch_document);
             if let Some(path) = path {
                 app.open(path);
             }

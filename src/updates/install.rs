@@ -22,6 +22,15 @@ pub(super) struct Target {
     size: u64,
 }
 
+// A portable update must never overwrite a package-owned executable or break
+// the signature of an application bundle. Check the path even when run as root.
+fn managed_path(path: &Path) -> bool {
+    path == Path::new("/usr/bin/jacaplan")
+        || path
+            .ancestors()
+            .any(|p| p.extension().is_some_and(|e| e == "app"))
+}
+
 impl Target {
     pub(super) fn current() -> Option<Self> {
         if cfg!(debug_assertions) || std::env::var_os("JACAPLAN_MANAGED").is_some() {
@@ -33,9 +42,7 @@ impl Target {
             .try_into()
             .ok()?;
         let path = std::env::current_exe().ok()?;
-        if path
-            .ancestors()
-            .any(|p| p.extension().is_some_and(|e| e == "app"))
+        if managed_path(&path)
             || ["FLATPAK_ID", "SNAP", "APPIMAGE"]
                 .iter()
                 .any(|var| std::env::var_os(var).is_some())
@@ -183,6 +190,16 @@ fn replace(file: TempPath, target: &Path) -> Result<()> {
 mod tests {
     use super::*;
     use ring::signature::{Ed25519KeyPair, KeyPair};
+
+    #[test]
+    fn packaged_paths_are_excluded_from_portable_updates() {
+        assert!(managed_path(Path::new("/usr/bin/jacaplan")));
+        assert!(managed_path(Path::new(
+            "/Applications/JacaPlan.app/Contents/MacOS/jacaplan"
+        )));
+        assert!(!managed_path(Path::new("/home/user/bin/jacaplan")));
+        assert!(!managed_path(Path::new("Programs/JacaPlan/jacaplan.exe")));
+    }
 
     fn fixture(dir: &Path) -> (Target, Package, Vec<u8>) {
         let filename = dir.join(if cfg!(windows) {

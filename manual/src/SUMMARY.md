@@ -5,7 +5,7 @@
 # Use JacaPlan
 
 - [Build and start](build.md)
-- [Update JacaPlan](updates.md)
+- [Install and update JacaPlan](updates.md)
 - [Create your first schedule](first-schedule.md)
 - [Planning views and calendars](planning.md)
 - [Resource work and capacity](resources.md)

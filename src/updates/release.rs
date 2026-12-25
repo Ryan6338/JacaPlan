@@ -231,7 +231,10 @@ pub(super) fn example() -> Release {
         "tag_name": "v1.10.0", "draft":false, "prerelease":false,
         "body":"Updated calendar tools", "assets":[
             {"id":5,"state":"uploaded","name":name,"size":8},
-            {"id":6,"state":"uploaded","name":format!("{name}.sig"),"size":64}
+            {"id":6,"state":"uploaded","name":format!("{name}.sig"),"size":64},
+            {"id":7,"state":"uploaded","name":"jacaplan-1.10.0-windows-x86_64-setup.exe","size":42},
+            {"id":8,"state":"uploaded","name":"jacaplan-1.10.0-macos-aarch64.pkg","size":42},
+            {"id":9,"state":"uploaded","name":"jacaplan-1.10.0-linux-x86_64.deb","size":42}
         ]
     });
     parse(

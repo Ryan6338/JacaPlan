@@ -3,11 +3,18 @@ import base64
 import hashlib
 import subprocess
 
-PLATFORMS = ("linux-x86_64", "linux-aarch64", "macos-aarch64", "macos-x86_64", "windows-x86_64.exe")
+# The keys are the existing self-updater targets. Each has a separate installer.
+INSTALLERS = {
+    "linux-x86_64": "linux-x86_64.deb",
+    "linux-aarch64": "linux-aarch64.deb",
+    "macos-aarch64": "macos-aarch64.pkg",
+    "macos-x86_64": "macos-x86_64.pkg",
+    "windows-x86_64.exe": "windows-x86_64-setup.exe",
+}
 
 
 def names(version):
-    return {f"jacaplan-{version}-{platform}" for platform in PLATFORMS}
+    return {f"jacaplan-{version}-{suffix}" for suffix in (*INSTALLERS, *INSTALLERS.values())}
 
 
 def public_der(encoded):
@@ -27,7 +34,7 @@ def message(name, digest):
 
 def messages(folder, expected):
     if {path.name for path in folder.iterdir()} != expected:
-        raise SystemExit("Expected exactly one matching executable for each release platform.")
+        raise SystemExit("Expected one portable download and one installer per release platform.")
     for name in sorted(expected):
         binary = folder / name
         if binary.is_symlink() or not binary.is_file() or not 0 < binary.stat().st_size <= 512 * 1024**2:

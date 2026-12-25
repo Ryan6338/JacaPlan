@@ -1,4 +1,4 @@
-"""Sign portable JacaPlan releases with OpenSSL 3. Run on a trusted release host."""
+"""Sign JacaPlan installers and portable builds with OpenSSL 3 on a trusted host."""
 import os
 from pathlib import Path
 import re

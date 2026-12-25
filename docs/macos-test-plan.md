@@ -80,7 +80,7 @@ Check the original in Terminal with `cmp examples/parallel-tracks.jplan "$PLANS/
 
 ## Configuration matrix
 
-Use this as a sampling plan. The repository does not declare a minimum macOS version or ship a Mac installer in this checkout. Record the actual OS build with `sw_vers` on every host.
+Use this as a sampling plan. The release workflow builds an installer for each Mac architecture. The repository does not declare a minimum macOS version. Record the actual OS build with `sw_vers` on every host.
 
 | Configuration | Coverage |
 | --- | --- |
@@ -308,7 +308,7 @@ Run X01 and X02 as part of local desktop coverage. X03–X05 require the named d
 | X02 | P1 | Set the planner theme to Harbour. Close the planner and reopen it with the same profile. | The planner opens in Harbour and keeps the standard Mac window controls. |
 | X03 | P2 | With a synthetic MPP, launch once without `JACAPLAN_MPXJ_HOME`, then with it set to an extracted MPXJ directory containing `mpxj.jar` and `lib/` and with Java on PATH. Use a path with spaces. Follow the [MPP fixture instructions](../manual/src/files.md#read-only-mpp-import). | The unconfigured Mac explains the missing setting. With Java and MPXJ the reviewed copy opens and can be saved as a separate native file. Compare the source SHA-256 before and after. No automatic Windows installer is expected. |
 | X04 | P2 | Follow the [desktop MCP setup](../manual/src/mcp.md#work-in-a-desktop-window) with `--mcp-gui-session`, a private unused absolute session path and a Kit copy. With Gantt focused, use `queue_live_inputs` and the sample below. Undo, then try the same key with `control` replacing `command`. | The title includes **MCP enabled**. Command-Return opens one new task editor. Control-Return cannot add a task by that shortcut. Physical Esc interrupts a pending queue. Normal close removes the session descriptor. |
-| X05 | P2 | Only with an actual distribution build, use a clean Mac account to download the authorised artifact through the normal channel, install and launch from Finder, then Dock. If file associations are advertised, double-click a scratch plan with the app closed and open. | Gatekeeper permits the intended distribution without bypasses. The installed app shows its intended identity and opens the intended document without losing unsaved work. Record any signing or trust error verbatim. Mark N/A for a Cargo-only build. |
+| X05 | P2 | Only with an actual distribution build, use a clean Mac account to download the authorised artifact through the normal channel, install and launch from Finder, then Dock. Double-click a scratch `.jplan` with the app closed. Make an unsaved edit, then double-click a second plan. | Gatekeeper permits the intended distribution without bypasses. The installed app shows its intended identity and opens the intended document without losing unsaved work. Record any signing or trust error verbatim. Mark N/A for a Cargo-only build. |
 
 For X04, submit this single command, check the visible result and finish the name editor before Undo. For the interruption check queue several harmless arrow keys at a slow playback speed, press physical Esc and compare the delivered count before and after stopping.
 

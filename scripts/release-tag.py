@@ -28,7 +28,7 @@ def prepare(run, checksums, key):
     artifacts.check_key(key, PUBLIC)
     entries = [line.split() for line in Path(checksums).read_text().splitlines()]
     require(len(entries) == len(NAMES) and all(len(row) == 2 for row in entries)
-            and {row[1] for row in entries} == NAMES, "Expected exactly the five release files")
+            and {row[1] for row in entries} == NAMES, "Missing or unexpected release files")
     signed = {}
     with tempfile.TemporaryDirectory() as folder:
         payload = Path(folder) / "message"
@@ -79,7 +79,7 @@ def confirm(path, folder):
         with file.open("rb") as source:
             digest = hashlib.file_digest(source, "sha256").hexdigest()
         require(asset["digest"] == "sha256:" + digest, f"Upload digest mismatch for {file.name}")
-    print(f"Verified {TAG} as latest with all ten assets at {latest['html_url']}")
+    print(f"Verified {TAG} as latest with all {len(expected)} assets at {latest['html_url']}")
 
 
 if __name__ == "__main__":

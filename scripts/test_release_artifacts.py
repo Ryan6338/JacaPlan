@@ -1,4 +1,4 @@
-"""Exercise both signing paths with a disposable key and five tiny binaries."""
+"""Exercise both signing paths with a disposable key and fixture downloads."""
 import base64
 import hashlib
 import json
@@ -17,7 +17,7 @@ SCRIPTS = Path(__file__).resolve().parent
 class DesktopSignatures(unittest.TestCase):
     def test_file_set_and_payload(self):
         names = artifacts.names("1.2.3")
-        self.assertEqual(len(names), 5)
+        self.assertEqual(len(names), 10)
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
             for name in names:
@@ -25,7 +25,7 @@ class DesktopSignatures(unittest.TestCase):
             for name, payload in artifacts.messages(folder, names):
                 self.assertEqual(payload, name.encode("ascii") + b"\n" +
                                  base64.b64encode(hashlib.sha256(b"app").digest()) + b"\n")
-            binary = folder / next(iter(names))
+            binary = folder / "jacaplan-1.2.3-windows-x86_64-setup.exe"
             extra = folder / "unexpected"
             extra.touch()
             with self.assertRaises(SystemExit):
@@ -72,6 +72,22 @@ class DesktopSignatures(unittest.TestCase):
                 signature = name + ".sig"
                 self.assertEqual((root / "draft" / signature).read_bytes(),
                                  (root / "tag" / signature).read_bytes())
+
+            assets = []
+            for file in (root / "tag").iterdir():
+                assets.append(dict(name=file.name, state="uploaded", size=file.stat().st_size,
+                                   digest="sha256:" + hashlib.sha256(file.read_bytes()).hexdigest()))
+            self.assertEqual(len(assets), 20)
+            latest = dict(tag_name="v1.2.3", draft=False, prerelease=False, assets=assets,
+                          html_url="https://example.org/release")
+            (root / "latest").write_text(json.dumps(latest))
+            confirm = command + ["confirm", "latest", "tag"]
+            subprocess.run(confirm, cwd=root, env=env, check=True)
+            installer = root / "tag/jacaplan-1.2.3-macos-aarch64.pkg"
+            installer.write_bytes(b"x" * installer.stat().st_size)
+            failure = subprocess.run(confirm, cwd=root, env=env, capture_output=True, text=True)
+            self.assertNotEqual(failure.returncode, 0)
+            self.assertIn("digest mismatch", failure.stderr)
 
 
 if __name__ == "__main__":
