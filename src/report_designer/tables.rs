@@ -1,5 +1,5 @@
 use super::{color_option, option_picker};
-use eframe::egui::{DragValue, Grid, Label, ScrollArea, Ui};
+use eframe::egui::{DragValue, Grid, Label, Ui};
 use jacaplan_core::{
     Plan,
     report::{
@@ -12,12 +12,12 @@ use jacaplan_formats::reports::design::TableCellRegion;
 
 pub(super) struct CellEditor {
     caption: String,
-    scopes: Vec<(&'static str, ReportTableCellTarget, ReportTableCellStyle)>,
+    scopes: Vec<(&'static str, ReportTableCellTarget)>,
     selected: usize,
 }
 
 impl CellEditor {
-    pub(super) fn new(cell: &TableCellRegion, plan: &Plan, format: &ReportTableFormat) -> Self {
+    pub(super) fn new(cell: &TableCellRegion, plan: &Plan) -> Self {
         let row_name = match &cell.row {
             ReportTableRowKey::Heading => "Column headings",
             ReportTableRowKey::Task(id) => ReportSeriesKey::Task(*id).name(plan),
@@ -27,8 +27,7 @@ impl CellEditor {
         };
         let mut scopes = Vec::new();
         let mut add = |name, target| {
-            let style = format.cell_style(&target);
-            scopes.push((name, target, style));
+            scopes.push((name, target));
         };
         let caption = if let Some(field) = cell.field {
             add(
@@ -52,66 +51,59 @@ impl CellEditor {
         }
     }
 
-    pub(super) fn show(&mut self, ui: &mut Ui) {
+    pub(super) fn show(&mut self, ui: &mut Ui, format: &mut ReportTableFormat) {
         ui.label(&self.caption);
         if self.scopes.len() > 1 {
             ui.horizontal(|ui| {
-                for (index, (name, _, _)) in self.scopes.iter().enumerate() {
+                for (index, (name, _)) in self.scopes.iter().enumerate() {
                     ui.selectable_value(&mut self.selected, index, *name);
                 }
             });
         }
-        let (_, _, style) = &mut self.scopes[self.selected];
-        let height = (ui.ctx().screen_rect().height() - 160.0).clamp(120.0, 440.0);
-        ScrollArea::vertical().max_height(height).show(ui, |ui| {
-            color_option(ui, "Cell fill", &mut style.fill, [220, 236, 246]);
-            color_option(ui, "Text color", &mut style.text_color, [30, 40, 60]);
-            ui.horizontal(|ui| text_size(ui, &mut style.text_size));
+        let target = &self.scopes[self.selected].1;
+        let mut style = format.cell_style(target);
+        color_option(ui, "Cell fill", &mut style.fill, [220, 236, 246]);
+        color_option(ui, "Text color", &mut style.text_color, [30, 40, 60]);
+        ui.horizontal(|ui| text_size(ui, &mut style.text_size));
+        option_picker(
+            ui,
+            "Alignment",
+            &mut style.alignment,
+            &[
+                None,
+                Some(ReportTextAlign::Left),
+                Some(ReportTextAlign::Center),
+                Some(ReportTextAlign::Right),
+            ],
+            |alignment| alignment.map_or("Inherited", ReportTextAlign::label),
+        );
+        for (name, setting) in [("Bold", &mut style.bold), ("Italic", &mut style.italic)] {
             option_picker(
                 ui,
-                "Alignment",
-                &mut style.alignment,
-                &[
-                    None,
-                    Some(ReportTextAlign::Left),
-                    Some(ReportTextAlign::Center),
-                    Some(ReportTextAlign::Right),
-                ],
-                |alignment| alignment.map_or("Inherited", ReportTextAlign::label),
+                name,
+                setting,
+                &[None, Some(true), Some(false)],
+                |choice| match choice {
+                    None => "Inherited",
+                    Some(true) => "On",
+                    Some(false) => "Off",
+                },
             );
-            for (name, setting) in [("Bold", &mut style.bold), ("Italic", &mut style.italic)] {
-                option_picker(
-                    ui,
-                    name,
-                    setting,
-                    &[None, Some(true), Some(false)],
-                    |choice| match choice {
-                        None => "Inherited",
-                        Some(true) => "On",
-                        Some(false) => "Off",
-                    },
-                );
-            }
-            ui.collapsing("Borders", |ui| {
-                for (name, edge) in [
-                    ("Top", &mut style.borders.top),
-                    ("Right", &mut style.borders.right),
-                    ("Bottom", &mut style.borders.bottom),
-                    ("Left", &mut style.borders.left),
-                ] {
-                    border(ui, name, edge);
-                }
-            });
-            if ui.button("Reset this formatting").clicked() {
-                *style = ReportTableCellStyle::default();
+        }
+        ui.collapsing("Borders", |ui| {
+            for (name, edge) in [
+                ("Top", &mut style.borders.top),
+                ("Right", &mut style.borders.right),
+                ("Bottom", &mut style.borders.bottom),
+                ("Left", &mut style.borders.left),
+            ] {
+                border(ui, name, edge);
             }
         });
-    }
-
-    pub(super) fn apply_to(self, format: &mut ReportTableFormat) {
-        for (_, target, style) in self.scopes {
-            format.set_cell_style(target, style);
+        if ui.button("Reset this formatting").clicked() {
+            style = ReportTableCellStyle::default();
         }
+        format.set_cell_style(target.clone(), style);
     }
 }
 

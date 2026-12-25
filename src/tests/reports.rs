@@ -1441,6 +1441,7 @@ fn report_template_cards_pack_evenly_and_wrap_to_the_available_width() {
     for (width, first_row_count, theme, palette) in [
         (1260.0, 5, egui::Theme::Light, &Palette::LIGHT),
         (740.0, 3, egui::Theme::Dark, &Palette::DARK),
+        (640.0, 2, egui::Theme::Light, &Palette::LIGHT),
     ] {
         let ctx = Context::default();
         configure(&ctx);
@@ -1596,4 +1597,415 @@ fn read_only_earned_value_updates_while_the_report_is_open() {
     assert!(output.shapes.iter().any(|item| matches!(&item.shape,
         Shape::Text(shape) if shape.galley.job.text == "Peer earned value task"
     )));
+}
+
+fn double_click_report_item(app: &mut App, ctx: &Context, at: egui::Pos2) {
+    for _ in 0..24 {
+        frame(app, ctx, vec![]);
+    }
+    for _ in 0..2 {
+        click_at(app, ctx, at, egui::PointerButton::Primary, 2);
+    }
+    assert!(app.report_designer.has_dialog());
+}
+
+// The inspector and the properties window deliberately share control labels.
+fn click_report_popup(app: &mut App, ctx: &Context, label: &str) {
+    let output = frame(app, ctx, vec![]);
+    let at = output
+        .shapes
+        .iter()
+        .rev()
+        .find_map(|item| match &item.shape {
+            Shape::Text(text) if text.galley.job.text == label => {
+                Some(text.pos + text.galley.size() * 0.5)
+            }
+            _ => None,
+        })
+        .unwrap_or_else(|| panic!("Missing popup control {label}"));
+    click_at(app, ctx, at, egui::PointerButton::Primary, 8);
+}
+
+#[test]
+fn report_context_menu_places_sections_and_targets_the_clicked_block() {
+    use jacaplan_core::{
+        Command,
+        report::{ReportContent, ReportTemplate},
+    };
+    let ctx = Context::default();
+    configure(&ctx);
+    let mut app = App::new();
+    assert!(app.command(Command::SaveReport {
+        index: None,
+        report: ReportTemplate::Blank.create("Context menu".into()),
+    }));
+    click_label(&mut app, &ctx, "Reports");
+    let center = report_canvas_text(&mut app, &ctx, "Right-click to add a section");
+    right_click_at(&mut app, &ctx, center);
+    click_report_popup(&mut app, &ctx, "Text");
+    let first = app.session.plan().reports[0].pages[0].blocks[0].clone();
+    assert!(matches!(first.content, ReportContent::Text { .. }));
+    assert!((11..=12).contains(&first.bounds.x));
+    assert!((6..=9).contains(&first.bounds.y));
+
+    let notes = report_canvas_text(&mut app, &ctx, "Notes");
+    right_click_at(&mut app, &ctx, notes);
+    click_report_popup(&mut app, &ctx, "Duplicate section");
+    let blocks = &app.session.plan().reports[0].pages[0].blocks;
+    assert_eq!(blocks.len(), 2);
+    assert!(!blocks[1].bounds.overlaps(first.bounds));
+    let copy = blocks[1].clone();
+    right_click_at(&mut app, &ctx, notes);
+    click_report_popup(&mut app, &ctx, "Bring to front");
+    assert_eq!(
+        app.session.plan().reports[0].pages[0].blocks,
+        [copy.clone(), first]
+    );
+    right_click_at(&mut app, &ctx, notes);
+    click_report_popup(&mut app, &ctx, "Remove section");
+    assert_eq!(app.session.plan().reports[0].pages[0].blocks, [copy]);
+    assert!(app.command(Command::Undo));
+    let layers = app.session.plan().reports[0].pages[0].blocks.clone();
+    assert_eq!(layers.len(), 2);
+    double_click_report_item(&mut app, &ctx, notes);
+    click_report_popup(&mut app, &ctx, "Layout");
+    click_report_popup(&mut app, &ctx, "Send to back");
+    assert_eq!(app.session.plan().reports[0].pages[0].blocks, layers);
+    click_report_popup(&mut app, &ctx, "Apply");
+    assert_eq!(app.session.plan().reports[0].pages[0].blocks[0], layers[1]);
+    click_label(&mut app, &ctx, "Preview");
+    let notes = report_canvas_text(&mut app, &ctx, "Notes");
+    right_click_at(&mut app, &ctx, notes);
+    assert!(!egui::Popup::is_any_open(&ctx));
+}
+
+#[test]
+fn report_properties_stage_nested_edits_and_undo_together() {
+    use jacaplan_core::{
+        Command,
+        report::{ReportChartFill, ReportTemplate},
+    };
+    let ctx = Context::default();
+    configure(&ctx);
+    let mut app = App::new();
+    let report = ReportTemplate::Chart.create("Chart settings".into());
+    let title = &report.pages[0].blocks[0].title;
+    assert!(app.command(Command::SaveReport {
+        index: None,
+        report: report.clone()
+    }));
+    click_label(&mut app, &ctx, "Reports");
+    let position = report_canvas_text(&mut app, &ctx, title);
+    for cancel in [true, false] {
+        double_click_report_item(&mut app, &ctx, position);
+        click_report_popup(&mut app, &ctx, title);
+        frame(
+            &mut app,
+            &ctx,
+            vec![
+                key(Key::A, Modifiers::COMMAND),
+                Event::Text("Edited chart".into()),
+            ],
+        );
+        click_report_popup(&mut app, &ctx, "Appearance");
+        if cancel {
+            // egui remembers expanded groups when the dialog reopens.
+            click_report_popup(&mut app, &ctx, "Chart styles");
+        }
+        click_report_popup(&mut app, &ctx, "Fills…");
+        click_report_popup(&mut app, &ctx, "Automatic");
+        click_report_popup(&mut app, &ctx, "Solid color");
+        click_report_popup(&mut app, &ctx, "Apply");
+        assert_eq!(app.session.plan().reports[0], report);
+        click_report_popup(&mut app, &ctx, "Layout");
+        click_report_popup(&mut app, &ctx, if cancel { "Cancel" } else { "Apply" });
+        assert!(!app.report_designer.has_dialog());
+        if cancel {
+            assert_eq!(app.session.plan().reports[0], report);
+        }
+    }
+    let block = &app.session.plan().reports[0].pages[0].blocks[0];
+    assert_eq!(block.title, "Edited chart");
+    assert!(matches!(
+        block.appearance.chart_fills.area,
+        ReportChartFill::Solid(_)
+    ));
+    assert!(app.command(Command::Undo));
+    assert_eq!(app.session.plan().reports[0], report);
+}
+
+#[test]
+fn report_cell_context_menu_opens_detail_and_section_settings_on_first_click() {
+    use jacaplan_core::{Command, report::ReportTemplate};
+
+    let ctx = Context::default();
+    configure(&ctx);
+    let mut app = example_app();
+    let report = ReportTemplate::Table.create("Task review".into());
+    assert!(app.command(Command::SaveReport {
+        index: None,
+        report: report.clone(),
+    }));
+    click_label(&mut app, &ctx, "Reports");
+    let cell = report_canvas_text(&mut app, &ctx, "Task A · Bench setup");
+    right_click_at(&mut app, &ctx, cell);
+    click_report_popup(&mut app, &ctx, "Format table cell…");
+    click_report_popup(&mut app, &ctx, "Cell fill");
+    click_report_popup(&mut app, &ctx, "Content");
+    click_report_popup(&mut app, &ctx, "Tasks");
+    frame(
+        &mut app,
+        &ctx,
+        vec![
+            key(Key::A, Modifiers::COMMAND),
+            Event::Text("Review items".into()),
+        ],
+    );
+    click_report_popup(&mut app, &ctx, "Apply");
+    let block = &app.session.plan().reports[0].pages[0].blocks[0];
+    assert_eq!(block.title, "Review items");
+    assert_eq!(block.appearance.table.cell_styles.len(), 1);
+    assert!(app.command(Command::Undo));
+    assert_eq!(app.session.plan().reports[0], report);
+}
+
+#[test]
+fn full_report_page_keeps_new_sections_on_top() {
+    use jacaplan_core::{
+        Command,
+        report::{ReportBounds, ReportTemplate},
+        server_api::PresenceTarget,
+    };
+    let ctx = Context::default();
+    configure(&ctx);
+    let mut app = App::new();
+    let original = ReportTemplate::Table.create("Full page".into());
+    assert!(app.command(Command::SaveReport {
+        index: None,
+        report: original.clone()
+    }));
+    click_label(&mut app, &ctx, "Reports");
+    click_label(&mut app, &ctx, "Add section");
+    click_label(&mut app, &ctx, "Text");
+    let report = &app.session.plan().reports[0];
+    assert_eq!(report.pages.len(), 1);
+    let [table, notes] = report.pages[0].blocks.as_slice() else {
+        panic!("Expected an overlay on the table")
+    };
+    assert_eq!(table, &original.pages[0].blocks[0]);
+    assert_eq!(notes.bounds, ReportBounds::new(0, 0, 8, 5));
+    assert!(matches!(
+        app.report_designer.presence_target(app.session.plan()),
+        Some(PresenceTarget::Report {
+            page: Some(0),
+            item: Some(1),
+            ..
+        })
+    ));
+    let at = report_canvas_text(&mut app, &ctx, "Notes");
+    right_click_at(&mut app, &ctx, at);
+    click_report_popup(&mut app, &ctx, "Edit text…");
+    assert!(app.report_designer.has_dialog());
+    click_report_popup(&mut app, &ctx, "Cancel");
+    assert!(app.command(Command::Undo));
+    assert_eq!(app.session.plan().reports[0], original);
+
+    // The table occupies the whole page. Insert through its submenu near the
+    // bottom-right corner and check that the new layer stays inside the grid.
+    let paper = frame(&mut app, &ctx, vec![])
+        .shapes
+        .into_iter()
+        .find_map(|item| match item.shape {
+            Shape::Rect(rect)
+                if rect.fill == egui::Color32::WHITE
+                    && rect.rect.width() > 400.0
+                    && rect.rect.height() > 250.0 =>
+            {
+                Some(rect.rect)
+            }
+            _ => None,
+        })
+        .expect("report canvas");
+    let geometry = jacaplan_formats::reports::design::PageGeometry::new(original.setup);
+    let bounds = geometry.block_rect(original.pages[0].blocks[0].bounds);
+    let corner = egui::vec2(
+        bounds.x + bounds.width - 12.0,
+        bounds.y + bounds.height - 12.0,
+    );
+    right_click_at(
+        &mut app,
+        &ctx,
+        paper.min + corner * (paper.width() / geometry.width),
+    );
+    click_report_popup(&mut app, &ctx, "Add section");
+    click_report_popup(&mut app, &ctx, "Text");
+    let report = &app.session.plan().reports[0];
+    assert_eq!(report.pages.len(), 1);
+    assert_eq!(
+        report.pages[0].blocks[1].bounds,
+        ReportBounds::new(16, 12, 8, 5)
+    );
+}
+
+#[test]
+fn report_properties_use_a_native_window_and_protect_the_draft_on_close() {
+    use egui::{ViewportCommand, ViewportEvent, ViewportId};
+    use jacaplan_core::{Command, report::ReportTemplate};
+    use std::{
+        cell::{Cell, RefCell},
+        rc::Rc,
+    };
+
+    let ctx = Context::default();
+    configure(&ctx);
+    ctx.set_embed_viewports(false);
+    let id = crate::popup::REPORT_PROPERTIES.id();
+    let size = Rc::new(Cell::new(egui::vec2(740.0, 660.0)));
+    let closing = Rc::new(Cell::new(false));
+    let events = Rc::new(RefCell::new(Vec::new()));
+    let controls = Rc::new(RefCell::new(std::collections::HashMap::new()));
+    let (child_size, child_close, child_events, child_controls) = (
+        size.clone(),
+        closing.clone(),
+        events.clone(),
+        controls.clone(),
+    );
+    Context::set_immediate_viewport_renderer(move |ctx, mut viewport| {
+        assert_eq!(viewport.ids.parent, ViewportId::ROOT);
+        assert_eq!(viewport.ids.this, id);
+        assert_eq!(viewport.builder.decorations, Some(true));
+        assert_ne!(viewport.builder.resizable, Some(false));
+        let mut input = egui::RawInput {
+            viewport_id: id,
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                child_size.get(),
+            )),
+            events: child_events.take(),
+            ..Default::default()
+        };
+        let window = input.viewports.entry(id).or_default();
+        window.parent = Some(ViewportId::ROOT);
+        if child_close.get() {
+            window.events.push(ViewportEvent::Close);
+        }
+        let output = ctx.run(input, |ctx| (viewport.viewport_ui_cb)(ctx));
+        child_controls.replace(
+            output
+                .shapes
+                .iter()
+                .filter_map(|item| match &item.shape {
+                    Shape::Text(text) => Some((
+                        text.galley.job.text.clone(),
+                        egui::Rect::from_min_size(text.pos, text.galley.size()),
+                    )),
+                    _ => None,
+                })
+                .collect(),
+        );
+    });
+
+    let mut app = App::new();
+    let report = ReportTemplate::Chart.create("Window test".into());
+    let title = &report.pages[0].blocks[0].title;
+    assert!(app.command(Command::SaveReport {
+        index: None,
+        report: report.clone()
+    }));
+    click_label(&mut app, &ctx, "Reports");
+    let at = report_canvas_text(&mut app, &ctx, title);
+    double_click_report_item(&mut app, &ctx, at);
+    for dimensions in [egui::vec2(740.0, 660.0), egui::vec2(460.0, 400.0)] {
+        size.set(dimensions);
+        let root = frame(&mut app, &ctx, vec![]);
+        assert!(!root.shapes.iter().any(|item| matches!(&item.shape, Shape::Text(text) if text.galley.job.text == "Chart properties")));
+        let controls = controls.borrow();
+        for label in [
+            "Chart properties",
+            "Content",
+            "Appearance",
+            "Layout",
+            "Apply",
+            "Cancel",
+        ] {
+            let rect = controls[label];
+            assert!(
+                rect.bottom() <= dimensions.y && rect.right() <= dimensions.x,
+                "{label} is clipped at {dimensions:?}"
+            );
+        }
+    }
+
+    // A title bar drag can activate the planner before the press arrives.
+    let caption = egui::pos2(630.0, 15.0);
+    for (events, moving) in [
+        (vec![Event::WindowFocused(true)], false),
+        (
+            vec![
+                Event::PointerMoved(caption),
+                report_pointer_button(caption, true),
+            ],
+            true,
+        ),
+    ] {
+        let mut input = egui::RawInput {
+            events,
+            ..Default::default()
+        };
+        eframe::App::raw_input_hook(&mut app, &ctx, &mut input);
+        let output = ctx.run(input, |ctx| app.draw(ctx, None));
+        assert_eq!(
+            output.viewport_output[&ViewportId::ROOT]
+                .commands
+                .contains(&ViewportCommand::StartDrag),
+            moving
+        );
+        assert!(
+            !output.viewport_output[&id]
+                .commands
+                .contains(&ViewportCommand::Focus)
+        );
+        assert!(app.report_designer.properties_open());
+    }
+
+    let mut main_click = egui::RawInput {
+        events: vec![report_pointer_button(at, true)],
+        ..Default::default()
+    };
+    app.route_popup_input(&ctx, &mut main_click);
+    assert!(matches!(main_click.events.as_slice(), [Event::PointerGone]));
+    let title_pos = controls.borrow()[title].center();
+    events.replace(vec![
+        Event::PointerMoved(title_pos),
+        report_pointer_button(title_pos, true),
+    ]);
+    frame(&mut app, &ctx, vec![]);
+    events.replace(vec![report_pointer_button(title_pos, false)]);
+    frame(&mut app, &ctx, vec![]);
+    events.replace(vec![
+        key(Key::A, Modifiers::COMMAND),
+        Event::Text("Changed title".into()),
+    ]);
+    frame(&mut app, &ctx, vec![]);
+    assert_eq!(app.session.plan().reports[0], report);
+    closing.set(true);
+    let output = frame(&mut app, &ctx, vec![]);
+    assert!(
+        output.viewport_output[&id]
+            .commands
+            .contains(&ViewportCommand::CancelClose)
+    );
+    assert!(app.report_designer.has_dialog());
+    closing.set(false);
+    frame(&mut app, &ctx, vec![]);
+    assert!(controls.borrow().contains_key("Save Changes?"));
+    events.replace(vec![key(Key::S, Modifiers::COMMAND)]);
+    frame(&mut app, &ctx, vec![]);
+    assert!(!app.report_designer.has_dialog());
+    assert_eq!(
+        app.session.plan().reports[0].pages[0].blocks[0].title,
+        "Changed title"
+    );
+    assert!(app.command(Command::Undo));
+    assert_eq!(app.session.plan().reports[0], report);
 }

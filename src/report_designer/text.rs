@@ -110,6 +110,10 @@ impl Editor {
         (self.document.body, self.document.spans)
     }
 
+    pub(super) fn spans(&self) -> &[ReportTextSpan] {
+        &self.document.spans
+    }
+
     pub(super) fn plain_text(&self) -> &str {
         &self.document.body
     }
@@ -120,6 +124,12 @@ impl Editor {
         }
         self.undo.push_back(before);
         self.redo.clear();
+    }
+
+    pub(super) fn show_body(&mut self, ui: &mut Ui, appearance: &ReportAppearance) {
+        self.size = appearance.text_size;
+        self.color = appearance.ink.unwrap_or([30, 40, 60]);
+        self.show(ui);
     }
 
     pub fn show(&mut self, ui: &mut Ui) {

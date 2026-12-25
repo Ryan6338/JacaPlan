@@ -21,6 +21,11 @@ pub(super) const TASK_INFORMATION: Popup = Popup {
     size: [740.0, 660.0],
     minimum: [460.0, 400.0],
 };
+pub(super) const REPORT_PROPERTIES: Popup = Popup {
+    key: "report-properties",
+    size: [740.0, 660.0],
+    minimum: [460.0, 400.0],
+};
 pub(super) const UPDATES: Popup = Popup {
     key: "software-updates",
     size: [554.0, 524.0],
@@ -42,8 +47,12 @@ impl Popup {
 
 impl App {
     fn native_popup(&self, ctx: &Context) -> Option<Popup> {
-        if ctx.embed_viewports() || self.plan_modal_open() {
+        if ctx.embed_viewports() || self.non_report_modal_open() {
             None
+        } else if self.report_designer.has_dialog() {
+            self.report_designer
+                .properties_open()
+                .then_some(REPORT_PROPERTIES)
         } else if self.updates.is_open() {
             Some(UPDATES)
         } else if self.shared_projects.is_open() {
@@ -68,9 +77,12 @@ impl App {
             }
         }
         let popup = self.native_popup(ctx);
+        let moving = input.viewport_id == ViewportId::ROOT
+            && (popup.is_some() || ctx.memory(|m| m.top_modal_layer().is_some()))
+            && crate::titlebar::take_popup_drag(ctx, input);
         #[cfg(target_os = "linux")]
         if let Some(focus) = &mut self.wayland_focus {
-            focus.update(ctx, input, popup.is_some());
+            focus.update(ctx, input, popup.is_some() && !moving);
         }
         let Some(popup) = popup else {
             return;
@@ -80,11 +92,12 @@ impl App {
         }
 
         let closing = input.viewport().close_requested();
+        // Focus can arrive separately before the caption press. Redirecting
+        // focus on its own would interrupt the window manager's drag.
         let interacted = input.events.iter().any(|event| {
             matches!(
                 event,
-                egui::Event::WindowFocused(true)
-                    | egui::Event::PointerButton { pressed: true, .. }
+                egui::Event::PointerButton { pressed: true, .. }
                     | egui::Event::Key { pressed: true, .. }
                     | egui::Event::MouseWheel { .. }
                     | egui::Event::Zoom(_)
@@ -112,7 +125,7 @@ impl App {
         });
         // Clear a previous hover once. egui repaints immediately after any
         // input event, so a synthetic event on idle frames keeps both windows busy.
-        if interacted || ctx.pointer_hover_pos().is_some() {
+        if moving || interacted || ctx.pointer_hover_pos().is_some() {
             input.events.push(egui::Event::PointerGone);
         }
         input.modifiers = Modifiers::NONE;

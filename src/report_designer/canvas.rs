@@ -1,4 +1,10 @@
-use super::ReportDesigner;
+use super::{
+    ReportDesigner,
+    actions::{self, Action},
+    combo, menu,
+    properties::{Detail, Tab},
+    tables,
+};
 use crate::theme::Palette;
 use eframe::egui::{
     self, Color32, CursorIcon, FontId, Painter, Pos2, Rect, ScrollArea, Sense, Stroke, StrokeKind,
@@ -81,6 +87,29 @@ enum DetailKey {
 }
 
 impl SectionDetail<'_> {
+    fn edit_label(&self) -> &'static str {
+        match self {
+            Self::Cell(_) => "Format table cell…",
+            Self::Point(_) => "Format data point…",
+            Self::Label(_) => "Edit data label…",
+            Self::Title(region) if region.kind == ReportChartTitleKind::Heading => "Edit title…",
+            Self::Title(_) => "Format axis title…",
+        }
+    }
+
+    fn editor(&self, block: &ReportBlock, plan: &Plan) -> (Tab, Option<Detail>) {
+        let detail = match self {
+            Self::Cell(region) => Detail::Cell(tables::CellEditor::new(region, plan)),
+            Self::Point(region) => Detail::Point(combo::PointEditor::new(region)),
+            Self::Label(region) => Detail::label(block, region),
+            Self::Title(region) if region.kind == ReportChartTitleKind::Heading => {
+                return (Tab::Content, None);
+            }
+            Self::Title(region) => Detail::Axis(region.kind),
+        };
+        (Tab::Detail, Some(detail))
+    }
+
     fn key(&self) -> DetailKey {
         match self {
             Self::Title(region) => DetailKey::Title(region.kind),
@@ -210,6 +239,15 @@ impl Surface {
     fn location(&self, position: Pos2) -> [f32; 2] {
         let point = (position - self.origin) / self.scale;
         [point.x, point.y]
+    }
+
+    fn grid_cell(&self, position: Pos2, geometry: PageGeometry) -> [u8; 2] {
+        let [x, y] = self.location(position);
+        let origin = geometry.block_rect(ReportBounds::new(0, 0, 1, 1));
+        [
+            ((x - origin.x) / geometry.cell[0]) as u8,
+            ((y - origin.y) / geometry.cell[1]) as u8,
+        ]
     }
 
     fn rect(&self, rect: BoxRect) -> Rect {
@@ -410,23 +448,23 @@ impl ReportDesigner {
         data: &ReportData<'_>,
         plan: &Plan,
         shared: bool,
-    ) {
+    ) -> Option<Action> {
         let height = ui.available_height();
         if self.preview {
-            self.canvas(ui, report, data, plan, shared);
-            return;
+            return self.canvas(ui, report, data, plan, shared);
         }
         let palette = Palette::ui(ui);
         let inspector_width = 220.0;
         let canvas_width =
             (ui.available_width() - inspector_width - ui.spacing().item_spacing.x).max(160.0);
+        let mut action = None;
         ui.horizontal_top(|ui| {
             ui.allocate_ui_with_layout(
                 vec2(canvas_width, height),
                 egui::Layout::top_down(egui::Align::Min),
                 |ui| {
                     ui.set_width(canvas_width);
-                    self.canvas(ui, report, data, plan, shared);
+                    action = self.canvas(ui, report, data, plan, shared);
                 },
             );
             egui::Frame::new()
@@ -442,11 +480,14 @@ impl ReportDesigner {
                             .id_salt("report-inspector")
                             .auto_shrink([false, false])
                             .show(ui, |ui| {
-                                self.inspector(ui, &mut report.pages[self.page], plan);
+                                action = self
+                                    .inspector(ui, &mut report.pages[self.page], plan)
+                                    .or(action.take());
                             });
                     });
                 });
         });
+        action
     }
 
     fn canvas(
@@ -456,7 +497,7 @@ impl ReportDesigner {
         data: &ReportData<'_>,
         plan: &Plan,
         shared: bool,
-    ) {
+    ) -> Option<Action> {
         let available = ui.available_size();
         let geometry = PageGeometry::new(report.setup);
         let page_size = vec2(geometry.width, geometry.height);
@@ -483,6 +524,7 @@ impl ReportDesigner {
                 ..Default::default()
             })
             .auto_shrink([false, false]);
+        let mut action = None;
         scroll.show(ui, |ui| {
             let outer = ui.allocate_space(size.max(available - Vec2::splat(14.0))).1;
             let rect = Rect::from_center_size(outer.center(), size);
@@ -502,24 +544,38 @@ impl ReportDesigner {
             );
             surface.draw(&painter, header, &mut self.pictures);
             let canvas = ui.interact(rect, ui.id().with("paper"), Sense::click());
-            if canvas.clicked() {
+            if canvas.clicked() || canvas.secondary_clicked() {
                 self.reset_selection();
+            }
+            if !self.preview {
+                menu::context(&canvas, |ui| {
+                    ui.strong("Add section");
+                    menu::divider(ui);
+                    let at = popup_position(&canvas).map(|pos| surface.grid_cell(pos, geometry));
+                    action = actions::add_menu(ui, at);
+                    menu::divider(ui);
+                    if menu::item(ui, "Page setup…").clicked() {
+                        self.dialog = Some(super::Dialog::PageSetup(report.setup));
+                    }
+                });
             }
             if !self.preview && page.blocks.is_empty() {
                 painter.text(
                     rect.center(),
                     egui::Align2::CENTER_CENTER,
-                    "Use Add section to build this page",
+                    "Right-click to add a section",
                     FontId::proportional(13.0),
                     Palette::LIGHT.muted,
                 );
             }
+            let count = page.blocks.len();
             for (index, block) in page.blocks.iter_mut().enumerate() {
                 let mut draft = None;
                 let mut active_detail = None;
                 let mut preview_focused = false;
                 let selected = !self.preview && self.selected == Some(index);
-                let mut drawing = (selected
+                let mut drawing = ((selected
+                    || ui.input(|input| input.pointer.secondary_clicked()))
                     && (block.content.chart_style().is_some()
                         || matches!(&block.content, ReportContent::Table { .. }))
                     && self.gesture.is_none())
@@ -614,28 +670,34 @@ impl ReportDesigner {
                         }
                     });
                     active_detail = hover_detail.as_ref().map(SectionDetail::key);
-                    if response.clicked() {
+                    if response.clicked() || response.secondary_clicked() {
                         self.select_section(index);
                         if let Some(SectionDetail::Label(region)) = &hover_detail {
                             self.selected_label = Some(region.key.clone());
                         }
                     }
-                    if response.double_clicked() {
-                        match hover_detail {
-                            Some(SectionDetail::Label(region)) => {
-                                self.edit_data_label(index, block, region)
-                            }
-                            Some(SectionDetail::Cell(region)) => {
-                                self.edit_table_cell(index, block, region, plan)
-                            }
-                            Some(SectionDetail::Point(region)) => {
-                                self.edit_chart_point(index, block, region)
-                            }
-                            Some(SectionDetail::Title(region))
-                                if region.kind != ReportChartTitleKind::Heading => {}
-                            _ => self.edit_section(index, block),
-                        }
+                    if self.section_double_clicked(&response) {
+                        let (tab, detail) = hover_detail
+                            .as_ref()
+                            .map_or((Tab::Content, None), |hit| hit.editor(block, plan));
+                        self.properties(index, block, tab, detail);
                     }
+                    menu::context(&response, |ui| {
+                        let anchor = popup_position(&response);
+                        if let Some(hit) = anchor.and_then(detail_at) {
+                            if menu::item(ui, hit.edit_label()).clicked() {
+                                let (tab, detail) = hit.editor(block, plan);
+                                self.properties(index, block, tab, detail);
+                            }
+                            menu::divider(ui);
+                        }
+                        action = self.section_menu(ui, index, block, count);
+                        menu::divider(ui);
+                        menu::submenu(ui, "Add section", |ui| {
+                            let at = anchor.map(|pos| surface.grid_cell(pos, geometry));
+                            action = actions::add_menu(ui, at);
+                        });
+                    });
                     if response.drag_started_by(egui::PointerButton::Primary)
                         && let Some(start) = ui.input(|input| input.pointer.press_origin())
                     {
@@ -803,11 +865,61 @@ impl ReportDesigner {
                 }
             }
         });
+        action
     }
+}
+
+fn popup_position(response: &egui::Response) -> Option<Pos2> {
+    egui::Popup::position_of_id(&response.ctx, egui::Popup::default_response_id(response))
 }
 
 fn resize_handle(rect: Rect) -> Rect {
     Rect::from_min_max(rect.max - Vec2::splat(9.0), rect.max)
+}
+
+pub(super) fn layout_preview(
+    ui: &mut Ui,
+    report: &Report,
+    page: usize,
+    index: usize,
+    layer: usize,
+    bounds: ReportBounds,
+) {
+    let palette = Palette::ui(ui);
+    let geometry = PageGeometry::new(report.setup);
+    let size = vec2(geometry.width, geometry.height);
+    let scale = ((ui.available_width() - 8.0) / size.x).min(240.0 / size.y);
+    let (response, painter) =
+        ui.allocate_painter(vec2(ui.available_width(), size.y * scale), Sense::hover());
+    let paper = Rect::from_center_size(response.rect.center(), size * scale);
+    let surface = Surface {
+        origin: paper.min,
+        scale,
+    };
+    painter.rect_filled(paper, 2, palette.panel);
+    painter.rect_stroke(
+        paper,
+        2,
+        Stroke::new(1.0_f32, palette.line),
+        StrokeKind::Inside,
+    );
+    let blocks = &report.pages[page].blocks;
+    let mut others = blocks.iter().enumerate().filter(|(i, _)| *i != index);
+    for slot in 0..blocks.len() {
+        let (bounds, color) = if slot == layer {
+            (bounds, palette.accent)
+        } else {
+            (others.next().unwrap().1.bounds, palette.line)
+        };
+        painter.rect_filled(surface.rect(geometry.block_rect(bounds)), 1, color);
+    }
+    // Keep the outline visible even when another section covers the selected one.
+    painter.rect_stroke(
+        surface.rect(geometry.block_rect(bounds)),
+        1,
+        Stroke::new(1.5_f32, palette.accent),
+        StrokeKind::Inside,
+    );
 }
 
 pub(super) fn chart_preview(

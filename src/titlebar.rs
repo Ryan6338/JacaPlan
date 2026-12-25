@@ -34,7 +34,9 @@ fn mode() -> Mode {
     })
 }
 
-pub(super) fn viewport(builder: ViewportBuilder) -> ViewportBuilder {
+pub(super) fn viewport() -> ViewportBuilder {
+    // Allow the desktop to tile the planner on half of a 1280-point display.
+    let builder = jacaplan::windowing::viewport([1260.0, 780.0], [640.0, 560.0]);
     match mode() {
         Mode::Custom => builder.with_decorations(false),
         Mode::Integrated => builder
@@ -58,6 +60,16 @@ fn native_frame() -> bool {
     return windows::installed();
     #[cfg(not(windows))]
     false
+}
+
+fn caption_id() -> egui::Id {
+    egui::Id::new("titlebar-caption")
+}
+
+fn client_caption(ctx: &Context) -> bool {
+    !native_frame()
+        || ctx.memory(|m| m.top_modal_layer().is_some())
+        || egui::Popup::is_any_open(ctx)
 }
 
 /// The toolbar returns the unused space between its left and right groups.
@@ -117,9 +129,8 @@ pub(super) fn show(
                 paint_title(ui, gap, title);
                 if !fullscreen {
                     drag = gap;
-                    if !native_frame() {
-                        let response =
-                            ui.interact(gap, ui.id().with("move"), Sense::click_and_drag());
+                    if client_caption(ctx) {
+                        let response = ui.interact(gap, caption_id(), Sense::click_and_drag());
                         if response.double_clicked() {
                             ctx.send_viewport_cmd(ViewportCommand::Maximized(!maximized));
                         } else if response.drag_started_by(egui::PointerButton::Primary) {
@@ -136,13 +147,15 @@ pub(super) fn show(
 }
 
 fn paint_title(ui: &Ui, gap: Rect, title: &str) {
-    // The two control groups have different widths. Preserve the window's
-    // midpoint even when a long title has to give way to the nearer group.
-    let center = ui.max_rect().center();
-    let half_width = (center.x - gap.left()).min(gap.right() - center.x) - 6.0;
-    if half_width <= 0.0 {
+    let gap = gap.shrink2(vec2(6.0, 0.0));
+    if gap.width() <= 0.0 {
         return;
     }
+    // Keep the title centred when possible. In a narrow tile, slide it into
+    // the available gap so the save status cannot crowd it out completely.
+    let center = ui.max_rect().center();
+    let centered_width = 2.0 * (center.x - gap.left()).min(gap.right() - center.x);
+    let width = centered_width.max(120.0).min(gap.width());
     let palette = Palette::ui(ui);
     let color = if ui.input(|i| i.focused) {
         palette.ink
@@ -154,9 +167,10 @@ fn paint_title(ui: &Ui, gap: Rect, title: &str) {
         egui::TextStyle::Button.resolve(ui.style()),
         color,
     );
-    job.wrap = egui::text::TextWrapping::truncate_at_width(2.0 * half_width);
+    job.wrap = egui::text::TextWrapping::truncate_at_width(width);
     let text = ui.painter().layout_job(job);
-    let pos = center - text.size() * 0.5;
+    let mut pos = center - text.size() * 0.5;
+    pos.x = pos.x.min(gap.right() - text.size().x).max(gap.left());
     ui.painter().with_clip_rect(gap).galley(pos, text, color);
 }
 
@@ -270,6 +284,58 @@ fn client_resize(viewport: &egui::ViewportInfo) -> bool {
         && viewport.fullscreen != Some(true)
 }
 
+/// Let the window manager take a press before egui dispatches it to a widget.
+fn take_window_press(
+    ctx: &Context,
+    input: &mut egui::RawInput,
+    command_at: impl Fn(Pos2) -> Option<ViewportCommand>,
+) -> bool {
+    let mut handled = false;
+    input.events.retain(|event| {
+        if let egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed: true,
+            ..
+        } = event
+            && let Some(command) = command_at(*pos)
+        {
+            ctx.send_viewport_cmd_to(egui::ViewportId::ROOT, command);
+            handled = true;
+            return false;
+        }
+        true
+    });
+    handled
+}
+
+/// A modal blocks the normal caption widget. Use its last visible bounds so
+/// a drag can still start without clicking the dialog backdrop.
+pub(super) fn take_popup_drag(ctx: &Context, input: &mut egui::RawInput) -> bool {
+    if input.viewport().fullscreen == Some(true) {
+        return false;
+    }
+    let resize_rect = input
+        .screen_rect
+        .filter(|_| client_resize(input.viewport()));
+    take_window_press(ctx, input, |pos| {
+        let caption = ctx.read_response(caption_id())?;
+        if !caption.interact_rect.contains(pos)
+            || resize_rect.is_some_and(|rect| edge(rect, pos, 4.0 / ctx.zoom_factor()).is_some())
+        {
+            return None;
+        }
+        // A tall dialog or one of its menus can cover part of the caption.
+        let covered = ctx.memory(|m| {
+            m.layer_id_at(pos)
+                .filter(|layer| layer.order > caption.layer_id.order)
+                .and_then(|layer| m.area_rect(layer.id))
+                .is_some_and(|rect| rect.contains(pos))
+        });
+        (!covered).then_some(ViewportCommand::StartDrag)
+    })
+}
+
 /// Take the press before egui can send it to a control touching the border.
 pub(super) fn resize_input(ctx: &Context, input: &mut egui::RawInput) {
     if input.viewport_id != egui::ViewportId::ROOT || !client_resize(input.viewport()) {
@@ -278,19 +344,8 @@ pub(super) fn resize_input(ctx: &Context, input: &mut egui::RawInput) {
     let Some(rect) = input.screen_rect else {
         return;
     };
-    input.events.retain(|event| {
-        if let egui::Event::PointerButton {
-            pos,
-            button: egui::PointerButton::Primary,
-            pressed: true,
-            ..
-        } = event
-            && let Some(direction) = edge(rect, *pos, 4.0 / ctx.zoom_factor())
-        {
-            ctx.send_viewport_cmd(ViewportCommand::BeginResize(direction));
-            return false;
-        }
-        true
+    take_window_press(ctx, input, |pos| {
+        edge(rect, pos, 4.0 / ctx.zoom_factor()).map(ViewportCommand::BeginResize)
     });
 }
 

@@ -142,13 +142,7 @@ fn main() -> eframe::Result {
         session.install_panic_hook();
         let _ = session.spawn_reporter();
     }
-    let options = jacaplan::windowing::native_options(
-        titlebar::viewport(jacaplan::windowing::viewport(
-            [1260.0, 780.0],
-            [820.0, 560.0],
-        ))
-        .with_app_id("jacaplan"),
-    );
+    let options = jacaplan::windowing::native_options(titlebar::viewport().with_app_id("jacaplan"));
     let result = eframe::run_native(
         "JacaPlan",
         options,
@@ -1392,6 +1386,10 @@ impl App {
     }
 
     fn plan_modal_open(&self) -> bool {
+        self.report_designer.has_dialog() || self.non_report_modal_open()
+    }
+
+    fn non_report_modal_open(&self) -> bool {
         #[cfg(target_os = "macos")]
         if self.network.print_dialog.is_some() {
             return true;
@@ -1406,7 +1404,6 @@ impl App {
             || self.settings.is_some()
             || self.timesheet.is_some()
             || self.resource_view.dialog.is_some()
-            || self.report_designer.has_dialog()
             || self.other_modal_open()
     }
 

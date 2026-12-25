@@ -1,3 +1,4 @@
+mod actions;
 mod axis;
 mod canvas;
 mod chart_fill;
@@ -6,30 +7,31 @@ mod chart_gallery;
 mod combo;
 mod organizer;
 mod output;
+mod properties;
 mod tables;
 mod text;
+
+use actions::Action;
+use properties::Tab;
 
 use crate::{App, file_dialog, menu, theme::Palette, with_extension};
 use eframe::egui::{self, Id, RichText, Stroke, Ui};
 use jacaplan_core::{
     Command, FieldScope, MAX_BASELINE_SLOT, MAX_DEPTH, Plan, baseline_name,
     report::{
-        MIN_BLOCK_HEIGHT, MIN_BLOCK_WIDTH, ProjectReportSource, ProjectReportTable, REPORT_COLUMNS,
-        REPORT_ROWS, Report, ReportAccent, ReportAggregation, ReportAxisTitle, ReportBlock,
-        ReportBounds, ReportChart, ReportChartDepth, ReportComparison, ReportContent,
-        ReportDataLabelContent, ReportDataLabelFormat, ReportDataLabelKey, ReportDataLabelOffset,
-        ReportDataLabelOverride, ReportDataLabelPosition, ReportField, ReportFilter, ReportFrame,
-        ReportLabelSeparator, ReportMatch, ReportMetric, ReportOrder, ReportOrientation,
-        ReportOutline, ReportPage, ReportPageSetup, ReportPaper, ReportPeriod, ReportPointKey,
-        ReportQuery, ReportRule, ReportSeries, ReportSeriesKey, ReportShape, ReportSource,
-        ReportTemplate, ReportTextAlign, ReportTheme, ReportTimeChart, ReportTimeData,
-        ReportTimeMeasure, ReportTimeScope, ReportTitleOrientation, ReportTitlePosition,
+        MIN_BLOCK_HEIGHT, MIN_BLOCK_WIDTH, REPORT_COLUMNS, REPORT_ROWS, Report, ReportAccent,
+        ReportAggregation, ReportAxisTitle, ReportBlock, ReportBounds, ReportChart,
+        ReportChartDepth, ReportComparison, ReportContent, ReportDataLabelContent,
+        ReportDataLabelFormat, ReportDataLabelKey, ReportDataLabelOverride,
+        ReportDataLabelPosition, ReportField, ReportFilter, ReportFrame, ReportLabelSeparator,
+        ReportMatch, ReportMetric, ReportOrder, ReportOrientation, ReportOutline, ReportPage,
+        ReportPageSetup, ReportPaper, ReportPeriod, ReportPointKey, ReportQuery, ReportRule,
+        ReportSeries, ReportSeriesKey, ReportShape, ReportSource, ReportTemplate, ReportTextAlign,
+        ReportTheme, ReportTimeChart, ReportTimeData, ReportTimeMeasure, ReportTimeScope,
+        ReportTitleOrientation, ReportTitlePosition,
     },
 };
-use jacaplan_formats::reports::{
-    design::{ChartDataLabelRegion, ChartPointRegion, ReportData, TableCellRegion},
-    save_designed_report_pdf,
-};
+use jacaplan_formats::reports::{design::ReportData, save_designed_report_pdf};
 
 pub(super) fn install_text_fonts(ctx: &egui::Context) {
     text::install_fonts(ctx);
@@ -41,6 +43,7 @@ pub(super) struct ReportDesigner {
     peer_items: Vec<(u32, u32, String)>,
     page: usize,
     selected: Option<usize>,
+    previous_click: Option<(Id, egui::Pos2, f64)>,
     selected_label: Option<ReportDataLabelKey>,
     preview: bool,
     actual_size: bool,
@@ -62,23 +65,9 @@ enum Dialog {
         title: String,
         body: Option<Box<text::Editor>>,
     },
-    DataLabel {
+    Properties {
         index: usize,
-        key: ReportDataLabelKey,
-        caption: String,
-        editor: Box<text::Editor>,
-        chart_text: String,
-        customized: bool,
-        offset: Option<ReportDataLabelOffset>,
-        hidden: bool,
-    },
-    TableCell {
-        index: usize,
-        editor: tables::CellEditor,
-    },
-    ChartPoint {
-        index: usize,
-        editor: combo::PointEditor,
+        editor: Box<properties::Editor>,
     },
     ChartSeriesPaint {
         index: usize,
@@ -213,8 +202,32 @@ impl ReportDesigner {
 
     pub(super) fn reset_selection(&mut self) {
         self.selected = None;
+        self.previous_click = None;
         self.selected_label = None;
         self.gesture = None;
+    }
+
+    // egui counts quick clicks across different widgets as a double-click.
+    fn section_double_clicked(&mut self, response: &egui::Response) -> bool {
+        if response.secondary_clicked() {
+            self.previous_click = None;
+        }
+        if !response.clicked_by(egui::PointerButton::Primary) {
+            return false;
+        }
+        let Some(pos) = response.interact_pointer_pos() else {
+            return false;
+        };
+        let now = response.ctx.input(|input| input.time);
+        let previous = self.previous_click.replace((response.id, pos, now));
+        previous.is_some_and(|(id, at, time)| {
+            response.ctx.options(|options| {
+                id == response.id
+                    && time < now
+                    && now - time < options.input_options.max_double_click_delay
+                    && pos.distance(at) <= options.input_options.max_click_dist
+            })
+        })
     }
 
     fn select_section(&mut self, index: usize) {
@@ -239,9 +252,7 @@ impl Dialog {
     fn section_index(&self) -> Option<usize> {
         match self {
             Self::Section { index, .. }
-            | Self::DataLabel { index, .. }
-            | Self::TableCell { index, .. }
-            | Self::ChartPoint { index, .. }
+            | Self::Properties { index, .. }
             | Self::ChartSeriesPaint { index, .. }
             | Self::ChartFills { index, .. }
             | Self::ChartFilters { index, .. }
@@ -307,7 +318,7 @@ impl Dialog {
                 || title.clone(),
                 |body| format!("{title}\n{}", body.plain_text()),
             )),
-            Self::DataLabel { editor, .. } => Some(editor.plain_text().to_owned()),
+            Self::Properties { editor, .. } => Some(editor.draft_text()),
             _ => None,
         }
     }
@@ -459,20 +470,7 @@ impl App {
         let active_page = designer.page;
         let mut report = reports[index].clone();
         designer.page = designer.page.min(report.pages.len() - 1);
-        if page_tools(ui, designer, &mut report, writable)
-            && writable
-            && let Some(path) = file_dialog(frame)
-                .set_title("Insert a report picture")
-                .add_filter("PNG or JPEG picture", &["png", "jpg", "jpeg"])
-                .pick_file()
-        {
-            match jacaplan_formats::reports::design::open_report_picture(&path) {
-                Ok(picture) => {
-                    designer.add_section(&mut report, "", ReportContent::Picture { picture }, 10, 8)
-                }
-                Err(error) => self.error = Some(format!("{error:#}")),
-            }
-        }
+        let toolbar_action = page_tools(ui, designer, &mut report, writable);
         ui.add_space(4.0);
         let data = jacaplan_formats::reports::design::ReportData::new(
             self.session.plan(),
@@ -495,7 +493,7 @@ impl App {
             .collect();
         let previous_preview = designer.preview;
         designer.preview |= !writable;
-        designer.workspace(
+        let action = designer.workspace(
             ui,
             &mut report,
             &data,
@@ -503,6 +501,12 @@ impl App {
             self.workspace.is_some(),
         );
         designer.preview = previous_preview;
+        if writable
+            && let Some(action) = action.or(toolbar_action)
+            && let Err(error) = designer.act(action, &mut report, frame)
+        {
+            self.error = Some(format!("{error:#}"));
+        }
         if writable && report != reports[index] {
             self.command(Command::SaveReport {
                 index: Some(index),
@@ -567,25 +571,42 @@ impl App {
         if self.show_report_organizer(ctx, frame) {
             return true;
         }
-        let Some(mut dialog) = self.report_designer.dialog.take() else {
+        let Some(dialog) = self.report_designer.dialog.take() else {
             return false;
         };
+        let title = match &dialog {
+            Dialog::Properties { editor, .. } => {
+                let name = editor.block.title.trim();
+                let name = if name.is_empty() {
+                    editor.block.content.label()
+                } else {
+                    name
+                };
+                Some(format!("Report properties — {name}"))
+            }
+            _ => None,
+        };
         if self.report_designer.shared_dialog_conflict {
-            let modal = egui::Modal::new(Id::new("report-designer-dialog")).show(ctx, |ui| {
-                ui.set_width(390.0);
+            let close = properties::surface(ctx, title, |ui, closing| {
+                if ui.ctx().viewport_id() == egui::ViewportId::ROOT {
+                    ui.set_width(390.0);
+                }
                 ui.heading("Report changed");
                 ui.label("A collaborator changed this report or section. Reopen the editor to work with the current version.");
                 ui.horizontal(|ui| {
                     if let Some(draft) = dialog.draft_text()
                         && ui.button("Copy draft text").clicked()
                     {
-                        ctx.copy_text(draft);
+                        ui.ctx().copy_text(draft);
                     }
                     ui.button("Close").clicked()
-                }).inner
+                })
+                .inner
+                    || closing
             });
-            if modal.inner || modal.should_close() {
+            if close {
                 self.report_designer.shared_dialog_conflict = false;
+                ctx.request_repaint();
             } else {
                 self.report_designer.dialog = Some(dialog);
             }
@@ -595,24 +616,34 @@ impl App {
         let page = self.report_designer.page;
         let reports = &self.session.plan().reports;
         let mut apply = false;
-        let mut cancel = false;
         let mut chart_dates = None;
         let mut choose_fill_picture = false;
-        let modal = egui::Modal::new(Id::new("report-designer-dialog")).show(ctx, |ui| {
-            let rich_text = matches!(
-                &dialog,
-                Dialog::Section { body: Some(_), .. } | Dialog::DataLabel { .. }
-            );
-            ui.set_width(if matches!(&dialog, Dialog::ChartGallery { .. }) {
-                (ctx.screen_rect().width() - 32.0).clamp(230.0, 590.0)
-            } else if matches!(&dialog, Dialog::ChartFilters { .. }) {
-                (ctx.screen_rect().width() - 32.0).clamp(220.0, 390.0)
-            } else if rich_text {
-                530.0
-            } else {
-                390.0
-            });
-            let (label, valid) = match &mut dialog {
+        // Advanced editors work on the properties draft until the outer Apply.
+        let mut root = dialog;
+        let (dialog, draft) = match &mut root {
+            Dialog::Properties { editor, .. } if editor.child.is_some() => {
+                (editor.child.as_mut().unwrap(), Some(&editor.block))
+            }
+            other => (other, None),
+        };
+        let cancel = properties::surface(ctx, title, |ui, closing| {
+            let native = ui.ctx().viewport_id() == crate::popup::REPORT_PROPERTIES.id();
+            if !native {
+                let rich_text = matches!(
+                    &dialog,
+                    Dialog::Section { body: Some(_), .. } | Dialog::Properties { .. }
+                );
+                ui.set_width(if matches!(&dialog, Dialog::ChartGallery { .. }) {
+                    (ctx.screen_rect().width() - 32.0).clamp(230.0, 590.0)
+                } else if matches!(&dialog, Dialog::ChartFilters { .. }) {
+                    (ctx.screen_rect().width() - 32.0).clamp(220.0, 390.0)
+                } else if rich_text {
+                    (ctx.screen_rect().width() - 32.0).clamp(230.0, 530.0)
+                } else {
+                    390.0
+                });
+            }
+            let mut fields = |ui: &mut Ui| match &mut *dialog {
                 Dialog::Name {
                     action,
                     name,
@@ -678,47 +709,12 @@ impl App {
                     }
                     ("Apply", true)
                 }
-                Dialog::DataLabel {
-                    caption,
+                Dialog::Properties {
+                    index: section,
                     editor,
-                    chart_text,
-                    customized,
-                    offset,
-                    hidden,
-                    ..
                 } => {
-                    ui.heading("Edit data label");
-                    ui.label(caption.as_str());
-                    editor.show(ui);
-                    ui.horizontal(|ui| {
-                        if ui
-                            .add_enabled(
-                                *customized || editor.differs_from_plain(chart_text),
-                                egui::Button::new("Restore chart text"),
-                            )
-                            .clicked()
-                        {
-                            editor.restore_plain(chart_text.clone());
-                            *customized = false;
-                        }
-                        if ui
-                            .add_enabled(offset.is_some(), egui::Button::new("Reset position"))
-                            .clicked()
-                        {
-                            *offset = None;
-                        }
-                        ui.checkbox(hidden, "Hide this label");
-                    });
-                    ("Apply", true)
-                }
-                Dialog::TableCell { editor, .. } => {
-                    ui.heading("Format table cell");
-                    editor.show(ui);
-                    ("Apply", true)
-                }
-                Dialog::ChartPoint { editor, .. } => {
-                    ui.heading("Format data point");
-                    choose_fill_picture = editor.show(ui);
+                    choose_fill_picture =
+                        editor.show(ui, *section, self.session.plan(), &reports[index], page);
                     ("Apply", true)
                 }
                 Dialog::ChartSeriesPaint { editor, .. } => {
@@ -736,7 +732,7 @@ impl App {
                     editor,
                 } => {
                     let report = &reports[index];
-                    let block = &report.pages[page].blocks[*section];
+                    let block = draft.unwrap_or_else(|| &report.pages[page].blocks[*section]);
                     editor.show(
                         ui,
                         block.content.chart_style().is_some_and(ReportChart::pie),
@@ -752,7 +748,7 @@ impl App {
                     editor,
                 } => {
                     let report = &reports[index];
-                    let block = &report.pages[page].blocks[*section];
+                    let block = draft.unwrap_or_else(|| &report.pages[page].blocks[*section]);
                     let data = ReportData::new(self.session.plan(), self.session.schedule());
                     ("Apply", editor.show(ui, &data, block, report.setup))
                 }
@@ -813,15 +809,69 @@ impl App {
                     ("Delete page", true)
                 }
             };
-            ui.horizontal(|ui| {
-                apply |= ui
-                    .add_enabled_ui(valid, |ui| menu::primary(ui, label))
-                    .inner
-                    .clicked();
-                cancel = ui.button("Cancel").clicked();
-            });
+            let (label, valid) = if native {
+                // Keep actions accessible while the window and tab content resize.
+                let size = egui::vec2(
+                    ui.available_width(),
+                    (ui.available_height() - 56.0).max(32.0),
+                );
+                let response = ui.allocate_ui(size, |ui| {
+                    if draft.is_some() {
+                        egui::ScrollArea::vertical()
+                            .id_salt("report-advanced")
+                            .auto_shrink([false, false])
+                            .show(ui, fields)
+                            .inner
+                    } else {
+                        fields(ui)
+                    }
+                });
+                ui.separator();
+                response.inner
+            } else {
+                fields(ui)
+            };
+            let cancel = ui
+                .horizontal(|ui| {
+                    apply |= ui
+                        .add_enabled_ui(valid, |ui| menu::primary(ui, label))
+                        .inner
+                        .clicked();
+                    let cancel = ui.button("Cancel").clicked();
+                    if native
+                        && let Dialog::Properties {
+                            index: section,
+                            editor,
+                        } = &mut *dialog
+                    {
+                        let dirty =
+                            editor.dirty(&reports[index].pages[page].blocks[*section], *section);
+                        editor.window.status(ui, dirty, true, "No changes");
+                    }
+                    cancel
+                })
+                .inner;
+            if native && let Dialog::Properties { editor, .. } = &mut *dialog {
+                match editor.window.finish(ui.ctx(), closing) {
+                    menu::SaveChoice::Save => apply = true,
+                    menu::SaveChoice::Discard => return true,
+                    menu::SaveChoice::KeepEditing | menu::SaveChoice::Pending => {}
+                }
+                cancel
+            } else {
+                cancel || closing
+            }
         });
-        if cancel || modal.should_close() {
+        if cancel || apply {
+            ctx.request_repaint();
+        }
+        if cancel {
+            if draft.is_some()
+                && let Dialog::Properties { editor, .. } = &mut root
+            {
+                editor.child = None;
+                self.report_designer.dialog = Some(root);
+            }
             return true;
         }
         if choose_fill_picture
@@ -831,8 +881,8 @@ impl App {
                 .pick_file()
         {
             match jacaplan_formats::reports::design::open_report_picture(&path) {
-                Ok(picture) => match &mut dialog {
-                    Dialog::ChartPoint { editor, .. } => editor.set_picture(picture),
+                Ok(picture) => match &mut *dialog {
+                    Dialog::Properties { editor, .. } => editor.set_picture(picture),
                     Dialog::ChartFills { editor, .. } => editor.set_picture(picture),
                     Dialog::ChartSeriesPaint { editor, .. } => editor.set_picture(picture),
                     _ => {}
@@ -841,11 +891,19 @@ impl App {
             }
         }
         if !apply {
-            self.report_designer.dialog = Some(dialog);
+            self.report_designer.dialog = Some(root);
+            return true;
+        }
+        if draft.is_some()
+            && let Dialog::Properties { editor, .. } = &mut root
+        {
+            let child = editor.child.take().unwrap();
+            child.apply_to(&mut editor.block, chart_dates);
+            self.report_designer.dialog = Some(root);
             return true;
         }
 
-        match dialog {
+        match root {
             Dialog::Name { action, name, .. } => {
                 let name = name.trim().to_owned();
                 let (target, report) = match action {
@@ -865,195 +923,6 @@ impl App {
                 {
                     self.report_designer.select_report(destination);
                 }
-            }
-            Dialog::Section {
-                index: section,
-                title,
-                body,
-            } => {
-                let mut report = reports[index].clone();
-                let block = &mut report.pages[page].blocks[section];
-                block.title = title.trim().to_owned();
-                if let ReportContent::Text { body: text } = &mut block.content
-                    && let Some(editor) = body
-                {
-                    (*text, block.appearance.text_spans) = editor.finish();
-                }
-                self.command(Command::SaveReport {
-                    index: Some(index),
-                    report,
-                });
-            }
-            Dialog::DataLabel {
-                index: section,
-                key,
-                editor,
-                chart_text,
-                customized,
-                offset,
-                hidden,
-                ..
-            } => {
-                let customized = customized || editor.differs_from_plain(&chart_text);
-                let (text, spans) = editor.finish();
-                let mut report = reports[index].clone();
-                report.pages[page].blocks[section]
-                    .appearance
-                    .edit_data_label(key, |label| {
-                        label.text = customized.then_some(text);
-                        label.text_spans = spans;
-                        label.offset = offset;
-                        label.hidden = hidden;
-                    });
-                if report != reports[index] {
-                    self.command(Command::SaveReport {
-                        index: Some(index),
-                        report,
-                    });
-                }
-            }
-            Dialog::TableCell {
-                index: section,
-                editor,
-            } => {
-                let mut report = reports[index].clone();
-                editor.apply_to(&mut report.pages[page].blocks[section].appearance.table);
-                if report != reports[index] {
-                    self.command(Command::SaveReport {
-                        index: Some(index),
-                        report,
-                    });
-                }
-            }
-            Dialog::ChartPoint {
-                index: section,
-                editor,
-            } => {
-                let mut report = reports[index].clone();
-                editor.apply_to(&mut report.pages[page].blocks[section].appearance);
-                if report != reports[index] {
-                    self.command(Command::SaveReport {
-                        index: Some(index),
-                        report,
-                    });
-                }
-            }
-            Dialog::ChartSeriesPaint {
-                index: section,
-                editor,
-            } => {
-                let mut report = reports[index].clone();
-                editor.apply_to(&mut report.pages[page].blocks[section].appearance);
-                if report != reports[index] {
-                    self.command(Command::SaveReport {
-                        index: Some(index),
-                        report,
-                    });
-                }
-            }
-            Dialog::ChartFills {
-                index: section,
-                editor,
-            } => {
-                let mut report = reports[index].clone();
-                report.pages[page].blocks[section].appearance.chart_fills = editor.fills;
-                if report != reports[index] {
-                    self.command(Command::SaveReport {
-                        index: Some(index),
-                        report,
-                    });
-                }
-            }
-            Dialog::ChartFilters {
-                index: section,
-                editor,
-            } => {
-                let mut report = reports[index].clone();
-                let filter = &mut report.pages[page].blocks[section].appearance.chart_filter;
-                if *filter != editor.draft {
-                    *filter = editor.draft;
-                    self.command(Command::SaveReport {
-                        index: Some(index),
-                        report,
-                    });
-                }
-            }
-            Dialog::ChartGallery {
-                index: section,
-                editor,
-            } => {
-                let mut report = reports[index].clone();
-                editor.apply(&mut report.pages[page].blocks[section]);
-                if report != reports[index] {
-                    self.command(Command::SaveReport {
-                        index: Some(index),
-                        report,
-                    });
-                }
-            }
-            Dialog::ChartDates { index: section, .. } => {
-                let mut report = reports[index].clone();
-                if let Some(chart) = chart_dates {
-                    report.pages[page].blocks[section].content = ReportContent::TimeChart { chart };
-                    self.command(Command::SaveReport {
-                        index: Some(index),
-                        report,
-                    });
-                }
-            }
-            Dialog::ValueAxis {
-                index: section,
-                secondary,
-                percentage,
-                editor,
-            } => {
-                if let Ok(axis) = editor.value() {
-                    let mut report = reports[index].clone();
-                    report.pages[page].blocks[section]
-                        .appearance
-                        .chart
-                        .set_axis_at(secondary, percentage, axis);
-                    self.command(Command::SaveReport {
-                        index: Some(index),
-                        report,
-                    });
-                }
-            }
-            Dialog::DateAxis {
-                index: section,
-                editor,
-            } => {
-                if let Ok(axis) = editor.value() {
-                    let mut report = reports[index].clone();
-                    report.pages[page].blocks[section]
-                        .appearance
-                        .chart
-                        .category_axis
-                        .date_axis = axis;
-                    self.command(Command::SaveReport {
-                        index: Some(index),
-                        report,
-                    });
-                }
-            }
-            Dialog::Filter {
-                index: section,
-                draft,
-                ..
-            } => {
-                let mut report = reports[index].clone();
-                match &mut report.pages[page].blocks[section].content {
-                    ReportContent::Table { query, skip, .. } => {
-                        query.filter = draft;
-                        *skip = 0;
-                    }
-                    ReportContent::DataChart { query, .. } => query.filter = draft,
-                    _ => unreachable!("Only data sections have filter rules"),
-                }
-                self.command(Command::SaveReport {
-                    index: Some(index),
-                    report,
-                });
             }
             Dialog::PageSetup(setup) => {
                 let mut report = reports[index].clone();
@@ -1080,8 +949,80 @@ impl App {
                     self.report_designer.select_page(next);
                 }
             }
+            dialog => {
+                let section = dialog.section_index().expect("section dialog");
+                let mut report = reports[index].clone();
+                let blocks = &mut report.pages[page].blocks;
+                let layer = match &dialog {
+                    Dialog::Properties { editor, .. } => editor.layer.min(blocks.len() - 1),
+                    _ => section,
+                };
+                dialog.apply_to(&mut blocks[section], chart_dates);
+                actions::move_layer(blocks, section, layer);
+                if report != reports[index]
+                    && self.command(Command::SaveReport {
+                        index: Some(index),
+                        report,
+                    })
+                    && layer != section
+                {
+                    self.report_designer.select_section(layer);
+                }
+            }
         }
         true
+    }
+}
+
+impl Dialog {
+    fn apply_to(self, block: &mut ReportBlock, chart_dates: Option<ReportTimeChart>) {
+        match self {
+            Self::Properties { editor, .. } => *block = editor.finish(),
+            Self::Section { title, body, .. } => {
+                block.title = title.trim().to_owned();
+                if let ReportContent::Text { body: text } = &mut block.content
+                    && let Some(editor) = body
+                {
+                    (*text, block.appearance.text_spans) = editor.finish();
+                }
+            }
+            Self::ChartSeriesPaint { editor, .. } => editor.apply_to(&mut block.appearance),
+            Self::ChartFills { editor, .. } => block.appearance.chart_fills = editor.fills,
+            Self::ChartFilters { editor, .. } => block.appearance.chart_filter = editor.draft,
+            Self::ChartGallery { editor, .. } => editor.apply(block),
+            Self::ChartDates { .. } => {
+                if let Some(chart) = chart_dates {
+                    block.content = ReportContent::TimeChart { chart };
+                }
+            }
+            Self::ValueAxis {
+                secondary,
+                percentage,
+                editor,
+                ..
+            } => {
+                if let Ok(axis) = editor.value() {
+                    block
+                        .appearance
+                        .chart
+                        .set_axis_at(secondary, percentage, axis);
+                }
+            }
+            Self::DateAxis { editor, .. } => {
+                if let Ok(axis) = editor.value() {
+                    block.appearance.chart.category_axis.date_axis = axis;
+                }
+            }
+            Self::Filter { draft, .. } => match &mut block.content {
+                ReportContent::Table { query, skip, .. } => {
+                    query.filter = draft;
+                    *skip = 0;
+                }
+                ReportContent::DataChart { query, .. } => query.filter = draft,
+                _ => unreachable!("Only data sections have filter rules"),
+            },
+            _ => unreachable!("Expected a section dialog"),
+        }
     }
 }
 
@@ -1196,8 +1137,8 @@ fn page_tools(
     designer: &mut ReportDesigner,
     report: &mut Report,
     writable: bool,
-) -> bool {
-    let mut picture = false;
+) -> Option<Action> {
+    let mut action = None;
     ui.horizontal_wrapped(|ui| {
         let previous = if writable { "‹" } else { "Previous page" };
         let next = if writable { "›" } else { "Next page" };
@@ -1229,97 +1170,7 @@ fn page_tools(
             }
             ui.add_enabled_ui(writable, |ui| {
                 menu::dropdown(ui, "Add section", 202.0, false, |ui| {
-                    for (title, content, width, height) in [
-                        (
-                            "Notes",
-                            ReportContent::Text {
-                                body: String::new(),
-                            },
-                            8,
-                            5,
-                        ),
-                        (
-                            "Project finish",
-                            ReportContent::Metric {
-                                metric: ReportMetric::Finish,
-                                baseline: 0,
-                            },
-                            8,
-                            3,
-                        ),
-                        ("Work by phase", ReportContent::work_chart(), 10, 8),
-                        (
-                            "Shape",
-                            ReportContent::Shape {
-                                shape: ReportShape::Rectangle,
-                                filled: true,
-                                stroke: 1,
-                            },
-                            6,
-                            4,
-                        ),
-                        (
-                            "Cash flow",
-                            ReportContent::TimeChart {
-                                chart: ReportTimeChart::new(ReportTimeData::CashFlow),
-                            },
-                            13,
-                            8,
-                        ),
-                        (
-                            ReportSource::Tasks.label(),
-                            ReportContent::table(ReportSource::Tasks),
-                            13,
-                            9,
-                        ),
-                    ] {
-                        if menu::item(ui, content.label()).clicked() {
-                            designer.add_section(report, title, content, width, height);
-                            ui.close();
-                        }
-                    }
-                    let capacity = ReportTimeData::ResourceCapacity;
-                    for &section in jacaplan_core::report::ScheduleRiskSection::ALL {
-                        if menu::item(ui, section.label()).clicked() {
-                            designer.add_section(
-                                report,
-                                section.label(),
-                                ReportContent::ScheduleRisk { section },
-                                20,
-                                9,
-                            );
-                            ui.close();
-                        }
-                    }
-                    let backlog_capacity = ProjectReportSource::BacklogCapacity;
-                    if menu::item(ui, backlog_capacity.label()).clicked() {
-                        designer.add_section(
-                            report,
-                            backlog_capacity.label(),
-                            ReportContent::ProjectTable {
-                                table: ProjectReportTable::new(backlog_capacity),
-                            },
-                            20,
-                            9,
-                        );
-                        ui.close();
-                    }
-                    if menu::item(ui, capacity.label()).clicked() {
-                        designer.add_section(
-                            report,
-                            capacity.label(),
-                            ReportContent::TimeChart {
-                                chart: ReportTimeChart::new(capacity),
-                            },
-                            20,
-                            9,
-                        );
-                        ui.close();
-                    }
-                    if menu::item(ui, "Picture…").clicked() {
-                        picture = true;
-                        ui.close();
-                    }
+                    action = actions::add_menu(ui, None);
                 })
             });
             ui.separator();
@@ -1332,47 +1183,17 @@ fn page_tools(
             designer.cancel_gesture();
         }
     });
-    picture
+    action
 }
 
 impl ReportDesigner {
-    fn add_section(
-        &mut self,
-        report: &mut Report,
-        title: &str,
-        content: ReportContent,
-        width: u8,
-        height: u8,
-    ) {
-        let blocks = &report.pages[self.page].blocks;
-        let position = (0..=REPORT_ROWS - height)
-            .flat_map(|y| {
-                (0..=REPORT_COLUMNS - width).map(move |x| ReportBounds::new(x, y, width, height))
-            })
-            .find(|bounds| blocks.iter().all(|block| !bounds.overlaps(block.bounds)));
-        let bounds = position.unwrap_or_else(|| {
-            report.pages.push(ReportPage::default());
-            self.select_page(report.pages.len() - 1);
-            ReportBounds::new(0, 0, width, height)
-        });
-        let blocks = &mut report.pages[self.page].blocks;
-        self.select_section(blocks.len());
-        blocks.push(ReportBlock {
-            title: title.into(),
-            bounds,
-            accent: ReportAccent::Blue,
-            content,
-            appearance: Default::default(),
-        });
-    }
-
-    fn inspector(&mut self, ui: &mut Ui, page: &mut ReportPage, plan: &Plan) {
-        let palette = Palette::ui(ui);
+    fn inspector(&mut self, ui: &mut Ui, page: &mut ReportPage, plan: &Plan) -> Option<Action> {
         ui.heading("Sections");
         if page.blocks.is_empty() {
-            ui.weak("Add a section to start this page.");
-            return;
+            ui.weak("Right-click the page to add a section.");
+            return None;
         }
+        let mut action = None;
         ui.vertical(|ui| {
             for (index, block) in page.blocks.iter().enumerate().rev() {
                 let title = if block.title.is_empty() {
@@ -1382,14 +1203,21 @@ impl ReportDesigner {
                 };
                 let button =
                     egui::Button::selectable(self.selected == Some(index), title).truncate();
-                if ui.add_sized([ui.available_width(), 0.0], button).clicked() {
+                let response = ui.add_sized([ui.available_width(), 0.0], button);
+                if response.clicked() || response.secondary_clicked() {
                     self.select_section(index);
                 }
+                if self.section_double_clicked(&response) {
+                    self.properties(index, block, Tab::Content, None);
+                }
+                menu::context(&response, |ui| {
+                    action = self.section_menu(ui, index, block, page.blocks.len());
+                });
             }
         });
         let Some(index) = self.selected.filter(|&index| index < page.blocks.len()) else {
-            ui.weak("Select a section to edit it.");
-            return;
+            ui.weak("Double-click a section to edit its properties.");
+            return action;
         };
         let block = &mut page.blocks[index];
         ui.separator();
@@ -1408,6 +1236,51 @@ impl ReportDesigner {
         {
             self.edit_section(index, block);
         }
+        section_controls(ui, block, plan, index, None, &mut self.dialog);
+        ui.separator();
+        ui.weak("Layout grid");
+        bounds_editor(ui, &mut block.bounds);
+        ui.separator();
+        if menu::command(ui, "Bring to front", index + 1 < page.blocks.len()).clicked() {
+            return Some(Action::Layer(index, page.blocks.len() - 1));
+        }
+        if menu::command(ui, "Send to back", index > 0).clicked() {
+            return Some(Action::Layer(index, 0));
+        }
+        if ui
+            .button(RichText::new("Remove section").color(Palette::ui(ui).critical_text))
+            .clicked()
+        {
+            return Some(Action::Remove(index));
+        }
+        action
+    }
+
+    fn edit_section(&mut self, index: usize, block: &ReportBlock) {
+        let body = match &block.content {
+            ReportContent::Text { body } => {
+                Some(Box::new(text::Editor::new(body.clone(), &block.appearance)))
+            }
+            _ => None,
+        };
+        self.dialog = Some(Dialog::Section {
+            index,
+            title: block.title.clone(),
+            body,
+        });
+    }
+}
+
+fn section_controls(
+    ui: &mut Ui,
+    block: &mut ReportBlock,
+    plan: &Plan,
+    index: usize,
+    tab: Option<Tab>,
+    dialog: &mut Option<Dialog>,
+) {
+    let mut combination_axes = [None, None];
+    if tab.is_none_or(|tab| tab == Tab::Appearance) {
         option_picker(
             ui,
             "Accent",
@@ -1418,9 +1291,9 @@ impl ReportDesigner {
         if let ReportContent::Table { fields, .. } = &block.content {
             tables::format(ui, plan, fields, &mut block.appearance.table);
         }
-        let combination_axes = combo::show(ui, block, plan);
+        combination_axes = combo::show(ui, block, plan);
         if let Some(action) = combo::show_styles(ui, block, plan) {
-            self.dialog = Some(match action {
+            *dialog = Some(match action {
                 combo::StyleAction::Gallery => Dialog::ChartGallery {
                     index,
                     editor: chart_gallery::Editor::default(),
@@ -1441,7 +1314,9 @@ impl ReportDesigner {
                 },
             });
         }
-        ui.push_id((self.page, index), |ui| section_fields(ui, block, plan));
+    }
+    if tab.is_none_or(|tab| tab == Tab::Content) {
+        ui.push_id(index, |ui| section_fields(ui, block, plan));
         if block.content.chart_style().is_some() {
             let filter = &block.appearance.chart_filter;
             let label = if filter.is_empty() {
@@ -1450,7 +1325,7 @@ impl ReportDesigner {
                 "Chart filters (active)…"
             };
             if menu::command(ui, label, true).clicked() {
-                self.dialog = Some(Dialog::ChartFilters {
+                *dialog = Some(Dialog::ChartFilters {
                     index,
                     editor: chart_filter::Editor::new(filter.clone()),
                 });
@@ -1465,14 +1340,28 @@ impl ReportDesigner {
                 format!("Filter rules ({})…", query.filter.rules.len())
             };
             if menu::command(ui, &label, true).clicked() {
-                self.dialog = Some(Dialog::Filter {
+                *dialog = Some(Dialog::Filter {
                     index,
                     source: *source,
                     draft: query.filter.clone(),
                 });
             }
         }
-        format_section(ui, block, plan);
+        if let ReportContent::TimeChart { chart } = &block.content
+            && menu::command(ui, "Date range…", true).clicked()
+        {
+            *dialog = Some(Dialog::ChartDates {
+                index,
+                chart: chart.clone(),
+                from: chart.from.map_or_else(String::new, |date| date.to_string()),
+                through: chart
+                    .through
+                    .map_or_else(String::new, |date| date.to_string()),
+            });
+        }
+    }
+    if tab.is_none_or(|tab| tab == Tab::Appearance) {
+        format_section(ui, block, plan, tab.is_some());
         if let Some(style) = block.content.chart_style()
             && !style.circular()
         {
@@ -1495,7 +1384,7 @@ impl ReportDesigner {
                     )
                     .clicked()
                 {
-                    self.dialog = Some(Dialog::ValueAxis {
+                    *dialog = Some(Dialog::ValueAxis {
                         index,
                         secondary,
                         percentage,
@@ -1506,18 +1395,6 @@ impl ReportDesigner {
                 }
             }
         }
-        if let ReportContent::TimeChart { chart } = &block.content
-            && menu::command(ui, "Date range…", true).clicked()
-        {
-            self.dialog = Some(Dialog::ChartDates {
-                index,
-                chart: chart.clone(),
-                from: chart.from.map_or_else(String::new, |date| date.to_string()),
-                through: chart
-                    .through
-                    .map_or_else(String::new, |date| date.to_string()),
-            });
-        }
         let category_axis = block.appearance.chart.category_axis;
         if let Some(style) = block.content.chart_style()
             && !style.circular()
@@ -1526,96 +1403,11 @@ impl ReportDesigner {
                 .uses_dates(date_category_source(&block.content))
             && menu::command(ui, "Date axis bounds…", true).clicked()
         {
-            self.dialog = Some(Dialog::DateAxis {
+            *dialog = Some(Dialog::DateAxis {
                 index,
                 editor: axis::DateEditor::new(category_axis.date_axis, !style.three_dimensional()),
             });
         }
-        ui.separator();
-        ui.weak("Layout grid");
-        bounds_editor(ui, &mut block.bounds);
-        ui.separator();
-        let last = page.blocks.len() - 1;
-        if menu::command(ui, "Bring to front", index < last).clicked() {
-            let block = page.blocks.remove(index);
-            page.blocks.push(block);
-            self.selected = Some(last);
-        }
-        if menu::command(ui, "Send to back", index > 0).clicked() {
-            let block = page.blocks.remove(index);
-            page.blocks.insert(0, block);
-            self.selected = Some(0);
-        }
-        if ui
-            .button(RichText::new("Remove section").color(palette.critical_text))
-            .clicked()
-        {
-            page.blocks.remove(index);
-            self.reset_selection();
-        }
-    }
-
-    fn edit_section(&mut self, index: usize, block: &ReportBlock) {
-        let body = match &block.content {
-            ReportContent::Text { body } => {
-                Some(Box::new(text::Editor::new(body.clone(), &block.appearance)))
-            }
-            _ => None,
-        };
-        self.dialog = Some(Dialog::Section {
-            index,
-            title: block.title.clone(),
-            body,
-        });
-    }
-
-    fn edit_data_label(
-        &mut self,
-        index: usize,
-        block: &ReportBlock,
-        region: &ChartDataLabelRegion,
-    ) {
-        let saved = block.appearance.data_label_override(&region.key);
-        self.dialog = Some(Dialog::DataLabel {
-            index,
-            key: region.key.clone(),
-            caption: region.caption.clone(),
-            editor: Box::new(text::Editor::label(
-                region.text.clone(),
-                saved.map_or_else(Vec::new, |entry| entry.text_spans.clone()),
-                region.font_size,
-                block
-                    .appearance
-                    .chart
-                    .data_label_format
-                    .color
-                    .unwrap_or([30, 40, 60]),
-            )),
-            chart_text: region.chart_text.clone(),
-            customized: saved.is_some_and(|entry| entry.text.is_some()),
-            offset: saved.and_then(|entry| entry.offset),
-            hidden: false,
-        });
-    }
-
-    fn edit_table_cell(
-        &mut self,
-        index: usize,
-        block: &ReportBlock,
-        cell: &TableCellRegion,
-        plan: &Plan,
-    ) {
-        self.dialog = Some(Dialog::TableCell {
-            index,
-            editor: tables::CellEditor::new(cell, plan, &block.appearance.table),
-        });
-    }
-
-    fn edit_chart_point(&mut self, index: usize, block: &ReportBlock, point: &ChartPointRegion) {
-        self.dialog = Some(Dialog::ChartPoint {
-            index,
-            editor: combo::PointEditor::new(point, &block.appearance),
-        });
     }
 }
 
@@ -1658,7 +1450,10 @@ fn section_fields(ui: &mut Ui, block: &mut ReportBlock, plan: &Plan) {
             ui.checkbox(&mut table.open_only, "Open items only");
             let date = table.as_of.map(|date| date.to_string()).unwrap_or_default();
             let id = ui.make_persistent_id("project-table-as-of");
-            let mut input = ui.data(|data| data.get_temp::<String>(id)).unwrap_or(date);
+            let mut input = ui
+                .data(|data| data.get_temp::<(Option<chrono::NaiveDate>, String)>(id))
+                .filter(|(saved, _)| *saved == table.as_of)
+                .map_or(date, |(_, input)| input);
             let label = ui.label("As-of date");
             if ui
                 .add(
@@ -1669,7 +1464,6 @@ fn section_fields(ui: &mut Ui, block: &mut ReportBlock, plan: &Plan) {
                 .labelled_by(label.id)
                 .changed()
             {
-                ui.data_mut(|data| data.insert_temp(id, input.clone()));
                 if input.trim().is_empty() {
                     table.as_of = None;
                 } else if let Ok(date) = input.trim().parse::<chrono::NaiveDate>()
@@ -1677,6 +1471,7 @@ fn section_fields(ui: &mut Ui, block: &mut ReportBlock, plan: &Plan) {
                 {
                     table.as_of = Some(date);
                 }
+                ui.data_mut(|data| data.insert_temp(id, (table.as_of, input.clone())));
             }
             if !input.trim().is_empty()
                 && input.trim().parse::<chrono::NaiveDate>().ok() != table.as_of
@@ -2442,54 +2237,57 @@ fn date_category_source(content: &ReportContent) -> bool {
     }
 }
 
-fn format_section(ui: &mut Ui, block: &mut ReportBlock, plan: &Plan) {
+fn format_section(ui: &mut Ui, block: &mut ReportBlock, plan: &Plan, expanded: bool) {
     let shape = matches!(block.content, ReportContent::Shape { .. });
-    ui.collapsing("Formatting", |ui| {
-        if !shape {
-            option_picker(
-                ui,
-                "Frame",
-                &mut block.appearance.frame,
-                ReportFrame::ALL,
-                ReportFrame::label,
-            );
-        }
-        if block.content.chart_style().is_none() || block.appearance.chart_fills.area.is_inherited()
-        {
+    egui::CollapsingHeader::new("Formatting")
+        .default_open(expanded)
+        .show(ui, |ui| {
+            if !shape {
+                option_picker(
+                    ui,
+                    "Frame",
+                    &mut block.appearance.frame,
+                    ReportFrame::ALL,
+                    ReportFrame::label,
+                );
+            }
+            if block.content.chart_style().is_none()
+                || block.appearance.chart_fills.area.is_inherited()
+            {
+                color_option(
+                    ui,
+                    "Custom fill",
+                    &mut block.appearance.fill,
+                    [255, 255, 255],
+                );
+            }
             color_option(
                 ui,
-                "Custom fill",
-                &mut block.appearance.fill,
-                [255, 255, 255],
+                if shape {
+                    "Custom stroke"
+                } else {
+                    "Custom title color"
+                },
+                &mut block.appearance.ink,
+                [30, 40, 60],
             );
-        }
-        color_option(
-            ui,
-            if shape {
-                "Custom stroke"
-            } else {
-                "Custom title color"
-            },
-            &mut block.appearance.ink,
-            [30, 40, 60],
-        );
-        if matches!(block.content, ReportContent::Text { .. }) {
-            ui.horizontal(|ui| {
-                ui.label("Text size");
-                ui.add(egui::DragValue::new(&mut block.appearance.text_size).range(8..=24));
-            });
-            option_picker(
-                ui,
-                "Text alignment",
-                &mut block.appearance.text_align,
-                ReportTextAlign::ALL,
-                ReportTextAlign::label,
-            );
-        }
-        if matches!(block.content, ReportContent::Picture { .. }) {
-            chart_fill::picture_format(ui, &mut block.appearance.picture);
-        }
-    });
+            if matches!(block.content, ReportContent::Text { .. }) {
+                ui.horizontal(|ui| {
+                    ui.label("Text size");
+                    ui.add(egui::DragValue::new(&mut block.appearance.text_size).range(8..=24));
+                });
+                option_picker(
+                    ui,
+                    "Text alignment",
+                    &mut block.appearance.text_align,
+                    ReportTextAlign::ALL,
+                    ReportTextAlign::label,
+                );
+            }
+            if matches!(block.content, ReportContent::Picture { .. }) {
+                chart_fill::picture_format(ui, &mut block.appearance.picture);
+            }
+        });
     if let Some(style) = block.content.chart_style() {
         if style.three_dimensional() {
             ui.collapsing("3-D view", |ui| {

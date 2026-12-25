@@ -17,62 +17,54 @@ pub(super) struct PointEditor {
     caption: String,
     color: [u8; 3],
     marker: bool,
-    format: ReportPointFormat,
 }
 
 impl PointEditor {
-    pub(super) fn new(region: &ChartPointRegion, appearance: &ReportAppearance) -> Self {
+    pub(super) fn new(region: &ChartPointRegion) -> Self {
         Self {
             key: region.key.clone(),
             caption: region.caption.clone(),
             color: region.color,
             marker: region.marker,
-            format: appearance.point_format(&region.key),
         }
     }
 
-    pub(super) fn show(&mut self, ui: &mut Ui) -> bool {
+    pub(super) fn show(&self, ui: &mut Ui, appearance: &mut ReportAppearance) -> bool {
+        let mut format = appearance.point_format(&self.key);
         ui.label(&self.caption);
-        let choose_picture =
-            chart_fill::show(ui, &mut self.format.fill, self.color, "Inherited color");
+        let choose_picture = chart_fill::show(ui, &mut format.fill, self.color, "Inherited color");
         outline_editor(
             ui,
             "Custom outline",
-            &mut self.format.outline,
-            &mut self.format.hide_outline,
+            &mut format.outline,
+            &mut format.hide_outline,
         );
         if self.marker {
             let choices: Vec<_> = std::iter::once(None)
                 .chain(ReportMarker::ALL.iter().copied().map(Some))
                 .collect();
-            option_picker(
-                ui,
-                "Marker shape",
-                &mut self.format.marker,
-                &choices,
-                |choice| choice.map_or("Use series marker", ReportMarker::label),
-            );
-            let mut custom = self.format.marker_size.is_some();
+            option_picker(ui, "Marker shape", &mut format.marker, &choices, |choice| {
+                choice.map_or("Use series marker", ReportMarker::label)
+            });
+            let mut custom = format.marker_size.is_some();
             if ui.checkbox(&mut custom, "Custom marker size").changed() {
-                self.format.marker_size =
-                    custom.then_some(ReportSeriesFormat::default().marker_size);
+                format.marker_size = custom.then_some(ReportSeriesFormat::default().marker_size);
             }
-            if let Some(size) = &mut self.format.marker_size {
+            if let Some(size) = &mut format.marker_size {
                 point_size(ui, "Marker size", size, ReportSeriesFormat::MARKER_SIZES);
             }
         }
         if ui.button("Reset point formatting").clicked() {
-            self.format = ReportPointFormat::default();
+            format = ReportPointFormat::default();
         }
+        appearance.set_point_format(self.key.clone(), format);
         choose_picture
     }
 
-    pub(super) fn set_picture(&mut self, picture: ReportPicture) {
-        chart_fill::replace_picture(&mut self.format.fill, picture);
-    }
-
-    pub(super) fn apply_to(self, appearance: &mut ReportAppearance) {
-        appearance.set_point_format(self.key, self.format);
+    pub(super) fn set_picture(&self, appearance: &mut ReportAppearance, picture: ReportPicture) {
+        let mut format = appearance.point_format(&self.key);
+        chart_fill::replace_picture(&mut format.fill, picture);
+        appearance.set_point_format(self.key.clone(), format);
     }
 }
 

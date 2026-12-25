@@ -890,23 +890,39 @@ fn project_name_tracks_the_native_title_and_stays_out_of_the_planning_area() {
 fn titlebar_keeps_a_drag_gap_and_the_planning_tabs_in_every_theme() {
     let ctx = Context::default();
     let mut app = example_app();
+    let minimum = crate::titlebar::viewport().min_inner_size.unwrap();
+    assert!(
+        minimum.x <= 640.0,
+        "the planner must fit a half-screen tile"
+    );
     let mut plan = app.session.plan().clone();
     plan.name = "A very long project title ".repeat(18);
     let name = plan.name.trim().to_owned();
     app.load(plan, None);
     for theme in crate::theme::ThemeChoice::ALL {
         crate::theme::apply(&ctx, theme);
-        for width in [820.0, 1260.0] {
-            let output = ctx.run(
-                egui::RawInput {
-                    screen_rect: Some(egui::Rect::from_min_size(
-                        egui::Pos2::ZERO,
-                        egui::vec2(width, 680.0),
-                    )),
-                    ..Default::default()
-                },
-                |ctx| app.draw(ctx, None),
-            );
+        // A 1469-point work area splits into two slightly different tiles.
+        for (width, scale) in [
+            (1260.0, 1.0),
+            (734.0, 1.25),
+            (735.0, 1.25),
+            (minimum.x, 1.25),
+            (820.0, 1.0),
+            (1260.0, 1.0),
+        ] {
+            let mut input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(width, 680.0),
+                )),
+                ..Default::default()
+            };
+            input
+                .viewports
+                .get_mut(&egui::ViewportId::ROOT)
+                .unwrap()
+                .native_pixels_per_point = Some(scale);
+            let output = ctx.run(input, |ctx| app.draw(ctx, None));
             let text_rect = |label: &str| {
                 output
                     .shapes
@@ -928,10 +944,12 @@ fn titlebar_keeps_a_drag_gap_and_the_planning_tabs_in_every_theme() {
             assert!(file.right() < menu.left() && menu.left() - file.right() < 45.0);
             let status = text_rect("Local plan");
             let version = text_rect(crate::titlebar::VERSION);
-            assert!(
-                (caption.center().x - width * 0.5).abs() <= 1.0,
-                "{caption:?}"
-            );
+            if width >= 820.0 {
+                assert!(
+                    (caption.center().x - width * 0.5).abs() <= 1.0,
+                    "{caption:?}"
+                );
+            }
             assert!(caption.left() > menu.right() && caption.right() < status.left() - 12.0);
             assert!(status.right() < version.left() && version.top() < 30.0);
             let controls = if cfg!(target_os = "macos") {
@@ -956,13 +974,11 @@ fn titlebar_project_menu_opens_settings_at_the_minimum_width() {
     let ctx = Context::default();
     configure(&ctx);
     let mut app = example_app();
+    let minimum = crate::titlebar::viewport().min_inner_size.unwrap();
     let mut draw = |events| {
         ctx.run(
             egui::RawInput {
-                screen_rect: Some(egui::Rect::from_min_size(
-                    egui::Pos2::ZERO,
-                    egui::vec2(820.0, 560.0),
-                )),
+                screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, minimum)),
                 events,
                 ..Default::default()
             },
@@ -1056,6 +1072,40 @@ fn titlebar_drags_only_from_the_project_caption() {
             "{label}"
         );
         frame(&mut app, &ctx, vec![mouse(end, false)]);
+    }
+}
+
+#[test]
+fn titlebar_drag_keeps_the_embedded_dialog_open() {
+    let ctx = Context::default();
+    configure(&ctx);
+    let mut app = example_app();
+    app.error = Some("Keep this dialog open".into());
+    frame(&mut app, &ctx, vec![]);
+    frame(&mut app, &ctx, vec![]);
+    let caption = egui::pos2(630.0, 15.0);
+    for pressed in [true, false] {
+        let mut input = egui::RawInput {
+            events: vec![
+                Event::PointerMoved(caption),
+                Event::PointerButton {
+                    pos: caption,
+                    button: egui::PointerButton::Primary,
+                    pressed,
+                    modifiers: Modifiers::NONE,
+                },
+            ],
+            ..Default::default()
+        };
+        eframe::App::raw_input_hook(&mut app, &ctx, &mut input);
+        let output = ctx.run(input, |ctx| app.draw(ctx, None));
+        assert_eq!(
+            output.viewport_output[&egui::ViewportId::ROOT]
+                .commands
+                .contains(&egui::ViewportCommand::StartDrag),
+            pressed
+        );
+        assert!(app.error.is_some());
     }
 }
 
@@ -2136,22 +2186,29 @@ fn main_window_click_raises_the_native_popup_without_forwarding_the_click() {
     configure(&ctx);
     ctx.set_embed_viewports(false);
     let mut app = example_app();
+    frame(&mut app, &ctx, vec![]);
+    let menu = ctx
+        .read_response(crate::menu::toolbar::project_menu_id())
+        .unwrap()
+        .rect
+        .center();
     app.open_task_information(TaskId(2), &ctx);
     let task = crate::popup::TASK_INFORMATION.id();
     let shared = crate::popup::SHARED_PROJECTS.id();
-    let click = Event::PointerButton {
-        pos: egui::pos2(80.0, 80.0),
+    let click = |pos| Event::PointerButton {
+        pos,
         button: egui::PointerButton::Primary,
         pressed: true,
         modifiers: Modifiers::NONE,
     };
 
-    for popup in [task, shared] {
+    let body = egui::pos2(80.0, 80.0);
+    for (popup, pos) in [(task, menu), (shared, body)] {
         if popup == shared {
             app.shared_projects.open();
         }
         let mut input = egui::RawInput {
-            events: vec![click.clone()],
+            events: vec![click(pos)],
             ..Default::default()
         };
         app.route_popup_input(&ctx, &mut input);
@@ -2159,6 +2216,11 @@ fn main_window_click_raises_the_native_popup_without_forwarding_the_click() {
         let output = ctx.run(input, |ctx| {
             ctx.show_viewport_deferred(popup, egui::ViewportBuilder::default(), |_, _| {});
         });
+        assert!(
+            !output.viewport_output[&egui::ViewportId::ROOT]
+                .commands
+                .contains(&egui::ViewportCommand::StartDrag)
+        );
         assert!(matches!(
             output.viewport_output[&popup].commands.as_slice(),
             [
@@ -2170,7 +2232,7 @@ fn main_window_click_raises_the_native_popup_without_forwarding_the_click() {
 
     app.error = Some("A dialog in the main window".into());
     let mut input = egui::RawInput {
-        events: vec![click],
+        events: vec![click(body)],
         ..Default::default()
     };
     app.route_popup_input(&ctx, &mut input);
