@@ -91,10 +91,15 @@ impl History {
         data: ReportTimeData,
         scope: ReportCostScope,
     ) -> Self {
-        let scope = if matches!(subject, Subject::Project) && data == ReportTimeData::CashFlow {
-            scope
-        } else {
-            ReportCostScope::ExcludingProcurement
+        let scope = match (subject, data) {
+            (Subject::Project, ReportTimeData::CashFlow) => scope,
+            (
+                Subject::Project,
+                ReportTimeData::EarnedValue
+                | ReportTimeData::EarnedVariance
+                | ReportTimeData::EarnedIndices,
+            ) => ReportCostScope::Combined,
+            _ => ReportCostScope::ExcludingProcurement,
         };
         let purchases_only = scope == ReportCostScope::Procurement;
         let plan = report.plan;

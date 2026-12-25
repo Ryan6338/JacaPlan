@@ -165,6 +165,16 @@ impl Budget {
         })
     }
 
+    /// Saved, quantity-adjusted costs by purchase. No summary or consumer
+    /// is charged for the same purchase a second time.
+    pub fn project_costs(&self, book: &Book) -> BTreeMap<ItemId, u128> {
+        if self.purchases.is_empty() {
+            legacy_costs(book, self)
+        } else {
+            self.purchases.iter().map(|(&id, p)| (id, p.cost)).collect()
+        }
+    }
+
     pub(crate) fn valid(&self, book: &Book, project_cost: u128) -> bool {
         self.lines.len() <= MAX_TASKS
             && self.valid_purchases()
@@ -250,4 +260,53 @@ impl Forecast {
                 .add(Costs::leaf(item.details.status(), price), 1)
         })
     }
+}
+
+// In older plans an assembly's line total includes its quantity, but each
+// child's line is for one parent. Recover those multipliers from saved totals
+// only when the hierarchy still reconciles to the saved project budget.
+fn legacy_costs(book: &Book, budget: &Budget) -> BTreeMap<ItemId, u128> {
+    let mut children = BTreeMap::<ItemId, u128>::new();
+    let mut parents = Vec::new();
+    let mut matched = 0;
+    let mut root_cost = 0u128;
+    for item in book.items() {
+        parents.truncate(item.depth);
+        if let Some(price) = budget.lines.get(&item.id) {
+            matched += 1;
+            let sum = if let Some(&parent) = parents.last() {
+                children.entry(parent).or_default()
+            } else {
+                &mut root_cost
+            };
+            let Some(amount) = sum.checked_add(price.cents) else {
+                return BTreeMap::new();
+            };
+            *sum = amount;
+        }
+        parents.push(item.id);
+    }
+    if matched != budget.lines.len() || root_cost != budget.total.cents {
+        return BTreeMap::new();
+    }
+    let mut factors = vec![1u128];
+    let mut costs = BTreeMap::new();
+    for (index, item) in book.items().iter().enumerate() {
+        factors.truncate(item.depth + 1);
+        let factor = factors[item.depth];
+        let amount = budget.lines.get(&item.id).map_or(0, |p| p.cents);
+        if book.is_summary(index) {
+            let sum = children.get(&item.id).copied().unwrap_or(0);
+            if amount == 0 && sum == 0 {
+                factors.push(0);
+            } else if sum > 0 && amount >= sum && amount.is_multiple_of(sum) {
+                factors.push(factor * (amount / sum));
+            } else {
+                return BTreeMap::new();
+            }
+        } else if amount > 0 {
+            costs.insert(item.id, amount * factor);
+        }
+    }
+    costs
 }

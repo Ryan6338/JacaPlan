@@ -1046,3 +1046,35 @@ fn one_project_baseline_includes_purchases_once_through_rollup_and_reload() {
     s.execute(Command::Undo).unwrap();
     assert_eq!(s.plan().baseline_at(7).unwrap().usage.cost, 8200);
 }
+
+#[test]
+fn project_earns_the_original_purchase_price_once_on_receipt() {
+    let mut s = session();
+    let date = |day| NaiveDate::from_ymd_opt(2026, 1, day).unwrap();
+    let mut item = part("Shared component", "1d", &[], &[2, 3]);
+    item.price_cents = 900;
+    item.quantity = 2;
+    add(&mut s, item.clone());
+    s.execute(Command::CaptureBaseline(date(9))).unwrap();
+    item.price_cents = 1200;
+    item.received_date = Some(date(14));
+    edit(
+        &mut s,
+        Edit::Update {
+            id: ItemId(1),
+            details: item,
+        },
+    );
+    let report = |day| crate::EarnedValueReport::calculate(s.plan(), s.schedule(), date(day), 0);
+    let before = report(13);
+    assert_eq!(before.project.budget, Some(1800));
+    assert_eq!(before.project.planned, Some(1800));
+    assert_eq!(before.project.actual, Some(0));
+    assert_eq!(before.project.earned, Some(0));
+    let after = report(14);
+    assert_eq!(after.project.budget, Some(1800));
+    assert_eq!(after.project.earned, Some(1800));
+    assert_eq!(after.project.actual, Some(2400));
+    assert_eq!(after.project.cost_variance, Some(-600));
+    assert!(after.tasks.iter().all(|task| task.values.budget == Some(0)));
+}
