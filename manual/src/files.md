@@ -16,6 +16,8 @@ JacaPlan reads and writes only format version 1 for projects, templates, masters
 
 Keep `.jplan` as the editable source. Rich comments and images, recovery records, specialised engineering fields, risk results, and some linked data do not round-trip through XML. Some unsupported fields block conversion and other omissions require confirmation in the desktop review. Check the reopened copy, dependencies, working calendars and baselines after any exchange.
 
+Schedule XML includes purchases as linked tasks by default, with lead times, fixed costs and saved purchase costs and dates in each matching baseline slot. Clear **Export procurement items as tasks** in the review to omit purchases from that export. See [Export purchases to Microsoft Project](planning.md#export-purchases-to-microsoft-project) for how assemblies, receipts and cost totals transfer.
+
 For a schedule in an unsupported binary format, create a Schedule XML copy in its authoring tool before importing.
 
 The [Field Kit Launch Schedule XML](samples/parallel-tracks.xml) is a small interchange sample. Import it to a scratch location before re-exporting it. Use **File → Export** in the desktop or the [CLI reference](cli.md) for other formats. Check HTML and PDF contents before sending them to others.

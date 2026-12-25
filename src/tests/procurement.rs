@@ -345,6 +345,101 @@ fn new_item_form(app: &mut App, ctx: &Context) {
 }
 
 #[test]
+fn procurement_xml_choice_regenerates_the_preview_for_each_export() {
+    use jacaplan_core::procurement::{Details, Edit};
+    let ctx = Context::default();
+    configure(&ctx);
+    ctx.enable_accesskit();
+    let mut app = example_app();
+    app.session
+        .execute(Command::Procurement(Edit::Add {
+            after: None,
+            details: Details {
+                name: "Bearing".into(),
+                part_number: String::new(),
+                supplier: String::new(),
+                quantity: 2,
+                price_cents: 3500,
+                price_estimated: false,
+                planned_date: None,
+                ordered_date: None,
+                received_date: None,
+                lead_time: "1d".parse().unwrap(),
+                predecessors: [TaskId(2)].into(),
+                required_by: [TaskId(3)].into(),
+            },
+        }))
+        .unwrap();
+    let original = app.session.plan().clone();
+    let has_purchase = |app: &App| {
+        let preview = app.xml_export_review.as_ref().unwrap();
+        preview
+            .review
+            .as_ref()
+            .unwrap()
+            .value
+            .contains("<Name>Bearing</Name>")
+    };
+    app.export(None);
+    settle_grid(&mut app, &ctx);
+    let tasks = "Export procurement items as tasks";
+    assert!(has_purchase(&app));
+    click_check(&mut app, &ctx, tasks);
+    assert!(!has_purchase(&app));
+    settle_grid(&mut app, &ctx);
+    click_label(&mut app, &ctx, "Cancel");
+    assert!(app.xml_export_review.is_none());
+    app.export(None);
+    assert!(has_purchase(&app));
+    assert_eq!(app.session.plan(), &original);
+    settle_grid(&mut app, &ctx);
+    click_label(&mut app, &ctx, "Cancel");
+
+    app.session
+        .execute(Command::CaptureBaseline(original.start))
+        .unwrap();
+    app.export(None);
+    settle_grid(&mut app, &ctx);
+    let budget = |app: &App| {
+        let preview = app
+            .xml_export_review
+            .as_ref()
+            .unwrap()
+            .review
+            .as_ref()
+            .unwrap();
+        jacaplan_formats::mspdi::parse(&preview.value)
+            .unwrap()
+            .baseline
+            .unwrap()
+            .usage
+            .cost
+    };
+    assert!(has_purchase(&app));
+    assert_eq!(budget(&app), 7000);
+    click_check(&mut app, &ctx, tasks);
+    assert!(!has_purchase(&app));
+    assert_eq!(budget(&app), 0);
+    settle_grid(&mut app, &ctx);
+    click_check(&mut app, &ctx, tasks);
+    assert!(has_purchase(&app));
+    assert_eq!(budget(&app), 7000);
+    assert_eq!(app.session.plan().baseline_at(0).unwrap().usage.cost, 7000);
+    settle_grid(&mut app, &ctx);
+    click_label(&mut app, &ctx, "Cancel");
+    let item = app.session.plan().procurement.items()[0].id;
+    app.session
+        .execute(Command::Procurement(Edit::Remove(item)))
+        .unwrap();
+    app.export(None);
+    settle_grid(&mut app, &ctx);
+    assert_eq!(budget(&app), 7000);
+    click_check(&mut app, &ctx, "Export procurement history");
+    assert_eq!(budget(&app), 0);
+    assert!(!has_purchase(&app));
+}
+
+#[test]
 fn procurement_editor_links_both_ways_and_round_trips() {
     let ctx = Context::default();
     configure(&ctx);

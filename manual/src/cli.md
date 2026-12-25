@@ -44,6 +44,14 @@ target/debug/jacaplan-cli usage-xlsx ./release-output/demo.jplan ./release-outpu
 
 The XML round trip should keep the sample's recalculated finish. It can omit information on other plans. Save a native copy and check [format fidelity](files.md) before converting.
 
+Schedule XML [exports purchases as linked tasks](planning.md#export-purchases-to-microsoft-project) by default, including lead times, fixed costs and saved costs and dates in each baseline slot. Existing commands with `--procurement-as-tasks` still work.
+
+Use `--no-procurement-as-tasks` to omit purchases, their automatic links and their share of project baselines for one export. JacaPlan recalculates the exported task dates without purchase links.
+
+```sh
+target/debug/jacaplan-cli export workshop.jplan workshop.xml --no-procurement-as-tasks
+```
+
 | Other commands | Purpose |
 | --- | --- |
 | `pdf`, `calendar-pdf` | Produce an overview over a date range. Pass dates as `YYYY-MM-DD`. |

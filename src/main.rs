@@ -319,6 +319,51 @@ struct ProjectImport {
     omissions: std::collections::BTreeSet<String>,
 }
 
+struct ProjectExport {
+    options: mspdi::ExportOptions,
+    review: Result<mspdi::Review<String>, String>,
+}
+
+impl ProjectExport {
+    fn new(plan: &Plan, options: mspdi::ExportOptions) -> Self {
+        Self {
+            options,
+            review: mspdi::review_export_with_options(plan, options)
+                .map_err(|error| format!("{error:#}")),
+        }
+    }
+
+    fn procurement_options(&mut self, ui: &mut egui::Ui, plan: &Plan) {
+        let history_only = plan.procurement.is_empty();
+        if history_only
+            && !plan
+                .baselines()
+                .any(|(_, saved)| saved.procurement.is_some())
+        {
+            return;
+        }
+        let label = if history_only {
+            "Export procurement history"
+        } else {
+            "Export procurement items as tasks"
+        };
+        let mut options = self.options;
+        if ui
+            .checkbox(&mut options.procurement_as_tasks, label)
+            .changed()
+        {
+            *self = Self::new(plan, options);
+        }
+        ui.label(if history_only {
+            "All purchases have been removed. Exporting their history keeps saved costs in project baselines without adding tasks."
+        } else if options.procurement_as_tasks {
+            "Microsoft Project will receive linked purchase tasks with lead times, fixed costs and any saved baseline costs and dates."
+        } else {
+            "JacaPlan will recalculate task dates without purchase links and omit purchase costs from the exported baselines."
+        });
+    }
+}
+
 impl ProjectImport {
     fn new(path: PathBuf, review: mspdi::Review<Session>) -> Self {
         Self {
@@ -400,7 +445,7 @@ struct App {
     recovery: Option<recovery::Recovery>,
     crash_report: Option<crash_report::CrashReport>,
     xml_import: Option<ProjectImport>,
-    xml_export_review: Option<mspdi::Review<String>>,
+    xml_export_review: Option<ProjectExport>,
     progress_update: Option<progress_update::ProgressUpdate>,
     move_project: Option<move_project::Draft>,
     sheet_date_prompt: Option<sheet_view::DatePrompt>,
@@ -1265,12 +1310,22 @@ impl App {
             self.status = Some("Your project permissions do not allow export.".into());
             return;
         }
-        match mspdi::review_export(self.session.plan()) {
+        let plan = self.session.plan();
+        let export = ProjectExport::new(plan, Default::default());
+        match &export.review {
+            // Keep the opt-out available even if the default conversion fails.
+            _ if !plan.procurement.is_empty()
+                || plan
+                    .baselines()
+                    .any(|(_, saved)| saved.procurement.is_some()) =>
+            {
+                self.xml_export_review = Some(export)
+            }
             Ok(review) if review.omissions.is_empty() => {
                 self.save_project_xml(frame, &review.value)
             }
-            Ok(review) => self.xml_export_review = Some(review),
-            Err(error) => self.error = Some(format!("{error:#}")),
+            Ok(_) => self.xml_export_review = Some(export),
+            Err(error) => self.error = Some(error.clone()),
         }
     }
 
@@ -1302,20 +1357,33 @@ impl App {
     }
 
     fn xml_export_dialog(&mut self, ctx: &Context, frame: Option<&eframe::Frame>) {
-        let Some(review) = &self.xml_export_review else {
+        let Some(export) = &mut self.xml_export_review else {
             return;
         };
+        let plan = self.session.plan();
         let response =
             egui::Modal::new(egui::Id::new("review-project-xml-export")).show(ctx, |ui| {
+                ui.set_max_width(480.0);
                 ui.heading("Review Schedule XML export");
-                project_xml_omissions(
-                    ui,
-                    "Fields omitted from the exported copy",
-                    &review.omissions,
-                );
+                export.procurement_options(ui, plan);
+                match &export.review {
+                    Ok(review) => project_xml_omissions(
+                        ui,
+                        "Fields omitted from the exported copy",
+                        &review.omissions,
+                    ),
+                    Err(error) => {
+                        egui::ScrollArea::vertical()
+                            .max_height(160.0)
+                            .show(ui, |ui| {
+                                ui.colored_label(ui.visuals().error_fg_color, error);
+                            });
+                    }
+                }
                 ui.horizontal(|ui| {
                     (
-                        ui.button("Continue export").clicked(),
+                        ui.add_enabled(export.review.is_ok(), egui::Button::new("Continue export"))
+                            .clicked(),
                         ui.button("Cancel").clicked(),
                     )
                 })
@@ -1323,7 +1391,10 @@ impl App {
             });
         let (apply, cancel) = response.inner;
         if apply {
-            let Some(review) = self.xml_export_review.take() else {
+            let Some(ProjectExport {
+                review: Ok(review), ..
+            }) = self.xml_export_review.take()
+            else {
                 return;
             };
             self.save_project_xml(frame, &review.value);
