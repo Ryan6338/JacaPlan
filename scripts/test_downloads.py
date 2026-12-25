@@ -10,17 +10,11 @@ import tempfile
 import unittest
 from urllib.parse import urlsplit
 
+from release_artifacts import INSTALLERS, names
+
 SITE = Path(__file__).resolve().parents[1] / "website"
 CHROME = os.environ.get("CHROME") or shutil.which("google-chrome") or shutil.which("chromium")
 RELEASES = "https://github.com/Ryan6338/JacaPlan/releases"
-# Keep release fixtures independent of which desktop builds are currently published.
-INSTALLERS = {
-    "linux-x86_64": "linux-x86_64.deb",
-    "linux-aarch64": "linux-aarch64.deb",
-    "macos-aarch64": "macos-aarch64.pkg",
-    "macos-x86_64": "macos-x86_64.pkg",
-    "windows-x86_64.exe": "windows-x86_64-setup.exe",
-}
 PROBE = """
 <script>
 window.addEventListener('load', () => {
@@ -87,9 +81,8 @@ class Downloads(unittest.TestCase):
         return json.loads(probe[1])
 
     def test_installers_first_then_portable(self):
-        assets = [dict(name="jacaplan-1.2.3-" + suffix, state="uploaded", size=10,
-                       browser_download_url="https://invalid/")
-                  for suffix in (*INSTALLERS, *INSTALLERS.values())]
+        assets = [dict(name=name, state="uploaded", size=10, browser_download_url="https://invalid/")
+                  for name in names("1.2.3")]
         state = self.render(assets)
         prefix = f"{RELEASES}/download/v1.2.3/jacaplan-1.2.3-"
         self.assertEqual(state["installers"], sorted(prefix + s for s in INSTALLERS.values()))

@@ -88,7 +88,7 @@ jobs:
             platform: linux-x86_64
           - runner: ubuntu-24.04-arm
             platform: linux-aarch64
-          - runner: windows-latest
+          - runner: windows-2025
             platform: windows-x86_64.exe
           - runner: macos-15
             platform: macos-aarch64
@@ -99,6 +99,7 @@ jobs:
     env:
       CARGO_INCREMENTAL: '0'
       CARGO_PROFILE_DEV_DEBUG: '0'
+      VERSION: ${{ needs.source.outputs.version }}
     steps:
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
         with:
@@ -108,7 +109,13 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libegl-dev libgl-dev libwayland-dev libxkbcommon-dev
+          sudo apt-get install -y libegl-dev libgl-dev libwayland-dev libxkbcommon-dev \
+            desktop-file-utils dpkg-dev shared-mime-info
+      - name: Test release signatures and website downloads
+        if: matrix.platform == 'linux-x86_64'
+        run: |
+          python3 scripts/test_release_artifacts.py
+          python3 scripts/test_downloads.py
       - name: Build portable planner
         shell: bash
         env:
@@ -116,7 +123,6 @@ jobs:
           JACAPLAN_GITHUB_ISSUE_URL: https://github.com/${{ github.repository }}/issues/new
           PLATFORM: ${{ matrix.platform }}
           BUILD_COMMIT: ${{ needs.source.outputs.commit }}
-          VERSION: ${{ needs.source.outputs.version }}
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$BUILD_COMMIT"
@@ -128,12 +134,24 @@ jobs:
           if [[ "$PLATFORM" == "linux-x86_64" ]]; then
             python3 scripts/desktop-licences.py --check
           fi
-          cargo test --locked --bin jacaplan -- updates:: about:: markdown:: crash_report:: titlebar
+          cargo test --locked --bin jacaplan -- --test-threads=1 updates:: about:: markdown:: crash_report:: titlebar
           cargo build --release --locked --bin jacaplan
           suffix=""
           if [[ "$RUNNER_OS" == "Windows" ]]; then suffix=".exe"; fi
           mkdir -p dist
           cp "target/release/jacaplan$suffix" "dist/jacaplan-$VERSION-$PLATFORM"
+      - name: Build and check Debian package
+        if: runner.os == 'Linux'
+        run: |
+          bash packaging/linux.sh "$VERSION"
+          apt-get --simulate install "./dist/jacaplan-$VERSION-${{ matrix.platform }}.deb"
+      - name: Build and check macOS installer
+        if: runner.os == 'macOS'
+        run: bash packaging/macos.sh "$VERSION"
+      - name: Build, install and remove Windows setup
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./packaging/windows.ps1 -Version $env:VERSION -TestInstall
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: planner-${{ matrix.platform }}
@@ -157,9 +175,9 @@ jobs:
           VERSION: ${{ needs.source.outputs.version }}
         run: |
           set -euo pipefail
-          binaries=(jacaplan-"$VERSION"-*)
-          test "${#binaries[@]}" -eq 5
-          sha256sum "${binaries[@]}" | tee SHA256SUMS
+          downloads=(jacaplan-"$VERSION"-*)
+          test "${#downloads[@]}" -eq 10
+          sha256sum "${downloads[@]}" | tee SHA256SUMS
           {
             echo "### JacaPlan $VERSION"
             echo "Build $GITHUB_RUN_ID from [$BUILD_COMMIT]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$BUILD_COMMIT)"
@@ -266,7 +284,7 @@ jobs:
         if: steps.source.outputs.event == 'workflow_dispatch'
         working-directory: dist
         run: sha256sum jacaplan-* | cmp - "$RUNNER_TEMP/reviewed/SHA256SUMS"
-      - name: Verify all five signed executables
+      - name: Verify all signed installers and portable builds
         run: GITHUB_REF_NAME="$RELEASE_TAG" python3 scripts/release-tag.py verify signatures.json dist
       - name: Publish a stable release with the verified assets
         env:
@@ -303,7 +321,7 @@ jobs:
           pattern: planner-*
           path: dist
           merge-multiple: true
-      - name: Sign all five executables
+      - name: Sign installers and portable builds
         env:
           JACAPLAN_UPDATE_SIGNING_KEY: ${{ secrets.JACAPLAN_UPDATE_SIGNING_KEY }}
         run: |
