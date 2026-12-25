@@ -2535,7 +2535,13 @@ fn procurement_metrics_and_baselines_round_trip_and_xml_discloses_omissions() {
             .unwrap()
             .starts_with(b"%PDF")
     );
-    let reviewed = jacaplan_formats::mspdi::review_export(&plan).unwrap();
+    let reviewed = jacaplan_formats::mspdi::review_export_with_options(
+        &plan,
+        jacaplan_formats::mspdi::ExportOptions {
+            procurement_as_tasks: false,
+        },
+    )
+    .unwrap();
     assert!(
         reviewed
             .omissions

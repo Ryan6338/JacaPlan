@@ -16,6 +16,7 @@ mod leveling;
 mod network_layout;
 mod planned_work;
 mod planning;
+mod procurement;
 mod rates;
 mod recurrence;
 mod resources;
@@ -882,29 +883,68 @@ fn element(xml: &mut String, indent: usize, tag: &str, content: impl std::fmt::D
     .unwrap();
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct ExportOptions {
+    /// Export purchases as linked tasks with lead times and fixed costs.
+    pub procurement_as_tasks: bool,
+}
+
+impl Default for ExportOptions {
+    fn default() -> Self {
+        Self {
+            procurement_as_tasks: true,
+        }
+    }
+}
+
+pub fn export(plan: &Plan) -> Result<String> {
+    Ok(review_export(plan)?.value)
+}
+
 pub fn review_export(plan: &Plan) -> Result<Review<String>> {
-    let value = export(plan)?;
+    review_export_with_options(plan, ExportOptions::default())
+}
+
+pub fn review_export_with_options(plan: &Plan, options: ExportOptions) -> Result<Review<String>> {
     let mut omissions: BTreeSet<String> = plan
         .comments
         .iter()
         .filter(|(_, comment)| !comment.images.is_empty())
         .map(|(task, _)| format!("Task #{task}: attached comment pictures"))
         .collect();
-    if !plan.procurement.is_empty() {
-        omissions.insert(
-            "Procurement items and automatic lead-time links require a native JacaPlan file".into(),
-        );
-    }
-    if plan
+    let has_items = !plan.procurement.is_empty();
+    let has_budgets = plan
         .baselines()
-        .any(|(_, saved)| saved.procurement.is_some())
-    {
-        omissions.insert("Procurement baselines require a native JacaPlan file".into());
-    }
+        .any(|(_, saved)| saved.procurement.is_some());
+    let value = if !has_items && !has_budgets {
+        export_plan(plan, None)?
+    } else if !options.procurement_as_tasks || !has_items {
+        // Recalculate the exchange copy without purchase links. Otherwise the
+        // XML can retain task dates that depend on predecessors we omitted.
+        let mut copy = plan.clone();
+        if has_items {
+            copy.procurement = Default::default();
+            omissions.insert("Procurement items and automatic lead-time links are omitted. Dependent task dates may change.".into());
+        }
+        if has_budgets {
+            procurement::baselines::omit(&mut copy)?;
+            omissions.insert("Procurement baselines are omitted from this export.".into());
+        }
+        export_plan(&copy, None)?
+    } else {
+        let original = Schedule::calculate(plan)?;
+        let mut copy = procurement::project(plan, &original)?;
+        if has_budgets {
+            procurement::baselines::omit(&mut copy)?;
+            omissions.insert("Procurement baselines are omitted from this export.".into());
+        }
+        omissions.insert("The editable bill of materials stays in the native file. Purchases import as ordinary tasks.".into());
+        export_plan(&copy, Some((plan, &original)))?
+    };
     Ok(Review { value, omissions })
 }
 
-pub fn export(plan: &Plan) -> Result<String> {
+fn export_plan(plan: &Plan, source: Option<(&Plan, &Schedule)>) -> Result<String> {
     let mut exchange_issues = BTreeSet::new();
     for (&task, row) in &plan.resources.tasks {
         for (&resource, assignment) in &row.planning.assignments {
@@ -985,6 +1025,9 @@ pub fn export(plan: &Plan) -> Result<String> {
         "Schedule XML cannot store recovery scenarios. Save the plan as a native .jplan file."
     );
     let schedule = Schedule::calculate(plan)?;
+    if let Some((original, before)) = source {
+        procurement::verify(original, before, &schedule)?;
+    }
     let pins = date_pins::collect(plan, &schedule);
     let split_sources = leveling::split_sources(plan, &schedule);
     let mut issues = BTreeSet::new();

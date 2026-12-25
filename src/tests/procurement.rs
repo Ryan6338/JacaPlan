@@ -409,10 +409,11 @@ fn procurement_editor_links_both_ways_and_round_trips() {
     assert_eq!(reopened.plan(), app.session.plan());
     assert_eq!(reopened.schedule(), app.session.schedule());
     let xml = jacaplan_formats::mspdi::review_export(reopened.plan()).unwrap();
+    assert!(xml.value.contains("<Name>Bearing</Name>"));
     assert!(
         xml.omissions
             .iter()
-            .any(|line| line.contains("Procurement"))
+            .any(|line| line.contains("editable bill of materials"))
     );
 }
 
