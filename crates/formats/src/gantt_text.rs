@@ -190,35 +190,6 @@ impl<'a> ShapedText<'a> {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn international_task_labels_have_renderable_glyphs() {
-        for (label, fallback) in [
-            ("日本語のタスク", GanttFont::Cjk),
-            ("中文任务", GanttFont::Cjk),
-            ("مراجعة الخطة", GanttFont::Arabic),
-            ("योजना की समीक्षा", GanttFont::Devanagari),
-            ("סקירת התוכנית", GanttFont::Hebrew),
-        ] {
-            let shaped = ShapedText::fit(label, 100.0);
-            assert_eq!(shaped.text, label);
-            assert!(shaped.glyphs.iter().all(|glyph| glyph.id != 0), "{label}");
-            assert!(shaped.glyphs.iter().any(|glyph| glyph.font == fallback));
-            let mask = rasterize(label, 18.0, 200.0).unwrap();
-            assert!(mask.alpha.iter().any(|&alpha| alpha > 200));
-        }
-        let arabic = ShapedText::fit("سلام", 100.0);
-        assert!(arabic.glyphs.first().unwrap().cluster > arabic.glyphs.last().unwrap().cluster);
-        assert!(
-            arabic.glyphs.len() < "سلام".chars().count(),
-            "lam-alef ligature"
-        );
-    }
-}
-
 pub struct TextMask {
     pub width: usize,
     pub height: usize,
@@ -270,4 +241,33 @@ pub fn rasterize(text: &str, size: f32, width: f32) -> Option<TextMask> {
         left: bounds.min.x,
         alpha,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn international_task_labels_have_renderable_glyphs() {
+        for (label, fallback) in [
+            ("日本語のタスク", GanttFont::Cjk),
+            ("中文任务", GanttFont::Cjk),
+            ("مراجعة الخطة", GanttFont::Arabic),
+            ("योजना की समीक्षा", GanttFont::Devanagari),
+            ("סקירת התוכנית", GanttFont::Hebrew),
+        ] {
+            let shaped = ShapedText::fit(label, 100.0);
+            assert_eq!(shaped.text, label);
+            assert!(shaped.glyphs.iter().all(|glyph| glyph.id != 0), "{label}");
+            assert!(shaped.glyphs.iter().any(|glyph| glyph.font == fallback));
+            let mask = rasterize(label, 18.0, 200.0).unwrap();
+            assert!(mask.alpha.iter().any(|&alpha| alpha > 200));
+        }
+        let arabic = ShapedText::fit("سلام", 100.0);
+        assert!(arabic.glyphs.first().unwrap().cluster > arabic.glyphs.last().unwrap().cluster);
+        assert!(
+            arabic.glyphs.len() < "سلام".chars().count(),
+            "lam-alef ligature"
+        );
+    }
 }
