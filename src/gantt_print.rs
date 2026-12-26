@@ -293,13 +293,22 @@ fn paint_page(ui: &mut Ui, document: &GanttPrintDocument, page: usize) {
             } => {
                 let start = point(*at);
                 let clip = Rect::from_min_size(start, Vec2::new(*width, size * 1.4) * zoom);
-                painter.with_clip_rect(clip).text(
-                    start,
-                    Align2::LEFT_TOP,
+                if !crate::gantt_text::paint_shaped(
+                    &painter,
+                    clip,
+                    clip.left_center(),
+                    size * zoom,
                     text,
-                    FontId::proportional(size * zoom),
                     color(*fill),
-                );
+                ) {
+                    painter.with_clip_rect(clip).text(
+                        start,
+                        Align2::LEFT_TOP,
+                        text,
+                        FontId::proportional(size * zoom),
+                        color(*fill),
+                    );
+                }
             }
             PrintMark::Line {
                 from,

@@ -3532,7 +3532,16 @@ impl App {
                                 table.text(pos2(cell.left() + 9.0, cell.center().y), Align2::LEFT_CENTER, "↻",
                                     FontId::proportional(12.0), palette.accent);
                             }
-                            crate::categories_dialog::paint_row_label(&table, cell, &display, 14.0, color, false, name_inset, &font, palette.ink);
+                            let styled_color = if color == palette.ink {
+                                font.color.map_or(color, crate::categories_dialog::color32)
+                            } else {
+                                color
+                            };
+                            if !crate::gantt_text::paint_shaped(&table, cell, cell.left_center() + vec2(name_inset, 0.0),
+                                crate::categories_dialog::row_font_size(&font, 14.0), &display, styled_color)
+                            {
+                                crate::categories_dialog::paint_row_label(&table, cell, &display, 14.0, color, false, name_inset, &font, palette.ink);
+                            }
                             if let Some(comment) = comment {
                                 crate::comments::paint_marker(&table, whole_cell, palette.critical);
                                 ui.interact(

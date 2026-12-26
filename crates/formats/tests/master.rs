@@ -73,6 +73,9 @@ fn standalone_child_reviews_external_dates_and_keeps_last_acceptance_without_sou
         .execute(Command::SetExternalLinks(initial.clone()))
         .unwrap();
     assert_eq!(session.schedule().rows[0].start.date, date("2026-01-07"));
+    let reason = session.plan().explain_start(&session.schedule().rows[0]);
+    assert!(reason.contains(&supplier.tasks[0].name), "{reason}");
+    assert!(reason.contains("Supplier"), "{reason}");
     supplier.tasks[0].duration = WorkDuration::from_minutes(960);
     save_native(&source, &supplier).unwrap();
     let supplier_bytes = fs::read(&source).unwrap();

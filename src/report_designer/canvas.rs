@@ -418,6 +418,23 @@ impl Surface {
                     job.wrap.max_rows = 1;
                     job.wrap.break_anywhere = true;
                     let galley = painter.layout_job(job);
+                    let galley = if galley.elided && face.width(&galley.job.text, size) <= width {
+                        // A line that fits in the PDF can exceed the same box on screen
+                        // because the canvas uses pixel-rounded glyph advances.
+                        let full = painter.layout_no_wrap(
+                            galley.job.text.clone(),
+                            super::text::font(face, size * self.scale),
+                            rgb,
+                        );
+                        let ratio = (width * self.scale / full.size().x).min(1.0);
+                        painter.layout_no_wrap(
+                            galley.job.text.clone(),
+                            super::text::font(face, size * self.scale * ratio),
+                            rgb,
+                        )
+                    } else {
+                        galley
+                    };
                     let position = self.pos(x, top);
                     let turns = rotation.quarter_turns();
                     if turns == 0 {
@@ -431,6 +448,44 @@ impl Surface {
                 }
             };
         }
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn preview_preserves_text_that_fits_the_print_layout() {
+    use jacaplan_formats::reports::design::{ReportTextFace, TextRotation};
+
+    let ctx = egui::Context::default();
+    crate::configure(&ctx);
+    let title = "Progress by phase";
+    let size = 15.0;
+    let width = ReportTextFace::Regular.width(title, size) + 0.5;
+    for scale in [0.43, 0.63, 0.78, 1.0] {
+        let output = ctx.run(egui::RawInput::default(), |ctx| {
+            let surface = Surface {
+                origin: Pos2::ZERO,
+                scale,
+            };
+            let painter = ctx.layer_painter(egui::LayerId::background());
+            let mut drawing = Drawing::default();
+            drawing.0.push(Mark::Text {
+                x: 0.0,
+                top: 0.0,
+                size,
+                width,
+                color: [0, 0, 0],
+                face: ReportTextFace::Regular,
+                rotation: TextRotation::None,
+                text: title.into(),
+            });
+            surface.draw(&painter, drawing, &mut Pictures::default());
+        });
+        assert!(
+            output.shapes.iter().any(|shape| matches!(&shape.shape,
+            egui::Shape::Text(text) if text.galley.job.text == title && !text.galley.elided)),
+            "scale {scale}"
+        );
     }
 }
 

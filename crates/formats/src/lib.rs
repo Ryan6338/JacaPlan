@@ -1,4 +1,5 @@
 pub mod atomic;
+pub mod gantt_text;
 pub mod html;
 pub mod master;
 pub mod mpxj_import;

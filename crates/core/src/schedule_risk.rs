@@ -550,7 +550,7 @@ fn valid_forecast(forecast: &Forecast, limit: u32) -> bool {
 }
 
 fn fingerprint(plan: &Plan) -> Result<String, PlanError> {
-    let bytes = serde_json::to_vec(&(
+    let inputs = (
         1u8,
         plan.start,
         plan.finish_anchor,
@@ -566,7 +566,19 @@ fn fingerprint(plan: &Plan) -> Result<String, PlanError> {
         &plan.procurement,
         &plan.schedule_risk.purchases,
         &plan.schedule_risk.prices,
-    ))
+    );
+    let bytes = if plan.external_links.entries.is_empty() {
+        // Keep existing forecasts valid for plans without external predecessors.
+        serde_json::to_vec(&inputs)
+    } else {
+        let predecessors: Vec<_> = plan
+            .external_links
+            .entries
+            .iter()
+            .map(|entry| (&entry.link, entry.window))
+            .collect();
+        serde_json::to_vec(&(inputs, predecessors))
+    }
     .map_err(|_| invalid("Could not identify the schedule risk inputs."))?;
     Ok(URL_SAFE_NO_PAD.encode(Sha256::digest(bytes)))
 }

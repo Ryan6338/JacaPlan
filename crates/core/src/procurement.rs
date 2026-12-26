@@ -409,6 +409,12 @@ pub struct Forecast {
     pub links: BTreeMap<TaskId, Vec<Dependency>>,
 }
 
+#[derive(Clone, Copy, Eq, Ord, PartialEq, PartialOrd)]
+pub(crate) struct AvailabilityLimit {
+    pub at: u64,
+    pub item: ItemId,
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Summary {
     pub price: Price,
@@ -491,7 +497,7 @@ impl Forecast {
         indices: &HashMap<TaskId, usize>,
         graph: &mut ScheduleGraph,
         modes: &[TaskMode],
-    ) -> Result<(Self, Vec<Option<u64>>), PlanError> {
+    ) -> Result<(Self, Vec<Option<AvailabilityLimit>>), PlanError> {
         let plan = calendar.plan;
         let mut forecast = Self::default();
         let mut limits = vec![None; plan.tasks.len()];
@@ -545,7 +551,7 @@ impl Forecast {
             for &task in ancestors.iter().flat_map(|row| &row.details.required_by) {
                 let to = indices[&task];
                 if let Some(at) = fixed {
-                    limits[to] = limits[to].max(Some(at));
+                    limits[to] = limits[to].max(Some(AvailabilityLimit { at, item: item.id }));
                 } else {
                     generated += from.len();
                     if generated > 100_000 {

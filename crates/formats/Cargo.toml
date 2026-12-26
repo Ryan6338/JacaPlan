@@ -20,7 +20,9 @@ thiserror.workspace = true
 roxmltree = "0.21"
 pdf-writer = "0.15"
 epaint_default_fonts = "0.32.3"
+rustybuzz = "0.20.1"
 ttf-parser = "0.25"
+unicode-bidi = "0.3.18"
 
 tempfile = "3"
 csv = "1.4"
