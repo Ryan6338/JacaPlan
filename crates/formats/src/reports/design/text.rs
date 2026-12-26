@@ -56,6 +56,10 @@ impl ReportTextFace {
         let advance = face.glyph_hor_advance(glyph).unwrap_or_default();
         (glyph.0, f32::from(advance) / f32::from(face.units_per_em()))
     }
+
+    pub fn width(self, text: &str, size: f32) -> f32 {
+        text.chars().map(|ch| self.glyph(ch).1).sum::<f32>() * size
+    }
 }
 
 #[derive(Clone, Copy, PartialEq)]
