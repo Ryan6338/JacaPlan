@@ -939,6 +939,8 @@ fn task_usage_milestones_show_a_diamond_without_an_expandable_add_row() {
     let ctx = Context::default();
     configure(&ctx);
     let mut app = App::new();
+    let saturday = chrono::NaiveDate::from_ymd_opt(2026, 12, 26).unwrap();
+    app.load(jacaplan_core::Plan::new("Milestone", saturday), None);
     assert!(app.command(jacaplan_core::Command::Add {
         after: None,
         name: "Release approved".into(),
@@ -1003,7 +1005,7 @@ fn task_usage_milestones_show_a_diamond_without_an_expandable_add_row() {
 
     click_label(&mut app, &ctx, "Weeks");
     let weekly = frame(&mut app, &ctx, vec![]);
-    let week_header = header(&weekly, &label);
+    let week_header = header(&weekly, &crate::locale::get().short_date(saturday));
     assert!(
         diamonds(&weekly)
             .iter()
