@@ -19,6 +19,13 @@ CHROME = os.environ.get("CHROME") or shutil.which("google-chrome") or shutil.whi
 PROBE = """
 <script>
 const bar = document.querySelector('[data-index="2"] .bar');
+const toggle = document.querySelector('.toggle');
+toggle.focus();
+const openCount = document.querySelectorAll('.row.task').length;
+toggle.click();
+const collapsedToggle = document.activeElement;
+const collapsedCount = document.querySelectorAll('.row.task').length;
+collapsedToggle.click();
 const readout = document.createElement("pre");
 readout.id = "audit";
 readout.textContent = JSON.stringify({
@@ -28,6 +35,8 @@ readout.textContent = JSON.stringify({
   bar: parseFloat(bar.style.left),
   end: parseFloat(bar.style.left) + parseFloat(bar.style.width),
   link: [...document.querySelectorAll("svg path")].at(-1).getAttribute("d"),
+  toggles: [openCount, collapsedCount, document.querySelectorAll('.row.task').length],
+  keyboardFocus: [collapsedToggle.getAttribute('aria-expanded'), document.activeElement.getAttribute('aria-expanded')],
 });
 document.body.append(readout);
 </script>
@@ -54,6 +63,35 @@ def export(folder, start):
     subprocess.run([CLI, "html", project, page], check=True)
     html = page.read_text(encoding="utf-8")
     page.write_text(html.replace("</body>", PROBE + "</body>"), encoding="utf-8")
+    return page
+
+
+def export_typed_links(folder, kind):
+    source = json.loads((ROOT / "examples/parallel-tracks.jplan").read_bytes())
+    task = source["plan"]["tasks"][2]
+    source["plan"]["task_rules"] = {str(task["id"]): {"links": {
+        "2": {"kind": kind, "lag": 120},
+    }}}
+    project = folder / "typed-links.jplan"
+    project.write_text(json.dumps(source))
+    page = folder / "typed-links.html"
+    subprocess.run([CLI, "html", project, page], check=True)
+    probe = """
+<script>
+const target = document.querySelector('[data-index="2"] .bar');
+const source = document.querySelector('[data-index="1"] .bar');
+const path = document.querySelector('#links path');
+const readout = document.createElement('pre');
+readout.id = 'audit';
+const extent = bar => {
+  const start = parseFloat(bar.style.left);
+  return [start, start + parseFloat(bar.style.width)];
+};
+readout.textContent = JSON.stringify([extent(source), extent(target), path.getAttribute('d')]);
+document.body.append(readout);
+</script>
+"""
+    page.write_text(page.read_text(encoding="utf-8").replace("</body>", probe + "</body>"), encoding="utf-8")
     return page
 
 
@@ -106,6 +144,21 @@ class Viewer(unittest.TestCase):
                     self.assertAlmostEqual(data["end"], finish, delta=0.01)
                     tip = float(re.findall(r"H([\d.]+)", data["link"])[-1])
                     self.assertAlmostEqual(tip, finish - 1, delta=0.01)
+                    self.assertEqual(data["toggles"], [7, 5, 7])
+                    self.assertEqual(data["keyboardFocus"], ["false", "true"])
+
+    def test_links_connect_the_declared_bar_edges(self):
+        for kind in ("finish_start", "start_start", "finish_finish", "start_finish"):
+            with self.subTest(kind=kind), tempfile.TemporaryDirectory() as temp:
+                page = export_typed_links(Path(temp), kind)
+                match = re.search(r'<pre id="audit">([^<]+)</pre>', self.render(page, "UTC"))
+                self.assertIsNotNone(match, "The offline viewer did not finish rendering")
+                source, target, path = json.loads(match[1])
+                from_finish = kind.startswith("finish")
+                to_finish = kind.endswith("finish")
+                self.assertAlmostEqual(float(re.match(r"M([\d.]+)", path)[1]), source[from_finish], delta=0.01)
+                tip = float(re.findall(r"H([\d.]+)", path)[-1])
+                self.assertAlmostEqual(tip, target[to_finish] + (1 if to_finish else -1), delta=0.01)
 
 
 if __name__ == "__main__":

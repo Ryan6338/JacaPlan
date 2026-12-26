@@ -178,7 +178,6 @@ function backdrop(px, width, height) {
   return layer;
 }
 
-// Links are drawn finish-to-start; the details panel shows each link's real type and lag.
 function links(rows, px, width) {
   const svg = document.createElementNS(SVG, "svg");
   svg.id = "links";
@@ -188,15 +187,20 @@ function links(rows, px, width) {
   rows.forEach((index, row) => {
     const task = tasks[index];
     if (!task.start) return;
-    for (const id of task.predecessors) {
+    for (const { id, fromFinish, toFinish } of task.predecessors) {
       const source = byId.get(id);
       if (!position.has(source) || !tasks[source].finish) continue;
-      const x1 = timeX(tasks[source].finish, px), y1 = position.get(source) * ROW + ROW / 2;
-      const x2 = timeX(task.kind === "milestone" ? task.finish : task.start, px), y2 = row * ROW + ROW / 2;
-      const turn = x1 + 6;
+      const predecessor = tasks[source];
+      const x1 = timeX(fromFinish || predecessor.kind === "milestone" ? predecessor.finish : predecessor.start, px);
+      const x2 = timeX(toFinish || task.kind === "milestone" ? task.finish : task.start, px);
+      const y1 = position.get(source) * ROW + ROW / 2, y2 = row * ROW + ROW / 2;
+      const exit = x1 + (fromFinish ? 6 : -6);
+      const approach = toFinish ? 1 : -1;
+      const tip = x2 + approach, tail = x2 + approach * 6;
+      const middle = (y1 + y2) / 2;
       const path = document.createElementNS(SVG, "path");
-      path.setAttribute("d", `M${x1} ${y1}H${turn}V${y2}H${x2 - 1}M${x2 - 6} ${y2 - 4}L${x2 - 1} ${y2}L${x2 - 6} ${y2 + 4}`);
-      if (task.critical && tasks[source].critical) path.setAttribute("class", "critical");
+      path.setAttribute("d", `M${x1} ${y1}H${exit}V${middle}H${tail}V${y2}H${tip}M${tail} ${y2 - 4}L${tip} ${y2}L${tail} ${y2 + 4}`);
+      if (task.critical && predecessor.critical) path.setAttribute("class", "critical");
       svg.append(path);
     }
   });
@@ -208,9 +212,13 @@ function render() {
   const width = days * px;
   const rows = visibleRows();
   const scroll = [view.scrollLeft, view.scrollTop];
+  const focusedToggle = document.activeElement?.closest(".toggle")?.closest(".row.task");
   view.replaceChildren(headRow(px, width), backdrop(px, width, rows.length * ROW), links(rows, px, width));
   for (const index of rows) view.append(taskRow(index, px, width));
   [view.scrollLeft, view.scrollTop] = scroll;
+  if (focusedToggle) {
+    view.querySelector(`[data-index="${focusedToggle.dataset.index}"] .toggle`)?.focus({ preventScroll: true });
+  }
   document.getElementById("count").textContent = `${rows.length} of ${tasks.length} tasks`;
   for (const button of document.querySelectorAll("[data-scale]")) {
     button.setAttribute("aria-pressed", String(button.dataset.scale === state.scale));

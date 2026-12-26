@@ -80,7 +80,11 @@ fn data(plan: &Plan, schedule: &Schedule, exported: NaiveDateTime) -> Value {
                 "percent": timing.percent_complete,
                 "critical": timing.scheduled && timing.critical(),
                 "slack": slack,
-                "predecessors": plan.dependencies(task).map(|link| link.predecessor.0).collect::<Vec<_>>(),
+                "predecessors": plan.dependencies(task).map(|dependency| json!({
+                    "id": dependency.predecessor.0,
+                    "fromFinish": dependency.link.kind.from_finish(),
+                    "toFinish": dependency.link.kind.to_finish(),
+                })).collect::<Vec<_>>(),
                 "links": plan.dependencies(task).map(|link| link.display_with_units(plan.work_time_units).to_string()).collect::<Vec<_>>().join(", "),
                 "resources": resources.join(", "),
                 "deadline": timing.deadline.map(stamp),
@@ -184,7 +188,10 @@ mod tests {
         assert_eq!(tasks[0].get("parent"), Some(&Value::Null));
         assert_eq!(tasks[1]["parent"], json!(0));
         assert_eq!(tasks[0]["kind"], "summary");
-        assert_eq!(tasks[2]["predecessors"], json!([2]));
+        assert_eq!(
+            tasks[2]["predecessors"],
+            json!([{ "id": 2, "fromFinish": true, "toFinish": false }])
+        );
         assert_eq!(tasks[1]["start"], "2026-01-09T08:00");
         assert!(tasks.iter().any(|task| task["kind"] == "milestone"));
     }
