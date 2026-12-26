@@ -382,13 +382,24 @@ impl App {
     #[cfg(target_os = "linux")]
     pub(super) fn checkpoint_for_shutdown(&mut self) -> Result<()> {
         let finished = self.finish_edit();
-        let task = self.task_recovery_draft();
+        let task = self.task_recovery_command();
+        let report = self.report_recovery_command();
+        let mut draft = None;
+        let mut apply = |command: Result<Option<jacaplan_core::Command>>| -> Result<()> {
+            if let Some(command) = command? {
+                draft
+                    .get_or_insert_with(|| self.session.draft())
+                    .execute(command)?;
+            }
+            Ok(())
+        };
+        let task = apply(task);
+        let report = apply(report);
         // Even when an incomplete input prevents closing, checkpoint every
         // valid change in case the system subsequently forces the app to exit.
-        let plan = match &task {
-            Ok(Some(draft)) => draft.session().plan(),
-            _ => self.session.plan(),
-        };
+        let plan = draft
+            .as_ref()
+            .map_or(self.session.plan(), |draft| draft.session().plan());
         let dirty = self.recovered || plan != &self.saved;
         if let Some(recovery) = &mut self.recovery {
             // The normal checkpoint interval and error backoff cannot defer
@@ -405,11 +416,12 @@ impl App {
         }
         ensure!(finished, "Finish the current cell edit before closing.");
         task?;
+        report?;
         Ok(())
     }
 
     #[cfg(target_os = "linux")]
-    fn task_recovery_draft(&self) -> Result<Option<jacaplan_core::SessionDraft>> {
+    fn task_recovery_command(&self) -> Result<Option<jacaplan_core::Command>> {
         let Some(info) = self.task_information.as_ref().filter(|info| info.dirty()) else {
             return Ok(None);
         };
@@ -418,11 +430,7 @@ impl App {
             .plan()
             .index(info.id)
             .context("The edited task was removed.")?;
-        let mut draft = self.session.draft();
-        if let Some(command) = info.command(self, row, true).map_err(anyhow::Error::msg)? {
-            draft.execute(command)?;
-        }
-        Ok(Some(draft))
+        info.command(self, row, true).map_err(anyhow::Error::msg)
     }
 }
 

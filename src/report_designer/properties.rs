@@ -317,14 +317,26 @@ impl Editor {
         )
     }
 
-    pub(super) fn finish(mut self) -> ReportBlock {
-        self.block.title = self.block.title.trim().to_owned();
-        if let Some(editor) = self.body
-            && let ReportContent::Text { body } = &mut self.block.content
+    pub(super) fn updated_report(
+        &self,
+        original: &Report,
+        page: usize,
+        index: usize,
+    ) -> (Report, usize) {
+        let mut report = original.clone();
+        let blocks = &mut report.pages[page].blocks;
+        let mut block = self.block.clone();
+        block.title = block.title.trim().to_owned();
+        if let Some(editor) = &self.body
+            && let ReportContent::Text { body } = &mut block.content
         {
-            (*body, self.block.appearance.text_spans) = editor.finish();
+            *body = editor.plain_text().to_owned();
+            block.appearance.text_spans = editor.spans().to_vec();
         }
-        self.block
+        blocks[index] = block;
+        let layer = self.layer.min(blocks.len() - 1);
+        super::actions::move_layer(blocks, index, layer);
+        (report, layer)
     }
 }
 

@@ -33,6 +33,41 @@ use jacaplan_core::{
 };
 use jacaplan_formats::reports::{design::ReportData, save_designed_report_pdf};
 
+#[cfg(all(test, target_os = "linux"))]
+#[test]
+fn shutdown_checkpoints_the_unapplied_report_properties() {
+    let root = tempfile::tempdir().unwrap();
+    let mut app = crate::tests::example_app();
+    let report = ReportTemplate::Overview.create("Review".into());
+    let block = report.pages[0].blocks[0].clone();
+    assert!(app.command(Command::SaveReport {
+        index: None,
+        report
+    }));
+    app.saved = app.session.plan().clone();
+    app.recovery = Some(crate::recovery::Recovery::new(root.path().to_owned()));
+    app.report_designer
+        .properties(0, &block, Tab::Content, None);
+    let Some(Dialog::Properties { editor, .. }) = &mut app.report_designer.dialog else {
+        panic!("report properties opened");
+    };
+    editor.block.title = "Unapplied heading".into();
+    app.checkpoint_for_shutdown().unwrap();
+
+    let directory = std::fs::read_dir(root.path())
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap()
+        .path();
+    let copy = jacaplan_formats::open_recovery(&directory.join("checkpoint.json")).unwrap();
+    assert_eq!(
+        copy.plan.reports[0].pages[0].blocks[0].title,
+        "Unapplied heading"
+    );
+    assert_eq!(app.session.plan(), &app.saved);
+}
+
 pub(super) fn install_text_fonts(ctx: &egui::Context) {
     text::install_fonts(ctx);
 }
@@ -325,6 +360,39 @@ impl Dialog {
 }
 
 impl App {
+    #[cfg(target_os = "linux")]
+    pub(super) fn report_recovery_command(&self) -> anyhow::Result<Option<Command>> {
+        let designer = &self.report_designer;
+        let Some(Dialog::Properties { index, editor }) = &designer.dialog else {
+            return Ok(None);
+        };
+        use anyhow::{Context as _, ensure};
+
+        ensure!(
+            !designer.shared_dialog_conflict && editor.child.is_none(),
+            "Finish the open report editor before closing."
+        );
+        let original = self
+            .session
+            .plan()
+            .reports
+            .get(designer.report)
+            .context("The report being edited was removed.")?;
+        let block = original
+            .pages
+            .get(designer.page)
+            .and_then(|page| page.blocks.get(*index))
+            .context("The report section being edited was removed.")?;
+        if !editor.dirty(block, *index) {
+            return Ok(None);
+        }
+        let (report, _) = editor.updated_report(original, designer.page, *index);
+        Ok(Some(Command::SaveReport {
+            index: Some(designer.report),
+            report,
+        }))
+    }
+
     pub(super) fn show_report_designer(&mut self, ui: &mut Ui, frame: Option<&eframe::Frame>) {
         let access = self.project_access();
         let writable = access.reports.edit;
@@ -949,16 +1017,11 @@ impl App {
                     self.report_designer.select_page(next);
                 }
             }
-            dialog => {
-                let section = dialog.section_index().expect("section dialog");
-                let mut report = reports[index].clone();
-                let blocks = &mut report.pages[page].blocks;
-                let layer = match &dialog {
-                    Dialog::Properties { editor, .. } => editor.layer.min(blocks.len() - 1),
-                    _ => section,
-                };
-                dialog.apply_to(&mut blocks[section], chart_dates);
-                actions::move_layer(blocks, section, layer);
+            Dialog::Properties {
+                index: section,
+                editor,
+            } => {
+                let (report, layer) = editor.updated_report(&reports[index], page, section);
                 if report != reports[index]
                     && self.command(Command::SaveReport {
                         index: Some(index),
@@ -969,6 +1032,18 @@ impl App {
                     self.report_designer.select_section(layer);
                 }
             }
+            dialog => {
+                let section = dialog.section_index().expect("section dialog");
+                let mut report = reports[index].clone();
+                let blocks = &mut report.pages[page].blocks;
+                dialog.apply_to(&mut blocks[section], chart_dates);
+                if report != reports[index] {
+                    self.command(Command::SaveReport {
+                        index: Some(index),
+                        report,
+                    });
+                }
+            }
         }
         true
     }
@@ -977,7 +1052,6 @@ impl App {
 impl Dialog {
     fn apply_to(self, block: &mut ReportBlock, chart_dates: Option<ReportTimeChart>) {
         match self {
-            Self::Properties { editor, .. } => *block = editor.finish(),
             Self::Section { title, body, .. } => {
                 block.title = title.trim().to_owned();
                 if let ReportContent::Text { body: text } = &mut block.content
