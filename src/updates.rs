@@ -1,5 +1,5 @@
 //! The planner asks about stable releases in the background. Only an explicit
-//! Update now downloads a package, and restarting is a separate decision.
+//! Installing an update downloads a signed package and offers to restart.
 mod install;
 mod release;
 
@@ -54,6 +54,12 @@ impl Preferences {
 enum ResultKind {
     Checked(Option<Release>),
     Verified(Staged),
+    Installed(PathBuf),
+}
+
+enum InstallPhase {
+    Downloading { bytes: Arc<AtomicU64>, size: u64 },
+    Installing,
 }
 
 #[derive(Default)]
@@ -65,7 +71,7 @@ struct State {
     open: bool,
     next_check: Option<Instant>,
     job: Option<Receiver<Result<ResultKind, String>>>,
-    progress: Option<Arc<AtomicU64>>,
+    phase: Option<InstallPhase>,
     release: Option<Release>,
     installed: Option<PathBuf>,
     restart: bool,
@@ -98,6 +104,18 @@ impl Updates {
         self.0.lock().open
     }
 
+    pub(super) fn keep_open_during_install(&self, ctx: &Context) -> bool {
+        let mut state = self.0.lock();
+        if matches!(state.phase, Some(InstallPhase::Installing)) {
+            state.open = true;
+            ctx.send_viewport_cmd_to(ViewportId::ROOT, egui::ViewportCommand::CancelClose);
+            ctx.request_repaint_of(ViewportId::ROOT);
+            true
+        } else {
+            false
+        }
+    }
+
     pub(super) fn check_now(&self, ctx: &Context) {
         let mut state = self.0.lock();
         state.open = true;
@@ -128,7 +146,7 @@ impl Updates {
         let available = state.available_update();
         let tooltip = if state.installed.is_some() {
             "Update installed. Open release notes and restart options.".into()
-        } else if state.progress.is_some() {
+        } else if state.phase.is_some() {
             "Updating JacaPlan…".into()
         } else if let Some(release) = available {
             format!(
@@ -189,7 +207,6 @@ impl Updates {
                     if !state.open {
                         return;
                     }
-                    state.poll(ctx);
                     let native = class != egui::ViewportClass::Embedded;
                     if (native && ctx.input(|input| input.viewport().close_requested()))
                         || ctx.input_mut(|input| {
@@ -290,7 +307,7 @@ impl State {
             Err(_) => {
                 self.error = Some("Could not start the update worker.".into());
                 self.next_check = Some(Instant::now() + RETRY);
-                self.progress = None;
+                self.phase = None;
                 ctx.request_repaint_after_for(RETRY, ViewportId::ROOT);
             }
         }
@@ -298,7 +315,12 @@ impl State {
 
     fn check(&mut self, ctx: &Context) {
         if !self.updates_disabled && self.job.is_none() && self.installed.is_none() {
-            self.start(ctx, || release::check().map(ResultKind::Checked));
+            let kind = self
+                .target
+                .as_ref()
+                .map(|target| target.kind)
+                .unwrap_or_default();
+            self.start(ctx, move || release::check(kind).map(ResultKind::Checked));
         }
     }
 
@@ -306,14 +328,15 @@ impl State {
         let Some(result) = server_request::poll(&mut self.job) else {
             return;
         };
-        self.progress = None;
+        self.phase = None;
         self.next_check = Some(Instant::now() + if result.is_ok() { DAY } else { RETRY });
         match result {
             Ok(ResultKind::Checked(release)) => self.release = release,
-            Ok(ResultKind::Verified(staged)) => match staged.install() {
-                Ok(path) => self.installed = Some(path),
-                Err(error) => self.error = Some(format!("{error:#}")),
-            },
+            Ok(ResultKind::Verified(staged)) => {
+                self.phase = Some(InstallPhase::Installing);
+                self.start(ctx, move || staged.install().map(ResultKind::Installed));
+            }
+            Ok(ResultKind::Installed(path)) => self.installed = Some(path),
             Err(error) => self.error = Some(error),
         }
         ctx.request_repaint_of(ViewportId::ROOT);
@@ -339,9 +362,7 @@ impl State {
                 self.persist(ui.ctx());
             }
         } else {
-            ui.label(
-                "This build supports manual checks. Use a portable release for automatic updates.",
-            );
+            ui.label("Use your original installation method to update this copy.");
         }
         if self.settings_error {
             ui.label("Could not save update preferences. They apply to this session only.");
@@ -358,14 +379,16 @@ impl State {
                 if let Some(error) = &self.error {
                     ui.colored_label(Palette::ui(ui).critical_text, error);
                 }
-                if let Some(progress) = &self.progress {
-                    if let Some(package) = self.release.as_ref().and_then(|r| r.package.as_ref()) {
-                        let fraction =
-                            progress.load(Ordering::Relaxed) as f32 / package.binary.size as f32;
-                        ui.label("Downloading and verifying the update…");
-                        ui.add(egui::ProgressBar::new(fraction).show_percentage());
-                        ui.ctx().request_repaint_after(Duration::from_millis(150));
-                    }
+                if let Some(InstallPhase::Downloading { bytes, size }) = &self.phase {
+                    let fraction = bytes.load(Ordering::Relaxed) as f32 / *size as f32;
+                    ui.label("Downloading update…");
+                    ui.add(egui::ProgressBar::new(fraction).show_percentage());
+                    ui.ctx().request_repaint_after(Duration::from_millis(150));
+                } else if matches!(self.phase, Some(InstallPhase::Installing)) {
+                    ui.horizontal(|ui| {
+                        ui.spinner();
+                        ui.label("Installing update…");
+                    });
                 } else if self.job.is_some() {
                     ui.horizontal(|ui| {
                         ui.spinner();
@@ -373,13 +396,13 @@ impl State {
                     });
                 } else if self.installed.is_some() {
                     ui.strong("Update installed");
-                    ui.label("The new version will run the next time you open JacaPlan.");
+                    ui.label("Restart to use the updated app.");
                     if can_restart {
-                        if menu::primary(ui, "Restart now").clicked() {
+                        if menu::primary(ui, "Restart").clicked() {
                             self.restart = true;
                         }
                     } else {
-                        ui.label("Save your work, then quit and reopen JacaPlan.");
+                        ui.label("Save or close your work, then return here to restart.");
                     }
                 } else if let Some(release) = self.release.as_ref().filter(|r| r.newer) {
                     ui.strong(format!("JacaPlan v{} is available", release.version));
@@ -388,7 +411,7 @@ impl State {
                     let mut install = false;
                     ui.horizontal_wrapped(|ui| {
                         if self.target.is_some() && package.is_some() {
-                            install = menu::primary(ui, "Update now").clicked();
+                            install = menu::primary(ui, "Install Update").clicked();
                         }
                         ui.hyperlink_to("View release on GitHub", &release.page);
                     });
@@ -417,7 +440,10 @@ impl State {
                     if install && let (Some(target), Some(package)) = (self.target.clone(), package)
                     {
                         let progress = Arc::new(AtomicU64::new(0));
-                        self.progress = Some(Arc::clone(&progress));
+                        self.phase = Some(InstallPhase::Downloading {
+                            bytes: Arc::clone(&progress),
+                            size: package.binary.size,
+                        });
                         self.start(ui.ctx(), move || {
                             target
                                 .prepare(&package, &progress)
@@ -548,7 +574,7 @@ mod tests {
         let output = frame(&mut app, &ctx, vec![]);
         assert!(text_rect(&output, "Updated calendar tools").is_some());
         assert!(
-            text_rect(&output, "Update now").is_none(),
+            text_rect(&output, "Install Update").is_none(),
             "development builds never self-replace"
         );
         assert!(!highlighted(&ctx, &output));
@@ -692,7 +718,7 @@ mod tests {
         frame(&mut app, &ctx, vec![]);
         let output = frame(&mut app, &ctx, vec![]);
         assert!(text_rect(&output, "Update installed").is_some());
-        assert!(text_rect(&output, "Restart now").is_none());
+        assert!(text_rect(&output, "Restart").is_none());
         assert!(app.dirty() && !app.close_allowed);
         assert!(
             !output.viewport_output[&ViewportId::ROOT]
@@ -702,5 +728,60 @@ mod tests {
         let mut app = example_app();
         app.pending = Some(crate::Switch::Close);
         assert!(!app.can_restart_after_update());
+    }
+
+    #[test]
+    fn update_dialog_shows_download_install_and_restart_states() {
+        let ctx = Context::default();
+        crate::configure(&ctx);
+        let mut app = example_app();
+        let (send, recv) = mpsc::channel();
+        let executable = tempfile::NamedTempFile::new().unwrap();
+        let kind = install::InstallKind::Debian;
+        {
+            let mut state = app.updates.0.lock();
+            state.open = true;
+            state.target = Some(Target::at(executable.path().to_owned(), [0; 32], kind).unwrap());
+            state.release = Some(release::example_for(kind));
+            state.next_check = None;
+        }
+        let output = frame(&mut app, &ctx, vec![]);
+        assert!(text_rect(&output, "Install Update").is_some());
+        {
+            let mut state = app.updates.0.lock();
+            state.job = Some(recv);
+            state.phase = Some(InstallPhase::Downloading {
+                bytes: Arc::new(AtomicU64::new(4)),
+                size: 8,
+            });
+        }
+        let output = frame(&mut app, &ctx, vec![]);
+        assert!(text_rect(&output, "Downloading update…").is_some());
+        assert!(text_rect(&output, "Install Update").is_none());
+
+        app.updates.0.lock().phase = Some(InstallPhase::Installing);
+        let output = frame(&mut app, &ctx, vec![]);
+        assert!(text_rect(&output, "Installing update…").is_some());
+        assert!(text_rect(&output, "Restart").is_none());
+        let mut input = egui::RawInput::default();
+        input
+            .viewports
+            .get_mut(&ViewportId::ROOT)
+            .unwrap()
+            .events
+            .push(egui::ViewportEvent::Close);
+        let output = ctx.run(input, |ctx| app.draw(ctx, None));
+        assert!(
+            output.viewport_output[&ViewportId::ROOT]
+                .commands
+                .contains(&egui::ViewportCommand::CancelClose)
+        );
+
+        send.send(Ok(ResultKind::Installed("new-executable".into())))
+            .unwrap();
+        let output = frame(&mut app, &ctx, vec![]);
+        assert!(text_rect(&output, "Restart").is_some());
+        assert!(text_rect(&output, "Restart to use the updated app.").is_some());
+        assert!(app.updates.0.lock().phase.is_none());
     }
 }

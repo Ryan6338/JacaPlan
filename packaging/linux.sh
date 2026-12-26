@@ -35,7 +35,7 @@ Priority: optional
 Homepage: https://jacaplan.com/
 Installed-Size: $(du -sk "$root/usr" | cut -f1)
 Depends: $deps, libegl1, libgl1, libwayland-client0, libwayland-cursor0, libx11-6, libx11-xcb1, libxcursor1, libxi6, libxrandr2, libxinerama1, libxkbcommon-x11-0, shared-mime-info, hicolor-icon-theme
-Recommends: xdg-desktop-portal, desktop-file-utils
+Recommends: xdg-desktop-portal, desktop-file-utils, pkexec | policykit-1
 Description: Offline project planning with Gantt charts
  Plan schedules, link tasks, manage resources and track project costs.
 CONTROL

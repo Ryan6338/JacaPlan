@@ -28,7 +28,7 @@ The workflow packages the original portable executable on its native runner. Eac
 | Platform | Installer suffix | Checks in Actions |
 | --- | --- | --- |
 | Windows x86-64 | `windows-x86_64-setup.exe` | Compile with Inno Setup 6. Install into a clean user profile, check the Start shortcut, project open command and binary hash, then uninstall. |
-| macOS Apple silicon and Intel | `macos-aarch64.pkg`, `macos-x86_64.pkg` | Check the native architecture, assemble the app and icon, expand the package and verify the bundle seal and version. |
+| macOS Apple silicon and Intel | `macos-aarch64.pkg`, `macos-x86_64.pkg` | Check the native architecture, install the package on the runner and verify the bundle seal and version. |
 | Debian and Ubuntu AMD64 and ARM64 | `linux-x86_64.deb`, `linux-aarch64.deb` | Calculate library dependencies, validate the desktop entry, extract and compare the payload and check MIME registration. |
 
 For a local build, place the [matching portable file](../README.md#download) in `dist/` with its full versioned release name. From the repository root, use the matching command with the workspace version.
@@ -88,7 +88,7 @@ Instead of local signing, you can create a draft from a manual workflow run. Cre
 2. [Build the selected commit from main](#build-a-commit-from-main) with **Sign the builds and create a draft GitHub release** checked. The signing scripts run from the dispatch revision of `main`. The selected commit must use the same update public key.
 3. The signing job checks the key pair, checks the ten expected filenames and signs each file. It creates a draft tagged `v<version>` for the selected commit. Review its notes, confirm twenty assets and test the builds before publishing a stable release marked latest. The published assets will be public.
 4. Direct users to [JacaPlan downloads](https://jacaplan.com/#download) and the [installation guide](../manual/src/updates.md). Check all ten download links against the published version.
-5. Validate the next release using an older portable copy and the Windows per-user installation. Check that the version button highlights and opens the new release notes. Try a save and restart, then check that the new version is shown. On Windows the previous executable is kept alongside the installation with the suffix `.exe.jacaplan-previous`.
+5. Validate the next release using an older build that supports in-app installation. Choose **Install Update** in the Updates window and approve the administrator prompt for the macOS or Debian package. Verify that **Restart** opens the new version and reopens the saved project. On Windows the previous executable is kept alongside the installation with the suffix `.exe.jacaplan-previous`.
 
 Publishing a signed draft creates a lightweight tag. Its push starts a read-only tag check and skips the publish job. Only annotated tags from the local signing process can start publication. A `publish-v<version>` retry also requires an annotated tag.
 

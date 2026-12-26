@@ -147,7 +147,14 @@ jobs:
           apt-get --simulate install "./dist/jacaplan-$VERSION-${{ matrix.platform }}.deb"
       - name: Build and check macOS installer
         if: runner.os == 'macOS'
-        run: bash packaging/macos.sh "$VERSION"
+        env:
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          bash packaging/macos.sh "$VERSION"
+          sudo -n /usr/sbin/installer -pkg "dist/jacaplan-$VERSION-$PLATFORM.pkg" -target /
+          bundle=/Applications/JacaPlan.app
+          test "$(plutil -extract CFBundleShortVersionString raw "$bundle/Contents/Info.plist")" = "$VERSION"
+          codesign --verify --strict "$bundle"
       - name: Build, install and remove Windows setup
         if: runner.os == 'Windows'
         shell: pwsh

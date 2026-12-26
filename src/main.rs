@@ -3544,6 +3544,8 @@ impl App {
             return;
         }
         self.updates.tick(ctx);
+        let close_requested = ctx.input(|input| input.viewport().close_requested());
+        let installing_update = close_requested && self.updates.keep_open_during_install(ctx);
         if let Some(report) = &mut self.crash_report {
             titlebar::show(ctx, "JacaPlan", &self.updates, |ui| {
                 ui.available_rect_before_wrap()
@@ -3579,10 +3581,7 @@ impl App {
             return;
         }
         let palette = Palette::current(ctx);
-        if ctx.input(|input| input.viewport().close_requested())
-            && !self.close_allowed
-            && self.dirty()
-        {
+        if close_requested && !installing_update && !self.close_allowed && self.dirty() {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
             self.switch(Switch::Close, ctx, frame);
         }

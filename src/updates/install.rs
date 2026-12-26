@@ -1,5 +1,6 @@
-//! Stage a portable executable beside the running copy. Trust the key built into
-//! this copy, never a key or a checksum supplied by the update server.
+//! Verify update downloads with the key embedded in the running application.
+mod native;
+
 use super::release::{self, Package};
 use anyhow::{Context, Result, ensure};
 use base64::{Engine, engine::general_purpose::STANDARD};
@@ -14,21 +15,39 @@ use std::{
 };
 use tempfile::{NamedTempFile, TempPath};
 
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub(super) enum InstallKind {
+    #[default]
+    Executable,
+    Debian,
+    MacPackage,
+}
+
 #[derive(Clone)]
 pub(super) struct Target {
     path: PathBuf,
+    pub kind: InstallKind,
     key: [u8; 32],
     modified: SystemTime,
     size: u64,
 }
 
-// A portable update must never overwrite a package-owned executable or break
-// the signature of an application bundle. Check the path even when run as root.
-fn managed_path(path: &Path) -> bool {
-    path == Path::new("/usr/bin/jacaplan")
+fn installation(path: &Path, os: &str) -> Option<InstallKind> {
+    if os == "linux" && path == Path::new("/usr/bin/jacaplan") {
+        Some(InstallKind::Debian)
+    } else if os == "macos"
+        && path == Path::new("/Applications/JacaPlan.app/Contents/MacOS/jacaplan")
+    {
+        Some(InstallKind::MacPackage)
+    } else if path == Path::new("/usr/bin/jacaplan")
         || path
             .ancestors()
             .any(|p| p.extension().is_some_and(|e| e == "app"))
+    {
+        None
+    } else {
+        Some(InstallKind::Executable)
+    }
 }
 
 impl Target {
@@ -42,21 +61,28 @@ impl Target {
             .try_into()
             .ok()?;
         let path = std::env::current_exe().ok()?;
-        if managed_path(&path)
-            || ["FLATPAK_ID", "SNAP", "APPIMAGE"]
-                .iter()
-                .any(|var| std::env::var_os(var).is_some())
+        if ["FLATPAK_ID", "SNAP", "APPIMAGE"]
+            .iter()
+            .any(|var| std::env::var_os(var).is_some())
         {
             return None;
         }
-        Self::at(path, key).ok()
+        let kind = installation(&path, std::env::consts::OS)?;
+        if kind != InstallKind::Executable
+            && !native::installed_version(kind)
+                .is_some_and(|version| version == env!("CARGO_PKG_VERSION"))
+        {
+            return None;
+        }
+        Self::at(path, key, kind).ok()
     }
 
-    fn at(path: PathBuf, key: [u8; 32]) -> Result<Self> {
+    pub(super) fn at(path: PathBuf, key: [u8; 32], kind: InstallKind) -> Result<Self> {
         let metadata = path.symlink_metadata()?;
         ensure!(metadata.is_file(), "Expected a regular application file.");
         Ok(Self {
             path,
+            kind,
             key,
             modified: metadata.modified()?,
             size: metadata.len(),
@@ -80,9 +106,16 @@ impl Target {
         mut data: impl Read,
         progress: &AtomicU64,
     ) -> Result<Staged> {
-        let parent = self.path.parent().context("No application directory.")?;
-        let mut file = NamedTempFile::new_in(parent)
-            .context("Cannot write to the application folder. Download the release manually.")?;
+        ensure!(
+            package.binary.name == release::filename(&package.version, self.kind),
+            "The update does not match this installation."
+        );
+        let mut file = if self.kind == InstallKind::Executable {
+            let parent = self.path.parent().context("No application directory.")?;
+            NamedTempFile::new_in(parent).context("Cannot write to the application folder.")?
+        } else {
+            NamedTempFile::new().context("Could not create an update download file.")?
+        };
         let mut hash = Sha256::new();
         let mut total = 0;
         let mut buf = [0; 64 * 1024];
@@ -107,11 +140,8 @@ impl Target {
             total == package.binary.size,
             "The update download was incomplete."
         );
-        let message = format!(
-            "{}\n{}\n",
-            package.binary.name,
-            STANDARD.encode(hash.finalize())
-        );
+        let digest: [u8; 32] = hash.finalize().into();
+        let message = format!("{}\n{}\n", package.binary.name, STANDARD.encode(digest));
         UnparsedPublicKey::new(&ED25519, self.key)
             .verify(message.as_bytes(), signature)
             .map_err(|_| {
@@ -120,7 +150,7 @@ impl Target {
                 )
             })?;
         #[cfg(unix)]
-        {
+        if self.kind == InstallKind::Executable {
             use std::os::unix::fs::PermissionsExt;
             // Never propagate special permission bits or add write access.
             let mode = self.path.metadata()?.permissions().mode() & 0o777;
@@ -131,6 +161,9 @@ impl Target {
         Ok(Staged {
             target: self.clone(),
             file: file.into_temp_path(),
+            version: package.version.clone(),
+            digest,
+            size: total,
         })
     }
 }
@@ -138,11 +171,12 @@ impl Target {
 pub(super) struct Staged {
     target: Target,
     file: TempPath,
+    version: semver::Version,
+    digest: [u8; 32],
+    size: u64,
 }
 
 impl Staged {
-    // Commit on the UI thread after the transfer, so closing the app normally
-    // cannot interrupt a Windows rename. Keep network and hashing off this thread.
     pub(super) fn install(self) -> Result<PathBuf> {
         let target = &self.target.path;
         let installed = File::open(target)?;
@@ -156,8 +190,11 @@ impl Staged {
                 && info.len() == self.target.size,
             "This installation changed while JacaPlan was running. Reopen it before updating."
         );
-        replace(self.file, target)
-            .context("Could not replace JacaPlan. Check folder permissions and try again.")?;
+        match self.target.kind {
+            InstallKind::Executable => replace(self.file, target)
+                .context("Could not replace JacaPlan. Check folder permissions and try again.")?,
+            kind => native::install(kind, &self.file, &self.version, &self.digest, self.size)?,
+        }
         Ok(self.target.path)
     }
 }
@@ -192,13 +229,32 @@ mod tests {
     use ring::signature::{Ed25519KeyPair, KeyPair};
 
     #[test]
-    fn packaged_paths_are_excluded_from_portable_updates() {
-        assert!(managed_path(Path::new("/usr/bin/jacaplan")));
-        assert!(managed_path(Path::new(
-            "/Applications/JacaPlan.app/Contents/MacOS/jacaplan"
-        )));
-        assert!(!managed_path(Path::new("/home/user/bin/jacaplan")));
-        assert!(!managed_path(Path::new("Programs/JacaPlan/jacaplan.exe")));
+    fn official_package_paths_select_their_installer() {
+        for (path, os, expected) in [
+            ("/usr/bin/jacaplan", "linux", Some(InstallKind::Debian)),
+            (
+                "/Applications/JacaPlan.app/Contents/MacOS/jacaplan",
+                "macos",
+                Some(InstallKind::MacPackage),
+            ),
+            (
+                "/Applications/Managed.app/Contents/MacOS/jacaplan",
+                "macos",
+                None,
+            ),
+            (
+                "/home/user/bin/jacaplan",
+                "linux",
+                Some(InstallKind::Executable),
+            ),
+            (
+                "Programs/JacaPlan/jacaplan.exe",
+                "windows",
+                Some(InstallKind::Executable),
+            ),
+        ] {
+            assert_eq!(installation(Path::new(path), os), expected);
+        }
     }
 
     fn fixture(dir: &Path) -> (Target, Package, Vec<u8>) {
@@ -209,7 +265,12 @@ mod tests {
         });
         fs::write(&filename, b"original executable").unwrap();
         let key = Ed25519KeyPair::from_seed_unchecked(&[7; 32]).unwrap();
-        let target = Target::at(filename, key.public_key().as_ref().try_into().unwrap()).unwrap();
+        let target = Target::at(
+            filename,
+            key.public_key().as_ref().try_into().unwrap(),
+            InstallKind::Executable,
+        )
+        .unwrap();
         let package = release::example().package.unwrap();
         let message = format!(
             "{}\n{}\n",
@@ -265,8 +326,12 @@ mod tests {
             .spawn()
             .unwrap();
         let key = Ed25519KeyPair::from_seed_unchecked(&[8; 32]).unwrap();
-        let target =
-            Target::at(path.clone(), key.public_key().as_ref().try_into().unwrap()).unwrap();
+        let target = Target::at(
+            path.clone(),
+            key.public_key().as_ref().try_into().unwrap(),
+            InstallKind::Executable,
+        )
+        .unwrap();
         let mut package = release::example().package.unwrap();
         let bytes = b"#!/bin/sh\nprintf updated\n";
         package.binary.size = bytes.len() as u64;
@@ -295,6 +360,40 @@ mod tests {
             .unwrap();
         assert_eq!(running.wait_with_output().unwrap().stdout, b"still running");
         assert_eq!(Command::new(path).output().unwrap().stdout, b"updated");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn windows_can_replace_a_running_executable() {
+        use std::process::{Command, Stdio};
+
+        const CHILD: &str = "JACAPLAN_UPDATE_LOCK_TEST_CHILD";
+        if std::env::var_os(CHILD).is_some() {
+            std::io::stdin().read_line(&mut String::new()).unwrap();
+            return;
+        }
+        let directory = tempfile::tempdir().unwrap();
+        let (target, package, signature) = fixture(directory.path());
+        fs::copy(std::env::current_exe().unwrap(), &target.path).unwrap();
+        let target = Target::at(target.path, target.key, target.kind).unwrap();
+        let staged = target
+            .stage(&package, &signature, &b"new copy"[..], &AtomicU64::new(0))
+            .unwrap();
+        let mut running = Command::new(&target.path)
+            .args([
+                "--exact",
+                "updates::install::tests::windows_can_replace_a_running_executable",
+            ])
+            .env(CHILD, "1")
+            .stdin(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let result = staged.install();
+        let still_running = running.try_wait().unwrap().is_none();
+        drop(running.stdin.take());
+        assert!(running.wait().unwrap().success());
+        assert!(still_running);
+        assert_eq!(fs::read(result.unwrap()).unwrap(), b"new copy");
     }
 
     #[test]

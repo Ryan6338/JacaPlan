@@ -38,17 +38,18 @@ Choose **Check now** or open the three-line **Project menu** beside **File** and
 
 ## Install an update
 
-For the **macOS app** and **Linux Debian package**, choose **Check now** to check manually. Download and install the new package for your processor. The app leaves package-managed files intact.
+In-app installation for macOS and Debian packages starts with v0.3.1. If you have an older packaged copy, use the installer once to get this version.
 
-The **Windows per-user installation** and **portable builds** check on startup and once a day while open. A failed automatic check stays quiet and retries after an hour. Clear **Check for updates automatically** in the update window to turn off background checks.
+Official **Windows**, **macOS** and **Debian** installations and writable **portable builds** check on startup and once a day while open. A failed automatic check stays quiet and retries after an hour. Clear **Check for updates automatically** in the update window to turn off background checks.
 
 When a newer stable release is available, the version button is highlighted. It continues to show the running version. Click it to read the new version’s release notes and choose an action.
 
-- **Update now** downloads the matching portable executable and verifies its signature before replacing the program. You can keep working. **Restart now** is available for a clean local plan. If you have unsaved work, save it first and reopen JacaPlan when ready.
+- **Install Update** downloads and verifies the update, then installs it. For a macOS or Debian installation, approve the system's administrator prompt if it appears. Debian uses the desktop's polkit authentication service.
+- **Restart** opens the updated app and reopens your clean local plan. If you have unsaved work, close the Updates window, save your work and return to it to restart.
 - **Remind me later** hides this version for three days.
 - **Skip this version** hides this version until a newer one arrives. A manual check still shows it.
 - **View release on GitHub** opens the release page in your browser. Use it for a manual download if the app cannot replace its own executable.
 
-Only the planner updates itself. The CLI and the MCP server are separate programs. Source builds and managed installations with a configured repository can check manually. Use your existing deployment method to update a managed copy. Administrators can set `JACAPLAN_MANAGED=1` to disable automatic checks and replacement.
+Only the planner updates itself. The CLI and the MCP server are separate programs. Source builds and managed installations with a configured repository can check manually. Use your existing deployment method to update a managed copy. Administrators can set `JACAPLAN_MANAGED=1` to disable automatic checks and installation.
 
 If there is no public stable release yet, try again after the first release. If GitHub limits requests, wait before retrying. If signature verification fails, keep using the current copy and report the version to the release maintainer.

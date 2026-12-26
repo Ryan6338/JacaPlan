@@ -1,4 +1,5 @@
 //! Public releases only. Never follow a URL from release notes or metadata.
+use super::install::InstallKind;
 use anyhow::{Context, Result, bail, ensure};
 use reqwest::{
     StatusCode, Url,
@@ -51,6 +52,7 @@ pub(super) struct Asset {
 
 #[derive(Clone, Debug)]
 pub(super) struct Package {
+    pub version: Version,
     pub binary: Asset,
     pub signature: Asset,
 }
@@ -64,12 +66,21 @@ pub(super) struct Release {
     pub package: Option<Package>,
 }
 
-pub(super) fn filename(version: &Version) -> String {
+pub(super) fn filename(version: &Version, kind: InstallKind) -> String {
     use std::env::consts::{ARCH, EXE_SUFFIX, OS};
-    format!("jacaplan-{version}-{OS}-{ARCH}{EXE_SUFFIX}")
+    match kind {
+        InstallKind::Executable => format!("jacaplan-{version}-{OS}-{ARCH}{EXE_SUFFIX}"),
+        InstallKind::Debian => format!("jacaplan-{version}-linux-{ARCH}.deb"),
+        InstallKind::MacPackage => format!("jacaplan-{version}-macos-{ARCH}.pkg"),
+    }
 }
 
-fn parse(input: impl Read, current: &Version, repository: &str) -> Result<Option<Release>> {
+fn parse(
+    input: impl Read,
+    current: &Version,
+    repository: &str,
+    kind: InstallKind,
+) -> Result<Option<Release>> {
     let mut bytes = Vec::new();
     input.take(MAX_METADATA + 1).read_to_end(&mut bytes)?;
     ensure!(
@@ -90,7 +101,7 @@ fn parse(input: impl Read, current: &Version, repository: &str) -> Result<Option
         return Ok(None);
     }
     let newer = version.cmp_precedence(current).is_gt();
-    let name = filename(&version);
+    let name = filename(&version, kind);
     let unique = |name: &str| {
         let mut matches = latest.assets.iter().filter(|asset| asset.name == name);
         let asset = matches.next()?;
@@ -102,7 +113,11 @@ fn parse(input: impl Read, current: &Version, repository: &str) -> Result<Option
         .filter(|(file, sig)| {
             newer && (1..=MAX_PACKAGE).contains(&file.size) && sig.size == 64 && file.id != sig.id
         })
-        .map(|(binary, signature)| Package { binary, signature });
+        .map(|(binary, signature)| Package {
+            version: version.clone(),
+            binary,
+            signature,
+        });
     Ok(Some(Release {
         version,
         newer,
@@ -160,7 +175,7 @@ fn request(
     response(request.send())
 }
 
-pub(super) fn check() -> Result<Option<Release>> {
+pub(super) fn check(kind: InstallKind) -> Result<Option<Release>> {
     let repository = repository().context("No public update repository configured.")?;
     let response = request(
         &client()?,
@@ -177,6 +192,7 @@ pub(super) fn check() -> Result<Option<Release>> {
         response,
         &Version::parse(env!("CARGO_PKG_VERSION"))?,
         repository,
+        kind,
     )
 }
 
@@ -225,22 +241,25 @@ pub(super) fn download(asset: &Asset) -> Result<Response> {
 
 #[cfg(test)]
 pub(super) fn example() -> Release {
+    example_for(InstallKind::Executable)
+}
+
+#[cfg(test)]
+pub(super) fn example_for(kind: InstallKind) -> Release {
     let version = Version::new(1, 10, 0);
-    let name = filename(&version);
+    let name = filename(&version, kind);
     let json = serde_json::json!({
         "tag_name": "v1.10.0", "draft":false, "prerelease":false,
         "body":"Updated calendar tools", "assets":[
             {"id":5,"state":"uploaded","name":name,"size":8},
-            {"id":6,"state":"uploaded","name":format!("{name}.sig"),"size":64},
-            {"id":7,"state":"uploaded","name":"jacaplan-1.10.0-windows-x86_64-setup.exe","size":42},
-            {"id":8,"state":"uploaded","name":"jacaplan-1.10.0-macos-aarch64.pkg","size":42},
-            {"id":9,"state":"uploaded","name":"jacaplan-1.10.0-linux-x86_64.deb","size":42}
+            {"id":6,"state":"uploaded","name":format!("{name}.sig"),"size":64}
         ]
     });
     parse(
         json.to_string().as_bytes(),
         &Version::new(1, 9, 0),
         "example/planner",
+        kind,
     )
     .unwrap()
     .unwrap()
@@ -287,7 +306,12 @@ mod tests {
                     {"name":"jacaplan-2.0.0-unknown","state":"uploaded","id":1,"size":12}
                 ]
             });
-            parse(body.to_string().as_bytes(), &current, "new-owner/renamed")
+            parse(
+                body.to_string().as_bytes(),
+                &current,
+                "new-owner/renamed",
+                InstallKind::Executable,
+            )
         };
         for tag in ["v1.8.5", "v2.0.0-rc.1"] {
             assert!(info(tag, false, false).unwrap().is_none());
@@ -308,8 +332,43 @@ mod tests {
     }
 
     #[test]
+    fn packaged_installs_require_the_matching_signed_installer() {
+        let version = Version::new(2, 0, 0);
+        let current = Version::new(1, 9, 0);
+        let kinds = [
+            InstallKind::Executable,
+            InstallKind::Debian,
+            InstallKind::MacPackage,
+        ];
+        let mut assets = Vec::new();
+        for (i, kind) in kinds.into_iter().enumerate() {
+            let name = filename(&version, kind);
+            assets.push(json!({"name": name, "id": i * 2 + 1, "size": 8, "state": "uploaded"}));
+            assets.push(json!({"name": format!("{name}.sig"), "id": i * 2 + 2, "size": 64, "state": "uploaded"}));
+        }
+        let select = |kind, assets: &[serde_json::Value]| {
+            let body = json!({"tag_name": "v2.0.0", "draft": false, "prerelease": false, "assets": assets});
+            parse(
+                body.to_string().as_bytes(),
+                &current,
+                "example/planner",
+                kind,
+            )
+            .unwrap()
+            .unwrap()
+            .package
+        };
+        for (i, kind) in kinds.into_iter().enumerate() {
+            let package = select(kind, &assets).unwrap();
+            assert_eq!(package.binary.id, (i * 2 + 1) as u64);
+            assert_eq!(package.version, version);
+            assert!(select(kind, &assets[..i * 2 + 1]).is_none());
+        }
+    }
+
+    #[test]
     fn incomplete_duplicate_or_overlarge_assets_cannot_be_installed() {
-        let name = filename(&Version::new(2, 0, 0));
+        let name = filename(&Version::new(2, 0, 0), InstallKind::Executable);
         let binary = json!({"name": name, "id":1, "size":8, "state":"uploaded"});
         let signature =
             json!({"name": format!("{name}.sig"), "id":2, "size":64, "state":"uploaded"});
@@ -329,6 +388,7 @@ mod tests {
                 source.to_string().as_bytes(),
                 &Version::new(1, 0, 0),
                 "example/planner",
+                InstallKind::Executable,
             )
             .unwrap()
             .unwrap();
@@ -338,7 +398,8 @@ mod tests {
             parse(
                 std::io::repeat(0),
                 &Version::new(1, 0, 0),
-                "example/planner"
+                "example/planner",
+                InstallKind::Executable,
             )
             .is_err()
         );
