@@ -4,6 +4,74 @@ use super::*;
 use crate::{Command, Dependency, DurationBasis, Link, Session, TaskDuration};
 
 #[test]
+fn accepting_a_new_external_window_invalidates_the_saved_forecast() {
+    use crate::master::{ExternalLink, ExternalWindow, ProjectId, StandaloneLink, TaskRef};
+
+    let mut session = project();
+    let successor = add_elapsed(&mut session, "Validate delivery", 60, None);
+    let start = session.plan().start.and_hms_opt(8, 0, 0).unwrap();
+    let mut links = session.plan().external_links.clone();
+    links.entries.push(StandaloneLink {
+        link: ExternalLink {
+            predecessor: TaskRef {
+                project: ProjectId(1).into(),
+                task: TaskId(1),
+            },
+            successor: TaskRef {
+                project: ProjectId(2).into(),
+                task: successor,
+            },
+            link: Link::default(),
+        },
+        source_name: "Supplier".into(),
+        task_name: "Deliver equipment".into(),
+        window: ExternalWindow {
+            start,
+            finish: start,
+            duration: minutes(0),
+        },
+    });
+    session
+        .execute(Command::SetExternalLinks(links.clone()))
+        .unwrap();
+    let simulation = simulate(session.plan(), options(64), |_| true).unwrap();
+    session
+        .execute(Command::ScheduleRisk(Edit::Save(Box::new(SavedRun {
+            recorded: chrono::DateTime::UNIX_EPOCH,
+            simulation: simulation.clone(),
+        }))))
+        .unwrap();
+    assert!(
+        session
+            .plan()
+            .schedule_risk
+            .current(session.plan())
+            .is_some()
+    );
+
+    links.entries[0].task_name = "Deliver camera".into();
+    session
+        .execute(Command::SetExternalLinks(links.clone()))
+        .unwrap();
+    assert!(simulation.is_current(session.plan()));
+
+    let later = start + chrono::Duration::days(2);
+    links.entries[0].window.start = later;
+    links.entries[0].window.finish = later;
+    session.execute(Command::SetExternalLinks(links)).unwrap();
+    assert!(
+        session
+            .plan()
+            .schedule_risk
+            .current(session.plan())
+            .is_none()
+    );
+    let refreshed = simulate(session.plan(), options(64), |_| true).unwrap();
+    assert!(refreshed.finish.percentiles.p90 > simulation.finish.percentiles.p90);
+    assert!(refreshed.is_current(session.plan()));
+}
+
+#[test]
 fn deterministic_schedule_uses_exact_finish_and_distinguishes_slack() {
     let mut session = project();
     let long = add_elapsed(&mut session, "Build unit", 360, None);
