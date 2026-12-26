@@ -30,6 +30,18 @@ const FONTS: &[(&str, &str)] = &[
         ),
     ),
     (
+        "Noto Sans Arabic, Hebrew and Devanagari",
+        include_str!("../../crates/formats/assets/gantt-fonts/NOTO-LICENSE.txt"),
+    ),
+    (
+        "Droid Sans Fallback",
+        concat!(
+            include_str!("../../crates/formats/assets/gantt-fonts/DROID-NOTICE.txt"),
+            "\n",
+            include_str!("../../LICENSE-APACHE")
+        ),
+    ),
+    (
         "Hack Regular",
         include_str!("../../licenses/third-party/egui-default-fonts/Hack-Regular.txt"),
     ),

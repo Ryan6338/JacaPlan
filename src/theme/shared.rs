@@ -8,6 +8,7 @@ mod palettes;
 pub(crate) use choice::ThemeChoice;
 
 pub(crate) fn font_definitions() -> egui::FontDefinitions {
+    use jacaplan_formats::gantt_text::GanttFont;
     let mut fonts = egui::FontDefinitions::default();
     // The bundled monospace face covers arrows and geometric symbols missing
     // from the proportional and emoji fonts. Keep their existing glyphs first.
@@ -19,6 +20,16 @@ pub(crate) fn font_definitions() -> egui::FontDefinitions {
     for name in fallback {
         if !regular.contains(&name) {
             regular.push(name);
+        }
+    }
+    for face in GanttFont::FALLBACKS {
+        let name = face.name().to_owned();
+        fonts.font_data.insert(
+            name.clone(),
+            std::sync::Arc::new(egui::FontData::from_static(face.bytes())),
+        );
+        for family in fonts.families.values_mut() {
+            family.push(name.clone());
         }
     }
     fonts

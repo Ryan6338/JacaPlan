@@ -6,3 +6,5 @@ See ATTRIBUTION.md for source links and the location of applicable notices.
 
 The report fonts retain the Ubuntu Font Licence and upstream notices in
 crates/formats/assets/report-fonts/LICENCE.txt.
+
+The Gantt fallback fonts retain their notices in crates/formats/assets/gantt-fonts/.

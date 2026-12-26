@@ -4,6 +4,7 @@
 
 - Kestrel hardware is a synthetic test plan at `crates/formats/tests/fixtures/kestrel-hardware.jplan`. The generator in `crates/formats/examples/kestrel_hardware.rs` uses the model in `crates/formats/tests/support/kestrel_hardware.rs`. The Field Kit Launch example is the small planning demo in `examples/parallel-tracks.jplan` and its Schedule XML companion.
 - The report font directory includes Ubuntu font files and their [licence and copyright notices](crates/formats/assets/report-fonts/LICENCE.txt). JacaPlan uses these faces in rendered reports and may embed font data in PDF exports.
+- Gantt uses [Droid Sans Fallback](crates/formats/assets/gantt-fonts/DROID-NOTICE.txt) and [Noto Sans Arabic, Hebrew and Devanagari](crates/formats/assets/gantt-fonts/NOTO-LICENSE.txt). JacaPlan may embed these fonts in PDF exports.
 - Default desktop fonts come from the locked `epaint_default_fonts` package. The accompanying [font notices](licenses/third-party/egui-default-fonts/) come from the locked package. See the [font sources and licence information](https://github.com/emilk/egui/tree/0.32.3/crates/epaint_default_fonts).
 - The generated manual uses the assets that ship in mdBook 0.5.3. The tool's source and licence notices are part of the [mdBook release](https://github.com/rust-lang/mdBook/tree/v0.5.3).
 

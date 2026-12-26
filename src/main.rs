@@ -23,6 +23,7 @@ mod facility_dialog;
 mod field_indicators;
 mod gantt_fields;
 mod gantt_print;
+mod gantt_text;
 mod gantt_usage_pane;
 mod interim_dialog;
 mod live_desktop;

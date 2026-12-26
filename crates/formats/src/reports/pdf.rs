@@ -12,6 +12,7 @@ pub use network::{
 };
 
 use super::design::ReportTextFace;
+use crate::gantt_text::{GanttFont, ShapedText, needs_fallback};
 use anyhow::{Result, ensure};
 use chrono::{Days, NaiveDate, NaiveDateTime};
 use jacaplan_core::{
@@ -22,7 +23,7 @@ use pdf_writer::{
     Content, Finish, Name, Pdf, Rect, Ref, Str, TextStr,
     types::{CidFontType, FontFlags, SystemInfo, UnicodeCmap},
 };
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, io::Write};
 
 pub(super) const WIDTH: f32 = 842.0;
 pub(super) const HEIGHT: f32 = 595.0;
@@ -450,8 +451,7 @@ pub fn designed_report_pdf(
 }
 
 pub(super) fn report_text_width(text: &str, size: f32) -> f32 {
-    let font = ReportFont::new();
-    text.chars().map(|ch| font.glyph(ch).1).sum::<f32>() * size
+    ReportTextFace::Regular.width(text, size)
 }
 
 pub(super) fn wrap_report_text(text: &str, width: f32, size: f32, rows: usize) -> Vec<String> {
@@ -657,8 +657,10 @@ fn report_pdf_with_size(
     let emphasis_id = |face: ReportTextFace| {
         Ref::new(10 + 2 * count as i32 + pictures.len() as i32 + 6 * (face as i32 - 1))
     };
-    let mut next_shading =
+    let fallback_base =
         10 + 2 * count as i32 + pictures.len() as i32 + 6 * ReportTextFace::EMPHASIS.len() as i32;
+    let fallback_id = |face: GanttFont| Ref::new(fallback_base + 6 * (face as i32 - 1));
+    let mut next_shading = fallback_base + 6 * GanttFont::FALLBACKS.len() as i32;
     for (index, id) in page_ids.into_iter().enumerate() {
         let content_id = Ref::new(11 + 2 * index as i32);
         let mut shadings = Vec::new();
@@ -677,6 +679,9 @@ fn report_pdf_with_size(
             entries.pair(FONT, font);
             for (&face, styled) in &fonts.emphasis {
                 entries.pair(styled.resource(), emphasis_id(face));
+            }
+            for (&face, fallback) in &fonts.regular.fallbacks {
+                entries.pair(fallback.resource(), fallback_id(face));
             }
             entries.finish();
             if !gradient_ids.is_empty() {
@@ -705,6 +710,9 @@ fn report_pdf_with_size(
             .color_space_name(Name(b"DeviceRGB"));
     }
     fonts.regular.write(&mut pdf, font);
+    for (face, fallback) in fonts.regular.fallbacks {
+        fallback.write(&mut pdf, fallback_id(face));
+    }
     for (face, styled) in fonts.emphasis {
         styled.write(&mut pdf, emphasis_id(face));
     }
@@ -973,7 +981,9 @@ struct ReportFonts {
 
 struct ReportFont {
     face: ReportTextFace,
-    chars: BTreeMap<char, u16>,
+    fallback_face: Option<GanttFont>,
+    fallbacks: BTreeMap<GanttFont, ReportFont>,
+    chars: BTreeMap<(char, u16), u16>,
     glyphs: Vec<(char, u16, f32)>,
 }
 
@@ -985,6 +995,8 @@ impl ReportFont {
     fn with_face(face: ReportTextFace) -> Self {
         Self {
             face,
+            fallback_face: None,
+            fallbacks: BTreeMap::new(),
             chars: BTreeMap::new(),
             glyphs: vec![(' ', 0, 0.0)],
         }
@@ -995,7 +1007,9 @@ impl ReportFont {
     }
 
     fn resource(&self) -> Name<'static> {
-        if self.face == ReportTextFace::Regular {
+        if let Some(face) = self.fallback_face {
+            Name(face.name().as_bytes())
+        } else if self.face == ReportTextFace::Regular {
             FONT
         } else {
             Name(self.face.name().as_bytes())
@@ -1009,6 +1023,15 @@ impl ReportFont {
         text: &str,
         color: Color,
     ) {
+        if self.face == ReportTextFace::Regular && needs_fallback(text) {
+            self.draw_shaped(
+                content,
+                [x, y, size],
+                ShapedText::fit(text, max_width / size),
+                color,
+            );
+            return;
+        }
         let encoded = self.encode(text, max_width / size);
         content
             .set_fill_rgb(color.0, color.1, color.2)
@@ -1017,6 +1040,68 @@ impl ReportFont {
             .next_line(x, y)
             .show(Str(&encoded))
             .end_text();
+    }
+
+    fn draw_shaped(
+        &mut self,
+        content: &mut Content,
+        [x, y, size]: [f32; 3],
+        shaped: ShapedText<'_>,
+        color: Color,
+    ) {
+        if shaped.glyphs.is_empty() {
+            return;
+        }
+        content
+            .begin_marked_content_with_properties(Name(b"Span"))
+            .properties()
+            .actual_text(TextStr(&shaped.text));
+        content.set_fill_rgb(color.0, color.1, color.2).begin_text();
+        let mut previous = None;
+        // Keep the regular face in the same resource used by other text on the page.
+        let mut fallbacks = std::mem::take(&mut self.fallbacks);
+        for glyph in &shaped.glyphs {
+            let font = if glyph.font == GanttFont::Regular {
+                &mut *self
+            } else {
+                fallbacks.entry(glyph.font).or_insert_with(|| Self {
+                    fallback_face: Some(glyph.font),
+                    ..Self::new()
+                })
+            };
+            if previous != Some(glyph.font) {
+                content.set_font(font.resource(), size);
+                previous = Some(glyph.font);
+            }
+            let metrics = font.metrics();
+            let advance = metrics
+                .glyph_hor_advance(ttf_parser::GlyphId(glyph.id))
+                .unwrap_or_default();
+            let width = f32::from(advance) / f32::from(metrics.units_per_em());
+            let code = font.code(shaped.character(glyph), glyph.id, width);
+            content
+                .set_text_matrix([
+                    1.0,
+                    0.0,
+                    0.0,
+                    1.0,
+                    x + glyph.offset[0] * size,
+                    y + glyph.offset[1] * size,
+                ])
+                .show(Str(&code.to_be_bytes()));
+        }
+        self.fallbacks = fallbacks;
+        content.end_text().end_marked_content();
+    }
+
+    fn code(&mut self, ch: char, glyph: u16, width: f32) -> u16 {
+        *self.chars.entry((ch, glyph)).or_insert_with(|| {
+            let Ok(cid) = u16::try_from(self.glyphs.len()) else {
+                return 0;
+            };
+            self.glyphs.push((ch, glyph, width));
+            cid
+        })
     }
 
     fn encode(&mut self, text: &str, max_width: f32) -> Vec<u8> {
@@ -1039,16 +1124,15 @@ impl ReportFont {
         let mut out = Vec::new();
         for ch in visible.into_iter().chain(ending) {
             let (glyph, width) = self.glyph(ch);
-            let cid = *self.chars.entry(ch).or_insert_with(|| {
-                let Ok(cid) = u16::try_from(self.glyphs.len()) else {
-                    return 0;
-                };
-                self.glyphs.push((ch, glyph, width));
-                cid
-            });
+            let cid = self.code(ch, glyph, width);
             out.extend(cid.to_be_bytes());
         }
         out
+    }
+
+    fn metrics(&self) -> &ttf_parser::Face<'static> {
+        self.fallback_face
+            .map_or_else(|| self.face.metrics(), |face| face.face())
     }
 
     fn write(&self, pdf: &mut Pdf, font: Ref) {
@@ -1057,8 +1141,9 @@ impl ReportFont {
         let data = Ref::new(font.get() + 3);
         let cmap = Ref::new(font.get() + 4);
         let glyph_map = Ref::new(font.get() + 5);
-        let typeface = Name(self.face.name().as_bytes());
-        let metrics = self.face.metrics();
+        let name = self.fallback_face.map_or(self.face.name(), GanttFont::name);
+        let typeface = Name(name.as_bytes());
+        let metrics = self.metrics();
         let info = SystemInfo {
             registry: Str(b"Adobe"),
             ordering: Str(b"Identity"),
@@ -1101,12 +1186,23 @@ impl ReportFont {
             .cap_height(scale(metrics.capital_height().unwrap_or(700)))
             .stem_v(70.0)
             .font_file2(data);
-        let bytes = self.face.bytes();
-        pdf.stream(data, bytes)
-            .pair(Name(b"Length1"), bytes.len() as i32);
-        let map_name = format!("{}-Unicode", self.face.name());
+        if let Some(face) = self.fallback_face {
+            let bytes = face.bytes();
+            let mut compressed =
+                flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::fast());
+            compressed.write_all(bytes).unwrap();
+            let compressed = compressed.finish().unwrap();
+            pdf.stream(data, &compressed)
+                .filter(pdf_writer::Filter::FlateDecode)
+                .pair(Name(b"Length1"), bytes.len() as i32);
+        } else {
+            let bytes = self.face.bytes();
+            pdf.stream(data, bytes)
+                .pair(Name(b"Length1"), bytes.len() as i32);
+        }
+        let map_name = format!("{name}-Unicode");
         let mut unicode = UnicodeCmap::new(Name(map_name.as_bytes()), info);
-        for (&ch, &code) in &self.chars {
+        for (&(ch, _), &code) in &self.chars {
             unicode.pair(code, ch);
         }
         let unicode = unicode.finish();
