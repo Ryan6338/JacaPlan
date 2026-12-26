@@ -1,5 +1,10 @@
 # JacaPlan release notes
 
+## v0.3.1
+
+- Install signed updates from the Updates window on Windows, macOS and Debian. JacaPlan shows when it is downloading and installing, then offers to restart into the new version.
+- macOS and Debian use their system installers and may request administrator approval. Install v0.3.1 once using the installer when upgrading an older macOS or Debian package. Future updates can be installed from the app.
+
 ## v0.3.0
 
 - Saved schedule risk forecasts become stale when you accept changed dates from an external predecessor.
