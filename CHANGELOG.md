@@ -1,5 +1,14 @@
 # JacaPlan release notes
 
+## v0.3.0
+
+- Saved schedule risk forecasts become stale when you accept changed dates from an external predecessor.
+- On Linux, JacaPlan now includes unapplied report properties in the recovery copy when it receives a termination signal. It stays open if an advanced report editor needs attention.
+- Start explanations identify the purchase or external predecessor driving a task's start. Start explanations and task CSVs display dependency lag using the project's work time units.
+- Gantt charts and exported PDFs display task names in Japanese, Chinese, Arabic, Hindi and Hebrew.
+- Chart titles that fit in the PDF also stay visible in the desktop report preview.
+- Standalone HTML exports draw dependency arrows from the correct start or finish points. Summary toggles keep keyboard focus when you collapse or expand a section.
+
 ## v0.2.0
 
 - Install JacaPlan using Windows Setup (x86-64), a macOS package (Apple silicon or Intel), or a Debian package (AMD64 or ARM64). Portable builds remain available for all five targets.
