@@ -464,15 +464,51 @@ impl Plan {
                 },
                 skipped,
             ),
+            StartReason::Procurement {
+                item,
+                available,
+                skipped,
+            } => {
+                let name = self
+                    .procurement
+                    .index(*item)
+                    .map(|index| self.procurement.items()[index].details.name.as_str())
+                    .unwrap_or("A required purchase");
+                let available = self
+                    .localisation
+                    .short_weekday_date_time(available.datetime());
+                (
+                    format!(
+                        "{name} sets an earliest start of {available} because of purchase availability."
+                    ),
+                    skipped,
+                )
+            }
             StartReason::Predecessors {
                 links: dependencies,
                 finish,
                 skipped,
             } => {
+                let name = |id| {
+                    timing
+                        .external_predecessors
+                        .iter()
+                        .find_map(|(predecessor, name)| {
+                            (*predecessor == id).then_some(name.as_str())
+                        })
+                };
                 let names = dependencies
                     .iter()
-                    .filter_map(|dependency| self.index(dependency.predecessor))
-                    .map(|index| format!("{} (#{})", self.tasks[index].name, self.tasks[index].id))
+                    .map(|dependency| {
+                        let id = dependency.predecessor;
+                        if let Some(name) = name(id) {
+                            name.to_owned()
+                        } else if let Some(index) = self.index(id) {
+                            format!("{} (#{id})", self.tasks[index].name)
+                        } else {
+                            format!("Task #{id}")
+                        }
+                    })
                     .collect::<Vec<_>>()
                     .join(", ");
                 let finish = self.localisation.short_weekday_date_time(finish.datetime());
@@ -492,9 +528,20 @@ impl Plan {
                 {
                     let links = dependencies
                         .iter()
-                        .filter_map(|dependency| {
-                            self.index(dependency.predecessor)
-                                .map(|index| format!("{} ({dependency})", self.tasks[index].name))
+                        .map(|dependency| {
+                            let id = dependency.predecessor;
+                            if let Some(name) = name(id) {
+                                format!(
+                                    "{name} ({})",
+                                    dependency.link.display_with_units(self.work_time_units)
+                                )
+                            } else {
+                                let display = dependency.display_with_units(self.work_time_units);
+                                self.index(id).map_or_else(
+                                    || display.to_string(),
+                                    |index| format!("{} ({display})", self.tasks[index].name),
+                                )
+                            }
                         })
                         .collect::<Vec<_>>()
                         .join(", ");

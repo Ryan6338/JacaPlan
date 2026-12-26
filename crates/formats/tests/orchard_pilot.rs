@@ -4,6 +4,36 @@ use jacaplan_formats::{parse_native_session, reports::designed_report_pdf};
 const SAMPLE: &[u8] = include_bytes!("../../../examples/orchard-pilot.jplan");
 
 #[test]
+fn the_camera_purchase_explains_the_delayed_integration_start() {
+    use jacaplan_core::{Command, TaskDuration, procurement::Edit};
+
+    let mut session = parse_native_session(SAMPLE).unwrap();
+    let camera = ItemId(10);
+    let integration = session.plan().index(TaskId(19)).unwrap();
+    let original_start = session.schedule().rows[integration].start;
+    let item = session.plan().procurement.index(camera).unwrap();
+    let mut details = session.plan().procurement.items()[item].details.clone();
+    details.lead_time =
+        TaskDuration::parse_task_entry("47ed?", session.plan().work_time_units).unwrap();
+    session
+        .execute(Command::Procurement(Edit::Update {
+            id: camera,
+            details,
+        }))
+        .unwrap();
+
+    let timing = &session.schedule().rows[integration];
+    assert!(timing.start > original_start);
+    let explanation = session.plan().explain_start(timing);
+    assert!(explanation.contains("Survey camera"), "{explanation}");
+    assert!(
+        explanation.contains("purchase availability"),
+        "{explanation}"
+    );
+    assert!(!explanation.contains("Sprint 2"), "{explanation}");
+}
+
+#[test]
 fn orchard_pilot_opens_at_the_mid_project_review() {
     assert_eq!(
         SAMPLE,

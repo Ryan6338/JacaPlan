@@ -276,7 +276,11 @@ pub fn csv(plan: &Plan, schedule: &Schedule, report: CsvReport) -> String {
                         String::new()
                     },
                     plan.dependencies(task)
-                        .map(|dependency| dependency.to_string())
+                        .map(|dependency| {
+                            dependency
+                                .display_with_units(plan.work_time_units)
+                                .to_string()
+                        })
                         .collect::<Vec<_>>()
                         .join(", "),
                     spreadsheet_text(&names),

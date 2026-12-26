@@ -39,6 +39,11 @@ pub enum StartReason {
         finish: SchedulePoint,
         skipped: Vec<NaiveDate>,
     },
+    Procurement {
+        item: crate::procurement::ItemId,
+        available: SchedulePoint,
+        skipped: Vec<NaiveDate>,
+    },
     Children,
 }
 
@@ -68,6 +73,7 @@ pub struct Timing {
     /// Longest predecessor chain in links. Only summaries with dependencies have a rank.
     pub dependency_rank: Option<usize>,
     pub reason: StartReason,
+    pub(crate) external_predecessors: Vec<(TaskId, String)>,
     pub scheduled_late: bool,
     pub resource_delay: bool,
     pub leveling_delay: bool,
@@ -477,7 +483,7 @@ impl Schedule {
             .map(|(limit, &supply)| {
                 limit
                     .map(|(_, at)| resources.calendar.minute(at))
-                    .max(supply)
+                    .max(supply.map(|limit| limit.at))
             })
             .collect();
         let anchor = plan.finish_anchor.map(|at| resources.calendar.minute(at));
@@ -699,7 +705,7 @@ impl Schedule {
                     projection.summary[index],
                 )?;
                 dependency_conflicts[index] = procurement_limits[index]
-                    .is_some_and(|at| point.start < at)
+                    .is_some_and(|limit| point.start < limit.at)
                     || links
                         .iter()
                         .any(|link| link.at > link.target(point.start, point.finish));
@@ -800,7 +806,8 @@ impl Schedule {
                 .tasks
                 .get(&plan.tasks[index].id)
                 .is_some_and(|task| task.planning.manual_start.is_some());
-            dependency_conflicts[index] = procurement_limits[index].is_some_and(|at| start < at)
+            dependency_conflicts[index] = procurement_limits[index]
+                .is_some_and(|limit| start < limit.at)
                 || links.iter().any(|link| link.at > link.target(start, end));
             constraint_conflicts[index] = summary_limits[index]
                 .is_some_and(|(_, at)| start < resources.calendar.minute(at))
@@ -895,17 +902,44 @@ impl Schedule {
             segments[index] = resources.display_ranges(index, &placement)?;
             split_gaps[index] = resources.chart_gaps(index, &placement, &segments[index])?;
             resources.record(index, &placement)?;
-            reasons[index] = start_reason(
-                &resources.calendar,
-                origin_date,
-                &links,
-                PlacedTask {
-                    start: natural_start,
-                    finish: natural_finish,
-                    duration: 0,
-                },
-                start,
-            )?;
+            reasons[index] = if let Some(limit) = procurement_limits[index]
+                && (binding.map_or(Some(natural_start), |binding| binding.start) == Some(limit.at)
+                    || start < limit.at)
+                && projection.modes[index] == TaskMode::Automatic
+                && placement.actual_start.is_none()
+                && !pinned
+                && !constraint.is_some_and(|rule| rule.kind.fixed())
+                && limit.at > origin
+                && !links.iter().any(|link| {
+                    if link.link.kind.to_finish() {
+                        binding.is_some_and(|binding| binding.finish == Some(link.at))
+                    } else {
+                        link.at == limit.at
+                    }
+                }) {
+                let available = resources.calendar.point(limit.at)?;
+                StartReason::Procurement {
+                    item: limit.item,
+                    available,
+                    skipped: skipped_nonworking_after(
+                        &resources.calendar,
+                        available.date,
+                        resources.calendar.date(start)?,
+                    )?,
+                }
+            } else {
+                start_reason(
+                    &resources.calendar,
+                    origin_date,
+                    &links,
+                    PlacedTask {
+                        start: natural_start,
+                        finish: natural_finish,
+                        duration: 0,
+                    },
+                    start,
+                )?
+            };
             points[index] = PlacedTask {
                 start,
                 finish: end,
@@ -1115,6 +1149,7 @@ impl Schedule {
                     dependency_rank: ranks[index]
                         .filter(|_| !plan.is_summary(index) || graph.linked[index]),
                     reason,
+                    external_predecessors: Vec::new(),
                     scheduled_late: preferred[index].is_some()
                         && actual_start.is_none()
                         && !settings.is_some_and(|task| task.planning.dates_pinned())
@@ -1496,12 +1531,22 @@ fn start_reason(
     Ok(StartReason::Predecessors {
         links,
         finish,
-        skipped: if date > finish.date {
-            skipped(next_date(finish.date)?)
-        } else {
-            Vec::new()
-        },
+        skipped: skipped_nonworking_after(calendar, finish.date, date)?,
     })
+}
+
+fn skipped_nonworking_after(
+    calendar: &Timetable<'_>,
+    from: NaiveDate,
+    until: NaiveDate,
+) -> Result<Vec<NaiveDate>, PlanError> {
+    if until <= from {
+        return Ok(Vec::new());
+    }
+    Ok(skipped_days(next_date(from)?, until)
+        .into_iter()
+        .filter(|date| !calendar.plan.project_is_working(*date))
+        .collect())
 }
 
 fn link_bounds(

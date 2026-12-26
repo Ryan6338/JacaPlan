@@ -163,6 +163,44 @@ fn date(day: u32) -> NaiveDate {
 }
 
 #[test]
+fn start_explanation_and_task_csv_use_the_project_day_for_lag() {
+    use jacaplan_core::{Dependency, Link, WorkTimeUnits};
+    use jacaplan_formats::reports::{CsvReport, csv};
+
+    let mut session = session();
+    session
+        .execute(Command::SetWorkTimeUnits(WorkTimeUnits {
+            minutes_per_day: 540,
+            ..WorkTimeUnits::default()
+        }))
+        .unwrap();
+    let task = &session.plan().tasks[2];
+    session
+        .execute(Command::EditLinked {
+            id: task.id,
+            name: task.name.clone(),
+            duration: None,
+            predecessors: vec![Dependency {
+                predecessor: TaskId(2),
+                link: Link {
+                    lag: 480,
+                    ..Link::default()
+                },
+            }],
+            dates: None,
+        })
+        .unwrap();
+    let schedule = session.schedule();
+    assert!(
+        session
+            .plan()
+            .explain_start(&schedule.rows[2])
+            .contains("2FS+8h")
+    );
+    assert!(csv(session.plan(), schedule, CsvReport::Tasks).contains("2FS+8h"));
+}
+
+#[test]
 fn a_flexible_boundary_and_seven_and_a_half_hour_day_survive_both_file_formats() {
     use jacaplan_core::{Plan, TaskDuration, WorkTimeUnits};
     let mut session = Session::new(Plan::new("Conversion boundaries", date(5))).unwrap();

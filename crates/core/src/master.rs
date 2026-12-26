@@ -169,8 +169,30 @@ pub(crate) fn calculate_standalone(plan: &Plan) -> Result<Schedule, PlanError> {
             incoming.push((Some(record.window), link));
         }
     }
-    let (mut schedule, _) = schedule_project(plan, incoming, &indices, &BTreeMap::new())?;
+    let (mut schedule, external_tasks) =
+        schedule_project(plan, incoming, &indices, &BTreeMap::new())?;
     schedule.rows.truncate(plan.tasks.len());
+    let sources: BTreeMap<_, _> = plan
+        .external_links
+        .entries
+        .iter()
+        .map(|entry| (&entry.link.predecessor, entry))
+        .collect();
+    for row in &mut schedule.rows {
+        if let crate::StartReason::Predecessors { links, .. } = &row.reason {
+            row.external_predecessors = links
+                .iter()
+                .filter_map(|dependency| {
+                    let reference = external_tasks.get(&dependency.predecessor)?;
+                    let source = sources[reference];
+                    Some((
+                        dependency.predecessor,
+                        format!("{} · {}", source.task_name, source.source_name),
+                    ))
+                })
+                .collect();
+        }
+    }
     Ok(schedule)
 }
 
