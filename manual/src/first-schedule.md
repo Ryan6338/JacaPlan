@@ -1,5 +1,13 @@
 # Create your first schedule
 
+## Practise in the Gantt table
+
+Choose **? → Walkthrough** in the title bar. The walkthrough opens a separate practice plan, so you can try the Gantt table without changing your open project.
+
+Enter a value in the outlined cell and press **Enter** or choose **Apply**. **Show me** fills in the example and shows how the schedule changes. Choose **Next** to continue or **Back** to repeat an earlier step.
+
+In the last step, change **Prepare kit** to `2d`. Follow the arrows to see why **Kit ready** moves from Tuesday to Wednesday. Choose **Try again** and enter `4d` to see it move to Friday. **Finish**, **Close** or **Esc** discards the practice plan and returns you to your project.
+
 ## Build a small plan
 
 1. Start JacaPlan and choose **File → New plan**. In the Gantt grid, press **Insert**, type `Prepare kit` and press **Enter**. A new task starts at one working day.

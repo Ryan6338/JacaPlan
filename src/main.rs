@@ -396,7 +396,7 @@ fn project_xml_omissions(
 }
 
 struct App {
-    about: Option<about::About>,
+    help: Option<about::Help>,
     updates: updates::Updates,
     live_desktop: Option<live_desktop::Bridge>,
     window_title: String,
@@ -513,7 +513,7 @@ impl App {
 
     fn from_session(session: Session) -> Self {
         Self {
-            about: None,
+            help: None,
             updates: updates::Updates::default(),
             live_desktop: None,
             window_title: String::new(),
@@ -1484,7 +1484,7 @@ impl App {
     }
 
     fn other_modal_open(&self) -> bool {
-        self.about.is_some()
+        self.help.is_some()
             || self.error.is_some()
             || self.procurement_view.editing()
             || self.xml_import.is_some()
@@ -3531,7 +3531,7 @@ impl App {
 
     fn draw(&mut self, ctx: &Context, frame: Option<&eframe::Frame>) {
         self.draw_editor(ctx, frame);
-        about::show(ctx, &mut self.about);
+        about::show(ctx, &mut self.help);
     }
 
     fn draw_editor(&mut self, ctx: &Context, frame: Option<&eframe::Frame>) {
@@ -3585,7 +3585,7 @@ impl App {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
             self.switch(Switch::Close, ctx, frame);
         }
-        if !self.shared_projects.is_open() {
+        if !self.shared_projects.is_open() && self.help.is_none() {
             self.refresh_gantt_usage_focus(ctx);
             self.keyboard(ctx, frame);
         }

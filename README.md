@@ -25,7 +25,9 @@
 
 ![JacaPlan saves a baseline, extends Bench setup by one working day and traces the delayed release through the network diagram.](docs/screenshots/demo.gif)
 
-**Try it yourself.** Open [Field Kit Launch](examples/parallel-tracks.jplan) and choose **Baseline → Set baseline**.
+**Try it yourself.** Choose **? → Walkthrough** in the title bar to practise editing a Gantt table without changing your project.
+
+To follow the demo above, open [Field Kit Launch](examples/parallel-tracks.jplan) and choose **Baseline → Set baseline**.
 Drag the right edge of **Task A · Bench setup** to 13 January. Validation now starts a day later, moving **Release to field** from 15 to 16 January.
 The thin bars show the original dates. Use **Save as** to keep the sample intact.
 
@@ -75,7 +77,7 @@ cargo run --release --locked --bin jacaplan -- examples/parallel-tracks.jplan
 
 ## Support
 
-Use the [issue tracker](https://github.com/Ryan6338/JacaPlan/issues) for questions and bugs. In JacaPlan, **Report an issue** opens a GitHub draft. In a narrow window, use the arrow beside **?**. Follow [SECURITY.md](SECURITY.md) to report a vulnerability privately.
+Use the [issue tracker](https://github.com/Ryan6338/JacaPlan/issues) for questions and bugs. In JacaPlan, choose **? → Report an issue** in the title bar to open a GitHub draft. Follow [SECURITY.md](SECURITY.md) to report a vulnerability privately.
 
 ## Disclaimer
 
@@ -87,4 +89,4 @@ The applicable software licence governs its warranty and liability terms. This n
 
 JacaPlan’s original source, documentation and examples are available under your choice of the [MIT License](LICENSE-MIT) or the [Apache License 2.0](LICENSE-APACHE).
 
-Third-party material retains its own terms. See [ATTRIBUTION.md](ATTRIBUTION.md) and [NOTICE](NOTICE). Select **?** in the title bar to check the installed version and read the project, dependency and font licences offline.
+Third-party material retains its own terms. See [ATTRIBUTION.md](ATTRIBUTION.md) and [NOTICE](NOTICE). Select **? → About JacaPlan** in the title bar to check the installed version and read the project, dependency and font licences offline.

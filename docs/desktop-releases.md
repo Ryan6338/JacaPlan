@@ -43,7 +43,7 @@ Before publishing, test launch from the apps list, opening a sample `.jplan`, up
 
 ## Refresh embedded licences
 
-The executable includes the project licences, notices, attributions, font terms and a [desktop dependency inventory](../licenses/desktop.json). Open **? → Licences** to inspect the bundled texts offline. The title bar, About window and crash reporter all use the [public issue form](https://github.com/Ryan6338/JacaPlan/issues/new) unless `JACAPLAN_GITHUB_ISSUE_URL` overrides it at build time.
+The executable includes the project licences, notices, attributions, font terms and a [desktop dependency inventory](../licenses/desktop.json). Open **? → About JacaPlan → Licences** to inspect the bundled texts offline. **? → Report an issue**, the About window and the crash reporter all use the [public issue form](https://github.com/Ryan6338/JacaPlan/issues/new) unless `JACAPLAN_GITHUB_ISSUE_URL` overrides it at build time.
 
 After changing dependencies or desktop targets, run `python3 scripts/desktop-licences.py` with Python 3.11 or later. Review the updated inventory and any extra notices in [ATTRIBUTION.md](../ATTRIBUTION.md). The tool reads locked Cargo packages for all five targets and uses the local copies of missing upstream notices. Run `python3 scripts/desktop-licences.py --check` to reproduce the release check. Ordinary builds use the checked-in inventory directly.
 

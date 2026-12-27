@@ -1,3 +1,6 @@
+mod walkthrough;
+pub(super) use walkthrough::Walkthrough;
+
 use crate::{
     App, Column,
     backlog_view::BlockAction,
@@ -3076,6 +3079,7 @@ impl App {
         let mut group_action = None;
         let mut clicked_cell = None;
         let cell_editing_enabled = self.error.is_none()
+            && self.help.is_none()
             && self.pending.is_none()
             && self.task_information.is_none()
             && self.task_splits.is_none()

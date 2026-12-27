@@ -1,8 +1,8 @@
 # Support and licences
 
-Select **?** beside the version number to open **About JacaPlan**. It shows the installed version and build date. Expand **Attributions**, **Fonts** or **Licences** to read the bundled notices offline. In **Licences**, type a dependency name to find its terms.
+Select **?** beside the version number. Choose **Walkthrough** to [practise using the Gantt table](first-schedule.md#practise-in-the-gantt-table) or **About JacaPlan** to check the installed version and build date. In About, expand **Attributions**, **Fonts** or **Licences** to read the bundled notices offline. In **Licences**, type a dependency name to find its terms.
 
-Select **Report an issue** in the title bar to open a GitHub draft. On smaller windows, open the arrow beside **?** first. **Copy diagnostic information** in About copies only the version, available build details and target platform. Paste those details into the draft if they are useful.
+Choose **? → Report an issue** to open a GitHub draft. **Copy diagnostic information** in About copies only the version, available build details and target platform. Paste those details into the draft if they are useful.
 
 Use the [JacaPlan issue tracker](https://github.com/Ryan6338/JacaPlan/issues) for build, scheduling and documentation questions. Include the JacaPlan revision, operating system, smallest reproducible steps and a synthetic plan where possible.
 

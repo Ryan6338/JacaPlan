@@ -33,7 +33,7 @@ fn check_issue(output: &FullOutput) {
 }
 
 #[test]
-fn wide_and_compact_title_bars_open_the_public_issue_form_only_on_click() {
+fn report_an_issue_opens_from_the_help_menu_at_every_window_width() {
     assert_eq!(
         DEFAULT_ISSUE_URL,
         "https://github.com/Ryan6338/JacaPlan/issues/new"
@@ -41,7 +41,7 @@ fn wide_and_compact_title_bars_open_the_public_issue_form_only_on_click() {
     if option_env!("JACAPLAN_GITHUB_ISSUE_URL").is_none() {
         assert_eq!(issue_url().unwrap().as_str(), DEFAULT_ISSUE_URL);
     }
-    for width in [1260.0, 820.0] {
+    for width in [640.0, 820.0, 1260.0, 1920.0] {
         let ctx = Context::default();
         crate::configure(&ctx);
         ctx.enable_accesskit();
@@ -68,27 +68,53 @@ fn wide_and_compact_title_bars_open_the_public_issue_form_only_on_click() {
             .as_ref()
             .unwrap()
             .nodes;
-        assert!(nodes.iter().any(|(_, n)| n.label() == Some(ABOUT)));
-        let arrow = nodes.iter().find(|(_, n)| n.label() == Some("More help"));
-        if width == 820.0 {
-            assert!(label(&output, REPORT).is_none());
-            let rect = arrow.unwrap().1.bounds().unwrap();
-            let pos = egui::pos2(
-                (rect.x0 + rect.x1) as f32 * 0.5,
-                (rect.y0 + rect.y1) as f32 * 0.5,
-            );
-            assert!(pos.x > width * 0.5 && pos.y < 30.0);
-            click(&mut draw, pos);
-            draw(vec![]);
-            assert!(egui::Popup::is_any_open(&ctx));
-        } else {
-            assert!(arrow.is_none());
-            assert!(label(&output, REPORT).unwrap().y < 30.0);
-        }
+        assert!(nodes.iter().any(|(_, n)| n.label() == Some(HELP)));
+        assert!(!nodes.iter().any(|(_, n)| n.label() == Some("More help")));
+        assert!(label(&output, REPORT).is_none());
+        let help = label(&output, "?").unwrap();
+        assert!(help.x > width * 0.5 && help.y < 30.0);
+        assert!(click(&mut draw, help).platform_output.commands.is_empty());
+        draw(vec![]);
+        assert!(Popup::is_any_open(&ctx));
         let pos = label(&draw(vec![]), REPORT).unwrap();
+        assert!(pos.y > 30.0);
         check_issue(&click(&mut draw, pos));
         assert!(!app.updates.is_open());
-        assert!(app.about.is_none());
+        assert!(app.help.is_none());
+    }
+}
+
+#[test]
+fn question_mark_offers_walkthrough_and_about_at_both_title_bar_sizes() {
+    for width in [1260.0, 640.0] {
+        let ctx = Context::default();
+        crate::configure(&ctx);
+        let mut app = example_app();
+        let mut draw = |events| {
+            ctx.run(
+                egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, vec2(width, 560.0))),
+                    events,
+                    ..Default::default()
+                },
+                |ctx| app.draw(ctx, None),
+            )
+        };
+        draw(vec![]);
+        let help = label(&draw(vec![]), "?").unwrap();
+        click(&mut draw, help);
+        draw(vec![]);
+        let menu = draw(vec![]);
+        assert!(Popup::is_any_open(&ctx));
+        let walkthrough = label(&menu, WALKTHROUGH).unwrap();
+        let about = label(&menu, ABOUT).unwrap();
+        assert!(walkthrough.y > help.y && about.y > walkthrough.y);
+        let report = label(&menu, REPORT).unwrap();
+        assert!(report.y > about.y);
+        click(&mut draw, walkthrough);
+        draw(vec![]);
+        assert!(!Popup::is_any_open(&ctx));
+        assert!(matches!(app.help, Some(Help::Walkthrough(_))));
     }
 }
 
@@ -98,6 +124,7 @@ fn about_shows_build_details_and_copies_no_plan_data() {
     crate::configure(&ctx);
     let mut app = example_app();
     click_label(&mut app, &ctx, "?");
+    click_label(&mut app, &ctx, ABOUT);
     assert!(app.modal_open() && !app.updates.is_open());
     let output = frame(&mut app, &ctx, vec![]);
     for text in [
@@ -123,7 +150,7 @@ fn about_shows_build_details_and_copies_no_plan_data() {
     assert_eq!(app.selected, selected);
     assert!(app.deletion.is_none());
     frame(&mut app, &ctx, vec![key(Key::Escape, Modifiers::NONE)]);
-    assert!(app.about.is_none());
+    assert!(app.help.is_none());
 }
 
 #[test]
@@ -133,6 +160,7 @@ fn attribution_is_rendered_and_opens_the_public_example_on_click() {
     ctx.style_mut(|style| style.animation_time = 0.0);
     let mut app = example_app();
     click_label(&mut app, &ctx, "?");
+    click_label(&mut app, &ctx, ABOUT);
     click_label(&mut app, &ctx, "ATTRIBUTIONS (ATTRIBUTION.MD)");
     let output = frame(&mut app, &ctx, vec![]);
     assert!(output.platform_output.commands.is_empty());
@@ -157,6 +185,7 @@ fn licences_expand_offline_and_close_returns_to_the_plan() {
     ctx.style_mut(|style| style.animation_time = 0.0);
     let mut app = example_app();
     click_label(&mut app, &ctx, "?");
+    click_label(&mut app, &ctx, ABOUT);
     click_label(&mut app, &ctx, "LICENCES");
     let output = frame(&mut app, &ctx, vec![]);
     for text in [

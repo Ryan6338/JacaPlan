@@ -1027,7 +1027,6 @@ fn titlebar_drags_only_from_the_project_caption() {
         ("File", false),
         ("Project menu", false),
         ("Local plan", false),
-        ("Report an issue", false),
         ("?", false),
         (crate::titlebar::VERSION, false),
         ("Gantt", false),

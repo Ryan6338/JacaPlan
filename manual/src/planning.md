@@ -9,6 +9,8 @@
 | **Backlog** | Collect planned work before giving it scheduled dates. Use backlog items and time blocks to decide what is ready to schedule. |
 | **Procurement** | Track purchases and schedule tasks around the delivery of required parts. |
 
+Choose **? → Walkthrough** in the title bar to [practise adding tasks, linking them and moving a milestone](first-schedule.md#practise-in-the-gantt-table) without changing your project.
+
 ## Insert a row
 
 Hover near the top or bottom edge of a cell. Click the **+** in the circle at the centre of that edge. Type the new name and press **Enter**. Press **Esc** to cancel an empty row without changing the plan.

@@ -115,7 +115,7 @@ pub(super) fn show(
             updates.version_button(&mut version);
             version.set_style(ui.style().clone());
             version.spacing_mut().item_spacing.x = 3.0;
-            crate::about::controls(&mut version, ui.max_rect().center().x, title);
+            crate::about::help_button(&mut version);
             row.max.x = version.available_rect_before_wrap().right() - 5.0;
             let mut content = ui.new_child(
                 egui::UiBuilder::new()
