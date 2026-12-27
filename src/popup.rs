@@ -76,7 +76,11 @@ impl App {
                 return;
             }
         }
-        let popup = self.native_popup(ctx);
+        let editor = self
+            .walkthrough
+            .as_ref()
+            .map_or(&*self, |tour| &tour.editor);
+        let popup = editor.native_popup(ctx);
         let moving = input.viewport_id == ViewportId::ROOT
             && (popup.is_some() || ctx.memory(|m| m.top_modal_layer().is_some()))
             && crate::titlebar::take_popup_drag(ctx, input);

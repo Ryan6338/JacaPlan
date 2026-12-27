@@ -114,7 +114,8 @@ fn question_mark_offers_walkthrough_and_about_at_both_title_bar_sizes() {
         click(&mut draw, walkthrough);
         draw(vec![]);
         assert!(!Popup::is_any_open(&ctx));
-        assert!(matches!(app.help, Some(Help::Walkthrough(_))));
+        assert!(app.walkthrough.is_some());
+        assert!(!app.modal_open());
     }
 }
 

@@ -1,6 +1,7 @@
 mod grid;
 use crate::{App, menu, table, theme::Palette};
 use eframe::egui::{self, Context, Id, Key, Modifiers, RichText, Ui};
+pub(super) use grid::parse_price;
 use grid::{Column, Inline, Insertion};
 use jacaplan_core::{
     Command, Plan, Schedule, Session, TaskDuration, TaskId,
@@ -50,6 +51,7 @@ struct Draft {
     required_by: BTreeSet<TaskId>,
     search: String,
     focus: bool,
+    reveal_links: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -536,6 +538,19 @@ fn task_names(tasks: &HashMap<TaskId, &str>, ids: &BTreeSet<TaskId>) -> String {
 }
 
 impl ProcurementView {
+    pub(super) fn reveal_task_links(&mut self) {
+        if let Some(Dialog::Item(draft)) = &mut self.dialog {
+            draft.reveal_links = true;
+        }
+    }
+
+    pub(super) fn draft_lead_time(&self) -> Option<&str> {
+        match &self.dialog {
+            Some(Dialog::Item(draft)) => Some(&draft.lead),
+            _ => None,
+        }
+    }
+
     pub(super) fn editing(&self) -> bool {
         self.dialog.is_some()
     }
@@ -584,6 +599,7 @@ impl Draft {
             required_by: details.map(|d| d.required_by.clone()).unwrap_or_default(),
             search: String::new(),
             focus: true,
+            reveal_links: false,
         }
     }
 
@@ -707,12 +723,17 @@ impl Draft {
                     ),
                 ] {
                     let caption = ui.label(label);
-                    ui.add(
-                        egui::TextEdit::singleline(text)
-                            .desired_width(305.0)
-                            .hint_text(hint),
-                    )
-                    .labelled_by(caption.id);
+                    let mut edit = egui::TextEdit::singleline(text)
+                        .desired_width(305.0)
+                        .hint_text(hint)
+                        .show(ui);
+                    if label == "Estimated Lead Time"
+                        && text == "0d"
+                        && edit.response.gained_focus()
+                    {
+                        crate::table::EditFocus::SelectAll.place(&mut edit, text, ui.ctx());
+                    }
+                    edit.response.labelled_by(caption.id);
                     ui.end_row();
                 }
             });
@@ -724,7 +745,10 @@ impl Draft {
         }
         ui.separator();
         ui.horizontal(|ui| {
-            ui.strong("Task links");
+            let heading = ui.strong("Task links");
+            if std::mem::take(&mut self.reveal_links) {
+                heading.scroll_to_me(Some(egui::Align::TOP));
+            }
             ui.weak(format!(
                 "{} predecessors    ·    {} require this item",
                 self.predecessors.len(),

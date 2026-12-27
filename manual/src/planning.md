@@ -9,7 +9,7 @@
 | **Backlog** | Collect planned work before giving it scheduled dates. Use backlog items and time blocks to decide what is ready to schedule. |
 | **Procurement** | Track purchases and schedule tasks around the delivery of required parts. |
 
-Choose **? → Walkthrough** in the title bar to [practise adding tasks, linking them and moving a milestone](first-schedule.md#practise-in-the-gantt-table) without changing your project.
+Choose **? → Walkthrough** in the title bar to [practise with each planning tab](first-schedule.md#practise-in-the-planner) without changing your project.
 
 ## Insert a row
 

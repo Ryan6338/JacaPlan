@@ -3,7 +3,7 @@ mod licences;
 #[cfg(test)]
 mod tests;
 
-use crate::{board::Walkthrough, menu, theme::Palette};
+use crate::{menu, theme::Palette};
 use eframe::egui::{
     self, Align, Align2, Context, FontId, Id, Layout, Popup, Response, RichText, Ui, vec2,
 };
@@ -83,11 +83,6 @@ pub(super) fn help_button(ui: &mut Ui) {
     }
 }
 
-pub(super) enum Help {
-    Walkthrough(Walkthrough),
-    About(About),
-}
-
 #[derive(Default)]
 pub(super) struct About {
     licences: licences::Browser,
@@ -110,21 +105,20 @@ fn build_info() -> String {
     info
 }
 
-pub(super) fn show(ctx: &Context, state: &mut Option<Help>) {
+/// Returns true when the user asks to start a walkthrough.
+pub(super) fn show(ctx: &Context, state: &mut Option<About>) -> bool {
+    let closing = ctx.input(|input| input.viewport().close_requested());
     match ctx.data_mut(|data| data.remove_temp::<&'static str>(Id::new(HELP))) {
-        Some(WALKTHROUGH) => *state = Some(Help::Walkthrough(Walkthrough::new())),
-        Some(ABOUT) => *state = Some(Help::About(About::default())),
+        Some(WALKTHROUGH) => return !closing,
+        Some(ABOUT) => *state = Some(About::default()),
         _ => {}
     }
-    let Some(help) = state else { return };
-    let close = ctx.input(|input| input.viewport().close_requested())
-        || match help {
-            Help::Walkthrough(walkthrough) => walkthrough.show(ctx),
-            Help::About(about) => show_about(ctx, about),
-        };
-    if close {
+    if let Some(about) = state
+        && (closing || show_about(ctx, about))
+    {
         *state = None;
     }
+    false
 }
 
 fn show_about(ctx: &Context, about: &mut About) -> bool {

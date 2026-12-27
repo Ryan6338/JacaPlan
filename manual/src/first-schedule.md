@@ -1,12 +1,32 @@
 # Create your first schedule
 
-## Practise in the Gantt table
+## Practise in the planner
 
-Choose **? → Walkthrough** in the title bar. The walkthrough opens a separate practice plan, so you can try the Gantt table without changing your open project.
+Choose **? → Walkthrough** in the title bar. A blank practice plan opens with instructions above the planning tabs. Your current project, including unsaved work, stays open in the background.
 
-Enter a value in the outlined cell and press **Enter** or choose **Apply**. **Show me** fills in the example and shows how the schedule changes. Choose **Next** to continue or **Back** to repeat an earlier step.
+Each new exercise starts with a short demonstration. Follow the cursor as it highlights controls, types into fields and shows the result. When a step has several actions, the guide highlights the matching words as each action happens, both during the demo and when you try it yourself. When the demo ends, your practice plan returns to its previous state.
 
-In the last step, change **Prepare kit** to `2d`. Follow the arrows to see why **Kit ready** moves from Tuesday to Wednesday. Choose **Try again** and enter `4d` to see it move to Friday. **Finish**, **Close** or **Esc** discards the practice plan and returns you to your project.
+**Your turn** pulses until you click anywhere. You can click straight into the field to start. A pulsing outline then follows each field, button or menu item as you complete the actions. A key beside the outline shows when to press **Tab**, **Enter** or a shortcut. If you get stuck, the guide highlights **Replay**. When the guide marks the exercise **Done**, **Next step** pulses until you advance or undo the exercise.
+
+Start in **Gantt**. Click **New task name**, type `Prepare kit` and press **Enter**. Choose **Next step** to add a second task and link it to the first. As you work, the guide checks the plan and explains the result. After setting a baseline, change the first duration to `2d` and compare the handover date with the original.
+
+- **Pause** and **Resume** let you study a field or menu at your own pace. You can also press **Space**. The demo waits while you switch windows.
+- **Skip demo** or **Esc** lets you start immediately. **Replay** shows the action again. Watching a demo keeps your undo and redo history intact.
+- Use **Undo** or **Ctrl+Z** (**Command+Z** on macOS) to reverse your own plan edits. During a cell edit, **Esc** cancels the edit.
+- **Next step** and **Back** move through the instructions and keep your practice edits. You can skip a step or select a tab directly. If an exercise needs earlier examples, **Set up** supplies them in the practice plan.
+- **Hide guide** gives the planner more room. **Show guide** brings back the instructions. On the final step, try recalling the three planning actions before choosing **Show answer**.
+- **Finish** or **Exit walkthrough** discards the practice plan and returns to your project. Start the walkthrough again for a fresh plan. To keep a schedule, follow the steps below in your own project.
+
+| Tab | What you’ll practise |
+| --- | --- |
+| Gantt | Add tasks, link a milestone, set a baseline and see how a delay changes the finish. |
+| Network | Follow arrows, label dependencies and arrange task cards. |
+| Backlog | Capture an idea, estimate the remaining effort and update its status. |
+| Timeline | Present milestones and add the tasks that lead to delivery. |
+| Calendar | Find the project week and show durations on task bars. |
+| Resources | Add a person in Resource sheet, assign work in Task Usage and compare bookings in Resource usage, Resource graph and Team Planner. |
+| Procurement | Enter a quantity and unit price, then link delivery of the purchase to a task. |
+| Reports | Create a project overview, edit a section and preview the report. |
 
 ## Build a small plan
 

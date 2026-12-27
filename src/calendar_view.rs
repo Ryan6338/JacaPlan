@@ -20,7 +20,7 @@ pub(super) struct CalendarView {
     focus: Option<NaiveDate>,
     date_input: String,
     date_error: bool,
-    week: bool,
+    pub(super) week: bool,
     expand: bool,
     pub(super) link_mode: bool,
     agenda: Option<NaiveDate>,

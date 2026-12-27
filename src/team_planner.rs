@@ -62,12 +62,12 @@ enum Action {
 
 pub(super) struct TeamPlanner {
     date: Option<NaiveDate>,
-    days: i64,
+    pub(super) days: i64,
     drag: Option<Drag>,
     picked: Option<CardId>,
     previous_click: Option<(Id, f64)>,
     frame_click: Option<(Id, f64)>,
-    prevent_overallocations: bool,
+    pub(super) prevent_overallocations: bool,
     scroll_tick: f64,
 }
 
@@ -491,6 +491,12 @@ impl App {
                             },
                         )
                         .inner;
+                    if let Some(id) = resource {
+                        ui.ctx()
+                            .accesskit_node_builder(caption_response.id, |node| {
+                                node.set_label(format!("Resource #{id} · {name}"));
+                            });
+                    }
                     if state.double_clicked(&caption_response)
                         && let Some(id) = resource
                     {

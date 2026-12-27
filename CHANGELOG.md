@@ -1,5 +1,11 @@
 # JacaPlan release notes
 
+## v0.4.0
+
+- Choose ? → Walkthrough to practise in a blank project while your current plan stays open. The 31 exercises cover linking tasks, tracking a delay, assigning people, scheduling purchases and building a report.
+- Watch the cursor use each control and type an example, then try it yourself. The guide highlights the current instruction and the matching control, suggests **Replay** if you get stuck and explains the result when you succeed.
+- Pause a demonstration with **Space**, skip it with **Esc** or jump to any tab. **Set up** adds missing examples. Finish with a short recall check, then return to your original project with its unsaved changes intact.
+
 ## v0.3.1
 
 - Install signed updates from the Updates window on Windows, macOS and Debian. JacaPlan shows when it is downloading and installing, then offers to restart into the new version.

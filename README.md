@@ -25,7 +25,7 @@
 
 ![JacaPlan saves a baseline, extends Bench setup by one working day and traces the delayed release through the network diagram.](docs/screenshots/demo.gif)
 
-**Try it yourself.** Choose **? → Walkthrough** in the title bar to practise editing a Gantt table without changing your project.
+**Try it yourself.** Choose **? → Walkthrough** in the title bar to build a schedule from a blank practice plan. Watch the cursor demonstrate each step, then try it yourself, from adding the first task to creating a delivery report. Your open project stays separate.
 
 To follow the demo above, open [Field Kit Launch](examples/parallel-tracks.jplan) and choose **Baseline → Set baseline**.
 Drag the right edge of **Task A · Bench setup** to 13 January. Validation now starts a day later, moving **Release to field** from 15 to 16 January.

@@ -238,6 +238,31 @@ impl Default for Network {
 }
 
 impl Network {
+    pub(super) fn fit_example(&mut self, plan: &Plan, schedule: &Schedule, width: f32) {
+        if self.zoom == 100 && plan.tasks.len() == 3 {
+            let diagram = NetworkDiagram::new(plan, schedule, &self.current_layout(plan));
+            self.zoom = (width * 100.0 / diagram.size()[0]).clamp(70., 100.) as u16;
+        }
+    }
+
+    pub(super) fn copy_view_from(&mut self, source: &Self) {
+        self.zoom = source.zoom;
+        self.links.labels = source.links.labels;
+        self.arrangement = source.arrangement;
+    }
+
+    pub(super) fn arrangement(&self) -> Arrangement {
+        self.arrangement
+    }
+
+    pub(super) fn dependency_labels(&self) -> bool {
+        self.links.labels
+    }
+
+    pub(super) fn show_dependency_labels(&mut self) {
+        self.links.labels = true;
+    }
+
     pub(super) fn invalidate(&mut self) {
         self.layout = None;
         self.placement.cancel_drag();

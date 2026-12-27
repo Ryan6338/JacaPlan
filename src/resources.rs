@@ -25,7 +25,7 @@ use jacaplan_core::{
 use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Clone, Copy, Default, Eq, PartialEq)]
-enum UsageMetric {
+pub(super) enum UsageMetric {
     #[default]
     Work,
     Remaining,
@@ -61,7 +61,7 @@ pub(super) enum ResourcePage {
 pub(super) struct ResourceView {
     pub(super) page: ResourcePage,
     pub(super) graph: crate::resource_graph::ResourceGraph,
-    metric: UsageMetric,
+    pub(super) metric: UsageMetric,
     pub selected: Option<ResourceId>,
     pub new_kind: ResourceKind,
     pub dialog: Option<ResourceDialog>,
@@ -407,16 +407,8 @@ impl App {
                 .inner
                 .clicked()
                 && !active
-                && self.show_schedule_view(ScheduleView::Resources)
-                && self.finish_table_edit()
             {
-                self.resource_view.page = page;
-                if page == ResourcePage::Graph {
-                    self.resource_view
-                        .graph
-                        .focus_resource(self.resource_view.selected);
-                }
-                self.resource_view.table.reset_selection();
+                self.show_resource_page(page);
             }
         }
         for (view, label) in [
@@ -433,6 +425,20 @@ impl App {
                 self.show_schedule_view(view);
             }
         }
+    }
+
+    pub(super) fn show_resource_page(&mut self, page: ResourcePage) -> bool {
+        if !self.show_schedule_view(crate::ScheduleView::Resources) || !self.finish_table_edit() {
+            return false;
+        }
+        self.resource_view.page = page;
+        if page == ResourcePage::Graph {
+            self.resource_view
+                .graph
+                .focus_resource(self.resource_view.selected);
+        }
+        self.resource_view.table.reset_selection();
+        true
     }
 
     pub(super) fn resource_tools(&mut self, ui: &mut Ui) {
