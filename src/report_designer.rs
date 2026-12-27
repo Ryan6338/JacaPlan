@@ -80,7 +80,7 @@ pub(super) struct ReportDesigner {
     selected: Option<usize>,
     previous_click: Option<(Id, egui::Pos2, f64)>,
     selected_label: Option<ReportDataLabelKey>,
-    preview: bool,
+    pub(super) preview: bool,
     actual_size: bool,
     gesture: Option<canvas::Gesture>,
     dialog: Option<Dialog>,
@@ -153,6 +153,10 @@ enum NameAction {
 }
 
 impl ReportDesigner {
+    pub(super) fn current_page(&self) -> (usize, usize) {
+        (self.report, self.page)
+    }
+
     pub(super) fn editing(&self) -> bool {
         self.gesture.is_some() || self.dialog.is_some() && !self.shared_dialog_conflict
     }
@@ -516,6 +520,7 @@ impl App {
                     ui.close();
                 }
             });
+            jacaplan::menu_layout::wrap_toolbar_control(ui, "Preview", 0.);
             if ui
                 .add_enabled_ui(writable, |ui| menu::toggle(ui, "Preview", designer.preview))
                 .inner
@@ -749,12 +754,15 @@ impl App {
                     if !title.is_empty() {
                         ui.heading(title);
                     }
-                    ui.label("Report name");
-                    let edit =
-                        ui.add(egui::TextEdit::singleline(name).desired_width(f32::INFINITY));
+                    let caption = ui.label("Report name");
+                    let mut edit = egui::TextEdit::singleline(name)
+                        .desired_width(f32::INFINITY)
+                        .show(ui);
                     if std::mem::take(focus) {
-                        edit.request_focus();
+                        edit.response.request_focus();
+                        crate::table::EditFocus::SelectAll.place(&mut edit, name, ui.ctx());
                     }
+                    let edit = edit.response.labelled_by(caption.id);
                     let duplicate = name_in_use(reports, name, existing);
                     if duplicate {
                         ui.colored_label(

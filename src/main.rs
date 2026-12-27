@@ -72,6 +72,7 @@ mod timesheet_dialog;
 mod titlebar;
 mod updates;
 mod usage_range;
+mod walkthrough;
 #[cfg(target_os = "linux")]
 mod wayland_focus;
 mod wbs_dialog;
@@ -396,7 +397,8 @@ fn project_xml_omissions(
 }
 
 struct App {
-    about: Option<about::About>,
+    help: Option<about::About>,
+    walkthrough: Option<Box<walkthrough::Walkthrough>>,
     updates: updates::Updates,
     live_desktop: Option<live_desktop::Bridge>,
     window_title: String,
@@ -513,7 +515,8 @@ impl App {
 
     fn from_session(session: Session) -> Self {
         Self {
-            about: None,
+            help: None,
+            walkthrough: None,
             updates: updates::Updates::default(),
             live_desktop: None,
             window_title: String::new(),
@@ -1484,7 +1487,7 @@ impl App {
     }
 
     fn other_modal_open(&self) -> bool {
-        self.about.is_some()
+        self.help.is_some()
             || self.error.is_some()
             || self.procurement_view.editing()
             || self.xml_import.is_some()
@@ -1526,7 +1529,7 @@ impl App {
                 .is_some_and(recovery::Recovery::showing)
     }
 
-    fn keyboard(&mut self, ctx: &Context, frame: Option<&eframe::Frame>) {
+    fn keyboard(&mut self, ctx: &Context, frame: Option<&eframe::Frame>, practice: bool) {
         if self.updates.is_open()
             || self.plan_modal_open()
             || ctx.embed_viewports() && self.task_information.is_some()
@@ -1541,6 +1544,7 @@ impl App {
             return;
         }
         if self.view == ScheduleView::Network
+            && !egui::Popup::is_any_open(ctx)
             && ctx.input_mut(|input| input.consume_key(Modifiers::NONE, Key::Escape))
         {
             self.network.deselect_all(ctx);
@@ -1605,7 +1609,13 @@ impl App {
         let consume = |key, modifiers| ctx.input_mut(|input| input.consume_key(modifiers, key));
         let shortcut =
             |command: &KeyboardShortcut| ctx.input_mut(|input| input.consume_shortcut(command));
-        if consume(Key::S, Modifiers::COMMAND | Modifiers::SHIFT) {
+        if practice {
+            // Keep file shortcuts out of the disposable editor.
+            for key in [Key::S, Key::O, Key::N] {
+                consume(key, Modifiers::COMMAND);
+            }
+            consume(Key::S, Modifiers::COMMAND | Modifiers::SHIFT);
+        } else if consume(Key::S, Modifiers::COMMAND | Modifiers::SHIFT) {
             self.save(true, frame);
         } else if shortcut(&SAVE) {
             self.save(false, frame);
@@ -2507,7 +2517,11 @@ impl App {
     }
 
     fn update_window_title(&mut self, ctx: &Context) {
-        let title = self.window_caption(true);
+        let title = if let Some(tour) = &self.walkthrough {
+            tour.editor.window_caption(true)
+        } else {
+            self.window_caption(true)
+        };
         if self.window_title != title {
             ctx.send_viewport_cmd(egui::ViewportCommand::Title(title.clone()));
             self.window_title = title;
@@ -3531,7 +3545,10 @@ impl App {
 
     fn draw(&mut self, ctx: &Context, frame: Option<&eframe::Frame>) {
         self.draw_editor(ctx, frame);
-        about::show(ctx, &mut self.about);
+        if self.walkthrough.is_none() && about::show(ctx, &mut self.help) && !self.modal_open() {
+            self.walkthrough = Some(Box::new(walkthrough::Walkthrough::new(ctx)));
+            ctx.request_repaint();
+        }
     }
 
     fn draw_editor(&mut self, ctx: &Context, frame: Option<&eframe::Frame>) {
@@ -3570,6 +3587,21 @@ impl App {
                 Err(error) => self.error = Some(error),
             }
         }
+        // Closing the main window always goes through the original document's
+        // save/close guards. Only the practice editor sees tutorial input.
+        if close_requested {
+            self.walkthrough = None;
+        }
+        if let Some(tour) = &mut self.walkthrough {
+            if tour.show(ctx, frame) {
+                self.walkthrough = None;
+                locale::set(self.session.plan());
+                ctx.request_repaint();
+            }
+            self.update_window_title(ctx);
+            self.sync_recovery(ctx);
+            return;
+        }
         locale::set(self.session.plan());
         if self.draw_shared_links(ctx) || self.show_master(ctx, frame) {
             self.show_updates(ctx);
@@ -3580,16 +3612,76 @@ impl App {
             self.sync_recovery(ctx);
             return;
         }
-        let palette = Palette::current(ctx);
         if close_requested && !installing_update && !self.close_allowed && self.dirty() {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
             self.switch(Switch::Close, ctx, frame);
         }
-        if !self.shared_projects.is_open() {
-            self.refresh_gantt_usage_focus(ctx);
-            self.keyboard(ctx, frame);
+        self.draw_planner(ctx, frame, None);
+        let shared_projects::EditorUpdates {
+            signed_out,
+            deleted_project,
+            editor,
+        } = self.shared_projects.show(ctx);
+        let open_project_deleted = deleted_project.is_some_and(|deleted| {
+            self.workspace.as_ref().is_some_and(|workspace| {
+                let open = workspace.connection();
+                open.project == deleted.project && open.server.address() == deleted.server.address()
+            })
+        });
+        if (signed_out || open_project_deleted)
+            && let Some(workspace) = self.workspace.take()
+        {
+            if signed_out && !open_project_deleted {
+                workspace.leave();
+            }
+            self.load(Plan::new("Untitled plan", Local::now().date_naive()), None);
         }
-        self.toolbar(ctx, frame);
+        if let Some((connection, snapshot)) = editor {
+            self.open_workspace(ctx, connection, snapshot);
+        }
+        self.update_window_title(ctx);
+        if let Some(workspace) = &self.workspace {
+            workspace.request_presence_repaint(ctx, self.workspace_activity(ctx));
+        }
+        self.sync_recovery(ctx);
+    }
+
+    fn draw_planner(
+        &mut self,
+        ctx: &Context,
+        frame: Option<&eframe::Frame>,
+        guide: Option<&mut walkthrough::Guide>,
+    ) {
+        let practice = guide.is_some();
+        if let Some(guide) = guide
+            && guide.show(self, ctx)
+        {
+            return;
+        }
+        self.planner_keyboard(ctx, frame, practice);
+        if practice {
+            // Popups and modal backdrops use the whole screen by default,
+            // including the guide. Give them the same bounds as the planner
+            // while keeping the original pointer coordinate system.
+            let planner = ctx.available_rect();
+            let screen = ctx.input_mut(|i| std::mem::replace(&mut i.screen_rect, planner));
+            self.draw_plan_body(ctx, frame);
+            ctx.input_mut(|i| i.screen_rect = screen);
+        } else {
+            self.toolbar(ctx, frame);
+            self.draw_plan_body(ctx, frame);
+        }
+    }
+
+    fn planner_keyboard(&mut self, ctx: &Context, frame: Option<&eframe::Frame>, practice: bool) {
+        if !self.shared_projects.is_open() && self.help.is_none() {
+            self.refresh_gantt_usage_focus(ctx);
+            self.keyboard(ctx, frame, practice);
+        }
+    }
+
+    fn draw_plan_body(&mut self, ctx: &Context, frame: Option<&eframe::Frame>) {
+        let palette = Palette::current(ctx);
         egui::CentralPanel::default()
             .frame(
                 egui::Frame::new()
@@ -3682,33 +3774,6 @@ impl App {
         self.show_updates(ctx);
         self.show_task_information(ctx);
         self.timeline_dialog(ctx);
-        let shared_projects::EditorUpdates {
-            signed_out,
-            deleted_project,
-            editor,
-        } = self.shared_projects.show(ctx);
-        let open_project_deleted = deleted_project.is_some_and(|deleted| {
-            self.workspace.as_ref().is_some_and(|workspace| {
-                let open = workspace.connection();
-                open.project == deleted.project && open.server.address() == deleted.server.address()
-            })
-        });
-        if (signed_out || open_project_deleted)
-            && let Some(workspace) = self.workspace.take()
-        {
-            if signed_out && !open_project_deleted {
-                workspace.leave();
-            }
-            self.load(Plan::new("Untitled plan", Local::now().date_naive()), None);
-        }
-        if let Some((connection, snapshot)) = editor {
-            self.open_workspace(ctx, connection, snapshot);
-        }
-        self.update_window_title(ctx);
-        if let Some(workspace) = &self.workspace {
-            workspace.request_presence_repaint(ctx, self.workspace_activity(ctx));
-        }
-        self.sync_recovery(ctx);
     }
 }
 

@@ -10,8 +10,8 @@ pub(super) struct ResourceGraph {
     usage: usage::UsageCache,
     resources: Option<BTreeSet<ResourceId>>,
     initialized: bool,
-    period: ResourcePeriod,
-    metric: Metric,
+    pub(super) period: ResourcePeriod,
+    pub(super) metric: Metric,
     first: Option<NaiveDate>,
     date_input: String,
     date_error: bool,
@@ -111,7 +111,7 @@ impl ResourceGraph {
 }
 
 #[derive(Clone, Copy, Eq, PartialEq)]
-enum Metric {
+pub(super) enum Metric {
     Peak,
     UnitAvailability,
     PercentAllocation,
@@ -144,7 +144,7 @@ impl Metric {
         (Self::CumulativeCost, "Cumulative cost"),
     ];
 
-    fn label(self) -> &'static str {
+    pub(super) fn label(self) -> &'static str {
         Self::ALL
             .iter()
             .find(|&&(metric, _)| metric == self)
@@ -401,7 +401,7 @@ impl Metric {
         let (area, _) = ui.allocate_exact_size(
             vec2(
                 ui.available_width(),
-                (ui.available_height() - 74.0).max(150.0),
+                (ui.available_height() - 74.0).max(128.0),
             ),
             Sense::hover(),
         );

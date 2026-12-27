@@ -118,6 +118,12 @@ pub(super) struct TaskUsage {
     summary_columns: [bool; 4],
 }
 
+impl TaskUsage {
+    pub(super) fn metric_label(&self) -> &'static str {
+        metric_label(self.metric)
+    }
+}
+
 impl Default for TaskUsage {
     fn default() -> Self {
         Self {
@@ -166,6 +172,7 @@ impl App {
                 .filter(|row| row.scheduled)
                 .map(|row| row.start.date);
             range.controls(ui, self.session.plan().start, selected_start);
+            menu::wrap_dropdown(ui, metric_label(metric));
             crate::menu::combo("task-usage-metric")
                 .height(300.0)
                 .selected_text(metric_label(metric))
@@ -508,6 +515,11 @@ impl App {
                                         let arrow = crate::table::summary_toggle(
                                             &controls, controls.painter(), area, id.with("chevron"), !expanded,
                                         );
+                                        ui.ctx().accesskit_node_builder(arrow.id, |node| {
+                                            let action = if expanded { "Collapse" } else { "Expand" };
+                                            node.set_label(format!("{action} task #{}", task.id));
+                                            node.set_expanded(expanded);
+                                        });
                                         if arrow.clicked() {
                                             expanded = !expanded;
                                             ui.data_mut(|data| data.insert_temp(id, expanded));

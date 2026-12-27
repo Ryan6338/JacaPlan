@@ -193,6 +193,20 @@ pub(super) const SHEET_WIDTHS: [f32; 10] = [
     200.0, 86.0, 132.0, 108.0, 88.0, 112.0, 112.0, 105.0, 100.0, 155.0,
 ];
 impl TableEdits {
+    pub(super) fn cell_rect(&self, cell: Cell) -> Option<egui::Rect> {
+        self.positions
+            .iter()
+            .find(|p| p.cell == cell)
+            .map(|p| p.rect)
+    }
+
+    pub(super) fn editing_value(&self, cell: Cell) -> Option<&str> {
+        self.active
+            .as_ref()
+            .filter(|draft| draft.cell == cell)
+            .map(|draft| draft.text.as_str())
+    }
+
     #[cfg(test)]
     pub(super) fn rendered_cells(&self) -> usize {
         self.positions.len()

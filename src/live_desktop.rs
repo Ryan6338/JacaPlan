@@ -454,7 +454,7 @@ impl App {
     }
 
     fn plan_window_visible(&self) -> bool {
-        !self.master_visible && self.shared_master.is_none()
+        self.walkthrough.is_none() && !self.master_visible && self.shared_master.is_none()
     }
 
     pub(super) fn reply_live_state(&self, reply: Reply) {

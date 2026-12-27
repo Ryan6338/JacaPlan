@@ -375,7 +375,7 @@ pub(super) fn price_text(price: jacaplan_core::procurement::Price, currency: &st
     text
 }
 
-pub(super) fn parse_price(input: &str, currency: &str) -> Result<(u64, bool), String> {
+pub(crate) fn parse_price(input: &str, currency: &str) -> Result<(u64, bool), String> {
     let value = input.trim();
     let value = value.strip_prefix(currency).unwrap_or(value).trim();
     if value.is_empty() {
@@ -815,6 +815,10 @@ enum Request {
 }
 
 impl ProcurementView {
+    pub(crate) fn entry_editor_id(&self) -> Id {
+        editor_id(None, Column::Name)
+    }
+
     pub(crate) fn load_columns(&mut self, file: std::path::PathBuf) {
         self.skip_indent_warning =
             std::fs::read(file.with_file_name("procurement-skip-indent-warning.json"))

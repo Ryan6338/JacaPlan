@@ -437,6 +437,16 @@ impl BoardLayout {
         self.range_anchor = None;
     }
 
+    /// Scroll a row into view without putting a cell into click-to-edit mode.
+    pub(super) fn reveal_task_name(&mut self) {
+        self.cursor_column = None;
+        self.reveal_cell = true;
+    }
+
+    pub(super) fn has_selected_cell(&self) -> bool {
+        !self.cursor_new && self.cursor_column.is_some()
+    }
+
     pub(super) fn column(&self) -> usize {
         self.cursor_column.unwrap_or(1)
     }
@@ -2797,9 +2807,11 @@ impl App {
         } else {
             0.0
         };
-        if std::mem::take(&mut self.board_layout.reveal_cell)
+        if self.board_layout.reveal_cell
             || self.scroll_to && (self.new_task_row.is_some() || self.edit.is_some())
         {
+            // A sizing pass may have a wider grid than the final layout.
+            self.board_layout.reveal_cell = ui.ctx().will_discard();
             let column = self
                 .edit
                 .as_ref()
@@ -3076,6 +3088,7 @@ impl App {
         let mut group_action = None;
         let mut clicked_cell = None;
         let cell_editing_enabled = self.error.is_none()
+            && self.help.is_none()
             && self.pending.is_none()
             && self.task_information.is_none()
             && self.task_splits.is_none()
@@ -4043,7 +4056,7 @@ impl App {
     }
 }
 
-fn gantt_editor_id(task: TaskId, column: Column) -> Id {
+pub(super) fn gantt_editor_id(task: TaskId, column: Column) -> Id {
     Id::new(("edit-task", task, column))
 }
 

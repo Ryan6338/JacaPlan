@@ -677,6 +677,17 @@ impl App {
 }
 
 impl BacklogView {
+    pub(crate) fn reveal_remaining(&mut self, item: ItemId) {
+        self.grid.reveal = Some(Cell {
+            item: Some(item),
+            field: Field::Remaining,
+        });
+    }
+
+    pub(crate) fn entry_editor_id(&self) -> Id {
+        Cell::NEW.editor()
+    }
+
     pub(crate) fn inline_active(&self) -> bool {
         self.grid.inline.is_some()
     }

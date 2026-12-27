@@ -8,6 +8,8 @@ use eframe::egui::{
     self, Align, Align2, Context, FontId, Id, Layout, Popup, Response, RichText, Ui, vec2,
 };
 
+const HELP: &str = "Help";
+const WALKTHROUGH: &str = "Walkthrough";
 const ABOUT: &str = "About JacaPlan";
 const REPORT: &str = "Report an issue";
 const DEFAULT_ISSUE_URL: &str = concat!(env!("CARGO_PKG_REPOSITORY"), "/issues/new");
@@ -39,68 +41,45 @@ fn icon(ui: &Ui, center: egui::Pos2) {
     );
 }
 
-fn icon_button(ui: &mut Ui, label: &str) -> Response {
+pub(super) fn help_button(ui: &mut Ui) {
     let (_, rect) = ui.allocate_space(vec2(24.0, 24.0));
-    let response = ui.interact(rect, Id::new(("help", label)), egui::Sense::click());
-    response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label));
-    if response.hovered() || response.has_focus() {
-        ui.painter().rect_filled(rect, 5, Palette::ui(ui).hover);
-    }
-    response.on_hover_cursor(egui::CursorIcon::PointingHand)
-}
-
-fn help_button(ui: &mut Ui) {
-    let help = icon_button(ui, ABOUT);
-    icon(ui, help.rect.center());
-    if help.on_hover_text(ABOUT).clicked() {
-        ui.data_mut(|data| data.insert_temp(Id::new(ABOUT), true));
-    }
-}
-
-pub(super) fn controls(ui: &mut Ui, midpoint: f32, title: &str) {
-    let Some(url) = issue_url() else {
-        return help_button(ui);
-    };
-    // Keep room for the save status and a centred, draggable caption. The
-    // available span already excludes the version and native window controls.
-    let measure = |label: &str, font| {
-        ui.painter()
-            .layout_no_wrap(label.to_owned(), font, Palette::ui(ui).ink)
-            .size()
-            .x
-    };
-    let half_caption = measure(title, egui::TextStyle::Button.resolve(ui.style())) * 0.5;
-    let status = measure("Saving shared project", FontId::proportional(12.0)) + 36.0;
-    let width = measure(REPORT, FontId::proportional(12.0)) + 16.0;
-    let space =
-        ui.available_rect_before_wrap().right() - midpoint - 24.0 - ui.spacing().item_spacing.x;
-    if space >= status + half_caption.clamp(60.0, 150.0) + width {
-        help_button(ui);
-        ui.spacing_mut().button_padding = vec2(8.0, 3.0);
-        ui.spacing_mut().interact_size.y = 22.0;
-        report(
-            ui.add(egui::Button::new(RichText::new(REPORT).size(12.0)).corner_radius(6)),
-            &url,
+    let help = ui
+        .interact(rect, Id::new("help-button"), egui::Sense::click())
+        .on_hover_cursor(egui::CursorIcon::PointingHand);
+    help.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, HELP));
+    let open = Popup::is_id_open(ui.ctx(), Popup::default_response_id(&help));
+    ui.ctx()
+        .accesskit_node_builder(help.id, |node| node.set_expanded(open));
+    if open || help.hovered() || help.has_focus() {
+        let palette = Palette::ui(ui);
+        ui.painter().rect_filled(
+            rect,
+            5,
+            if open {
+                palette.selected
+            } else {
+                palette.hover
+            },
         );
-    } else {
-        let arrow = icon_button(ui, "More help");
-        let open = Popup::is_id_open(ui.ctx(), Popup::default_response_id(&arrow));
-        ui.ctx()
-            .accesskit_node_builder(arrow.id, |node| node.set_expanded(open));
-        menu::chevron(ui, arrow.rect.center(), Palette::ui(ui).ink, open);
-        Popup::menu(&arrow)
-            .style(menu::popup_style)
-            .width(175.0)
-            .show(|ui| {
-                report(menu::item(ui, REPORT), &url);
-                if menu::item(ui, ABOUT).clicked() {
-                    ui.data_mut(|data| data.insert_temp(Id::new(ABOUT), true));
+    }
+    icon(ui, help.rect.center());
+    Popup::menu(&help)
+        .style(menu::popup_style)
+        .width(175.0)
+        .show(|ui| {
+            for label in [WALKTHROUGH, ABOUT] {
+                if menu::item(ui, label).clicked() {
+                    ui.data_mut(|data| data.insert_temp(Id::new(HELP), label));
+                    ui.close();
                 }
-            });
-        if !open {
-            arrow.on_hover_text("More help · Report an issue");
-        }
-        help_button(ui);
+            }
+            if let Some(url) = issue_url() {
+                menu::divider(ui);
+                report(menu::item(ui, REPORT), &url);
+            }
+        });
+    if !open {
+        help.on_hover_text(HELP);
     }
 }
 
@@ -126,11 +105,23 @@ fn build_info() -> String {
     info
 }
 
-pub(super) fn show(ctx: &Context, state: &mut Option<About>) {
-    if ctx.data_mut(|data| data.remove_temp::<bool>(Id::new(ABOUT))) == Some(true) {
-        *state = Some(About::default());
+/// Returns true when the user asks to start a walkthrough.
+pub(super) fn show(ctx: &Context, state: &mut Option<About>) -> bool {
+    let closing = ctx.input(|input| input.viewport().close_requested());
+    match ctx.data_mut(|data| data.remove_temp::<&'static str>(Id::new(HELP))) {
+        Some(WALKTHROUGH) => return !closing,
+        Some(ABOUT) => *state = Some(About::default()),
+        _ => {}
     }
-    let Some(about) = state else { return };
+    if let Some(about) = state
+        && (closing || show_about(ctx, about))
+    {
+        *state = None;
+    }
+    false
+}
+
+fn show_about(ctx: &Context, about: &mut About) -> bool {
     let palette = Palette::current(ctx);
     let frame = egui::Frame::popup(&ctx.style())
         .fill(palette.panel)
@@ -181,9 +172,7 @@ pub(super) fn show(ctx: &Context, state: &mut Option<About>) {
                 },
             );
         });
-    if modal.should_close() {
-        *state = None;
-    }
+    modal.should_close()
 }
 
 impl About {
