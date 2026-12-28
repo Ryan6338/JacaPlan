@@ -14,6 +14,7 @@ impl Demo {
         transform: TSTransform,
         now: f64,
         step: &Step,
+        anchor: Rect,
     ) -> Rect {
         let area = painter.clip_rect();
         let cursor = transform * self.cursor;
@@ -37,7 +38,8 @@ impl Demo {
         });
         // The corner crop shares the live lesson's text and controls.
         let card = if painter.layer_id().order == eframe::egui::Order::Tooltip {
-            let anchor = tag.map_or(target, |(_, rect)| target.union(rect));
+            let anchor = anchor.union(target);
+            let anchor = tag.map_or(anchor, |(_, rect)| anchor.union(rect));
             instruction::show(
                 painter,
                 &self.editor,

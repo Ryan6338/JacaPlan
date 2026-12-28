@@ -24,6 +24,10 @@ pub(super) enum Action {
     Type(String),
 }
 
+pub(super) fn report_buttons() -> [Target; 2] {
+    ["Preview", "Export PDF…"].map(|label| Target::Text(label.into()))
+}
+
 pub(super) fn script(app: &App, step: &Step) -> Vec<Action> {
     use Action::*;
     use Target::*;
@@ -156,7 +160,11 @@ pub(super) fn script(app: &App, step: &Step) -> Vec<Action> {
             Type("Kit delivery".into()),
             click("Create report"),
         ],
-        Preview => vec![click("Preview")],
+        Preview => {
+            let [preview, export] = report_buttons();
+            // Show the sharing control without opening the system save dialog.
+            vec![Click(preview, Primary), Point(export)]
+        }
         Explore(_) => match step.page {
             Page::Network => vec![
                 click("Card layout"),

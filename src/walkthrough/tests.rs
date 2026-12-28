@@ -457,6 +457,51 @@ fn replay_preserves_a_completed_viewing_exercise_and_names_with_assignment_synta
 }
 
 #[test]
+fn preview_lesson_keeps_both_report_buttons_visible_and_points_out_export() {
+    let ctx = Context::default();
+    crate::configure(&ctx);
+    let mut app = App::new();
+    open(&mut app, &ctx);
+    let w = app.walkthrough.as_mut().unwrap();
+    let index = STEPS
+        .iter()
+        .position(|s| s.exercise == Exercise::Preview)
+        .unwrap();
+    Exercise::Preview.prepare(&mut w.editor);
+    w.guide.go_to(&mut w.editor, index);
+    w.guide.demonstrated = true;
+    for preview in [false, true] {
+        if preview {
+            click_label(&mut app, &ctx, "Preview");
+        }
+        for width in [1260., 640., 760., 960., 1600.] {
+            let out = ctx.run(
+                egui::RawInput {
+                    screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(width, 560.))),
+                    ..Default::default()
+                },
+                |ctx| app.draw(ctx, None),
+            );
+            let card = instruction_rect(&out);
+            let buttons = ["Preview", "Export PDF…"].map(|label| label_rect(&out, label));
+            for button in buttons {
+                assert!(
+                    !card.intersects(button.expand(8.)),
+                    "{width}: {card:?} covers {button:?}"
+                );
+            }
+            assert!(
+                highlight_ring(&out, &ctx, buttons[usize::from(preview)]).is_some(),
+                "{width}: preview={preview}"
+            );
+            if preview {
+                assert_eq!(marked_phrase(&out, &STEPS[index]), "Export PDF…");
+            }
+        }
+    }
+}
+
+#[test]
 fn returning_from_preview_exposes_the_layout_controls() {
     let ctx = Context::default();
     crate::configure(&ctx);

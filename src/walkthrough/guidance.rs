@@ -181,9 +181,12 @@ impl Guide {
         let ready = step.exercise.ready(app);
         let done = ready && self.completed(app, ctx);
         let mut phrase = None;
-        // Keep the comparison columns visible while reading the result.
-        let comparing = matches!((step.page, step.exercise), (Page::TaskUsage, Explore(_)));
-        if self.demonstrated && ready && (!done || comparing) {
+        // Some results point to another control after the exercise is done.
+        let highlight_result = matches!(
+            (step.page, step.exercise),
+            (Page::TaskUsage, Explore(_)) | (Page::Reports, Preview)
+        );
+        if self.demonstrated && ready && (!done || highlight_result) {
             let previous = self.turn.progress.stage;
             let hint = self.turn.progress.hint(app, step, ctx);
             if self.turn.progress.stage > previous {
@@ -192,7 +195,7 @@ impl Guide {
                 ctx.request_repaint();
             }
             if let Some(hint) = hint {
-                self.turn.anchor = Some(hint.paint(ctx));
+                self.turn.anchor = Some(step.instruction_anchor(ctx, hint.paint(ctx)));
                 phrase = Some(hint.phrase);
             }
         }
@@ -558,7 +561,8 @@ impl Progress {
                     Hint::at(first()?, 0)
                 }
             }
-            SelectCard | Preview => Hint::at(first()?, 0),
+            Preview => Hint::at(target(usize::from(app.report_designer.preview))?, 0),
+            SelectCard => Hint::at(first()?, 0),
             Explore(_) => match step.page {
                 Page::Network => {
                     if app.network.arrangement() == NetworkArrangement::StartDay {

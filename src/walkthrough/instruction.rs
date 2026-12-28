@@ -9,6 +9,18 @@ use eframe::egui::{
 use std::{ops::Range, sync::Arc};
 
 impl Step {
+    // Keep both report actions clear, even when the toolbar wraps. The
+    // spotlight still follows just the button relevant to the current phrase.
+    pub(super) fn instruction_anchor(&self, ctx: &Context, active: Rect) -> Rect {
+        if self.exercise != Exercise::Preview {
+            return active;
+        }
+        super::script::report_buttons()
+            .into_iter()
+            .filter_map(|button| button.rect(ctx))
+            .fold(active, Rect::union)
+    }
+
     pub(super) fn prompt(&self, app: &App) -> String {
         let plan = app.session.plan();
         let row = match self.exercise {

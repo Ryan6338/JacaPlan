@@ -224,9 +224,9 @@ pub(super) const STEPS: &[Step] = &[
     Step {
         page: Reports,
         title: "Review before sharing",
-        instruction: "[Choose `Preview`] to hide the editing controls. Check the text and page edges.",
+        instruction: "[Choose `Preview`] to hide the editing controls. Check the text and page edges, then [find `Export PDF…`].",
         exercise: Preview,
-        result: "Choose `Preview` again to return to editing. In your own project, `Export PDF…` makes a copy for sharing.",
+        result: "In your own project, [`Export PDF…`] makes a copy for sharing. Choose `Preview` again to return to editing.",
     },
     Step {
         page: Reports,

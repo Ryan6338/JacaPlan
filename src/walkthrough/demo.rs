@@ -183,11 +183,15 @@ impl Demo {
             .unwrap()
             .native_pixels_per_point = Some(pixels_per_point);
         let mut playing = true;
+        let mut anchor = Rect::NOTHING;
         let output = self.ctx.clone().run(input, |ctx| {
             self.editor.planner_keyboard(ctx, None, true);
             self.editor.draw_plan_body(ctx, None);
             if playing_frame && !ctx.will_discard() {
                 playing = self.advance(now);
+            }
+            if preview.is_none() {
+                anchor = step.instruction_anchor(ctx, self.interest);
             }
         });
         let (layer, clip, transform) = if let Some(crop) = preview {
@@ -205,7 +209,7 @@ impl Demo {
         let painter = host.layer_painter(layer).with_clip_rect(clip);
         painter.rect_filled(clip, 0, host.style().visuals.panel_fill);
         self.paint_editor(&painter, output, transform);
-        let card = self.paint_overlay(&painter, transform, now, step);
+        let card = self.paint_overlay(&painter, transform, now, step, transform * anchor);
         (playing, card)
     }
 
