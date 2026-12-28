@@ -233,7 +233,7 @@ window.addEventListener('load', () => {
         self.assertEqual(state["portable"], sorted(PREFIX + s for s in INSTALLERS))
         self.assertEqual(state["heading"], "Installers")
         self.assertEqual(state["hero"], "Download JacaPlan")
-        self.assertEqual(state["editor"], ["https://jacaplan-app.pages.dev/"])
+        self.assertEqual(state["editor"], ["https://app.jacaplan.com/"])
         self.assertFalse(state["featured"] or state["others"])
         self.assertFalse(state["expanded"] or state["note"])
 
@@ -246,7 +246,7 @@ window.addEventListener('load', () => {
             with self.subTest(system=system):
                 state = self.render(ASSETS, **browser)
                 self.assertEqual(state["hero"], f"Download for {system}")
-                self.assertEqual(state["editor"], ["https://jacaplan-app.pages.dev/"])
+                self.assertEqual(state["editor"], ["https://app.jacaplan.com/"])
                 title = f"Download for {system}"
                 if system == "Linux":
                     title += " Debian & Ubuntu"
