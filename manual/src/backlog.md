@@ -4,7 +4,7 @@ The **Backlog** tab tracks work items before and during scheduled delivery. Each
 
 <figure class="app-figure">
   <a href="images/backlog/overview.png">
-    <img src="images/backlog/overview.png" width="1255" height="439" alt="Orchard backlog with callouts for rank, status, remaining effort and each item’s assigned time block.">
+    <img src="images/backlog/overview.png" width="1255" height="456" alt="Orchard backlog with callouts for rank, status, remaining effort and each item’s assigned time block.">
     <span>View full size</span>
   </a>
   <figcaption>
