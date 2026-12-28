@@ -1,11 +1,20 @@
 use super::Demo;
-use crate::theme::Palette;
+use crate::{
+    theme::Palette,
+    walkthrough::{Step, instruction},
+};
 use eframe::egui::{
     Align2, Color32, FontId, Mesh, Painter, Rect, Shape, Stroke, emath::TSTransform, vec2,
 };
 
 impl Demo {
-    pub(super) fn paint_overlay(&self, painter: &Painter, transform: TSTransform, now: f64) {
+    pub(super) fn paint_overlay(
+        &self,
+        painter: &Painter,
+        transform: TSTransform,
+        now: f64,
+        step: &Step,
+    ) {
         let area = painter.clip_rect();
         let cursor = transform * self.cursor;
         let palette = Palette::current(painter.ctx());
@@ -15,11 +24,32 @@ impl Demo {
             ((now - self.start) / 0.3).clamp(0.0, 1.0)
         } as f32;
         let target = (transform * self.interest).expand2(vec2(7.0, 5.0));
+        let tag = self.hint.map(|hint| {
+            let width = if hint.len() > 5 { 102.0 } else { 57.0 };
+            let center = area
+                .shrink2(vec2(width * 0.5 + 5.0, 18.0))
+                .clamp(cursor + vec2(width * 0.5 + 20.0, 32.0));
+            (hint, Rect::from_center_size(center, vec2(width, 26.0)))
+        });
+        // The demo's example names and IDs can differ from the practice plan.
+        if target.is_positive() {
+            let anchor = tag.map_or(target, |(_, rect)| target.union(rect));
+            instruction::show(
+                painter.ctx(),
+                &self.editor,
+                step,
+                Some(anchor),
+                self.phrase,
+                false,
+            );
+        }
         if fade <= 0.0 {
             return;
         }
         let halo = Rect::from_center_size(cursor, vec2(24.0, 24.0));
         crate::walkthrough::spotlight::paint(painter, target, halo, fade);
+        // Keep the cursor visible as it crosses the floating instructions.
+        let painter = instruction::painter(painter.ctx()).with_clip_rect(area);
         let radius = if self.pressed { 10.0 } else { 17.0 };
         painter.circle_filled(cursor, radius, palette.accent.gamma_multiply(0.19 * fade));
         painter.circle_stroke(
@@ -50,15 +80,10 @@ impl Demo {
             arrow.to_vec(),
             Stroke::new(1.8_f32, Color32::BLACK.gamma_multiply(fade)),
         ));
-        if let Some(hint) = self.hint {
-            let width = if hint.len() > 5 { 102.0 } else { 57.0 };
-            let center = area
-                .shrink2(vec2(width * 0.5 + 5.0, 18.0))
-                .clamp(cursor + vec2(width * 0.5 + 20.0, 32.0));
-            let rect = Rect::from_center_size(center, vec2(width, 26.0));
+        if let Some((hint, rect)) = tag {
             painter.rect_filled(rect, 5, palette.primary.gamma_multiply(fade));
             painter.text(
-                center,
+                rect.center(),
                 Align2::CENTER_CENTER,
                 hint,
                 FontId::proportional(14.0),

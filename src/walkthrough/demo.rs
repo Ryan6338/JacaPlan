@@ -16,7 +16,7 @@ pub(super) struct Demo {
     ctx: Context,
     textures: HashMap<TextureId, TextureHandle>,
     actions: VecDeque<(usize, Action)>,
-    pub(super) phrase: Option<usize>,
+    phrase: Option<usize>,
     pub(super) paused: bool,
     last_frame: f64,
     playback: f64,
@@ -25,6 +25,7 @@ pub(super) struct Demo {
     canvas: Option<(egui::Vec2, f32)>,
     start: f64,
     since: f64,
+    arrived_at: Option<f64>,
     phase: usize,
     from: Pos2,
     cursor: Pos2,
@@ -108,6 +109,7 @@ impl Demo {
             },
             start,
             since: start + 0.5,
+            arrived_at: None,
             phase: 0,
             from,
             cursor: from,
@@ -117,7 +119,7 @@ impl Demo {
         })
     }
 
-    pub(super) fn show(&mut self, host: &Context) -> bool {
+    pub(super) fn show(&mut self, host: &Context, step: &Step) -> bool {
         let area = host.available_rect();
         if !area.is_positive() {
             return false;
@@ -179,7 +181,7 @@ impl Demo {
         painter.rect_filled(area, 0, host.style().visuals.panel_fill);
         let painter = painter.with_clip_rect(target);
         self.paint_editor(&painter, output, transform);
-        self.paint_overlay(&painter, transform, now);
+        self.paint_overlay(&painter, transform, now, step);
         playing
     }
 
@@ -243,7 +245,10 @@ impl Demo {
             Action::Drag(_, _) => Some("Drag"),
             _ => None,
         };
-        let mut move_to = |destination: Pos2, fraction: f32| {
+        // Wait one full second at each destination on the playback clock.
+        // This includes hover-only targets, field entry and both ends of a drag.
+        let mut move_to = |destination: Pos2, travel: f32| {
+            let fraction = elapsed / travel;
             let ease = |t: f32| {
                 let t = t.clamp(0.0, 1.0);
                 t * t * (3.0 - 2.0 * t)
@@ -260,6 +265,10 @@ impl Demo {
                 self.from.lerp(destination, ease(fraction))
             };
             self.events.push(Event::PointerMoved(self.cursor));
+            if fraction < 1.0 {
+                return false;
+            }
+            now - *self.arrived_at.get_or_insert(now) >= 1.0
         };
         match action {
             Action::Keypress(key) => {
@@ -276,8 +285,7 @@ impl Demo {
                 }
                 if self.phase == 0 {
                     // Park the pointer clear of the letters and insertion caret.
-                    move_to(self.interest.right_bottom(), elapsed / 0.22);
-                    if elapsed < 0.22 {
+                    if !move_to(self.interest.right_bottom(), 0.22) {
                         return true;
                     }
                     send_key(&mut self.events, Key::A, Modifiers::COMMAND);
@@ -308,14 +316,7 @@ impl Demo {
                         return elapsed < 1.0;
                     };
                     self.interest = rect;
-                    move_to(rect.center(), elapsed / 0.52);
-                    // A tooltip from a cell we crossed can still own the hit
-                    // test for one frame. Let it clear before pressing.
-                    let covered = self
-                        .ctx
-                        .layer_id_at(rect.center())
-                        .is_some_and(|layer| layer.order == egui::Order::Tooltip);
-                    if elapsed < 0.62 || (covered && elapsed < 1.0) {
+                    if !move_to(rect.center(), 0.52) {
                         return true;
                     }
                 }
@@ -329,8 +330,7 @@ impl Demo {
                         pos2(self.from.x, rect.center().y),
                         self.interest.size(),
                     );
-                    move_to(self.interest.center(), elapsed / 0.72);
-                    if elapsed < 0.84 {
+                    if !move_to(self.interest.center(), 0.72) {
                         return true;
                     }
                 }
@@ -349,6 +349,7 @@ impl Demo {
                     });
                     self.phase += 1;
                     if self.pressed {
+                        self.arrived_at = None;
                         self.since = now + 0.12;
                         self.from = self.cursor;
                         return true;
@@ -358,6 +359,7 @@ impl Demo {
             }
         }
         self.actions.pop_front();
+        self.arrived_at = None;
         self.phase = 0;
         self.from = self.cursor;
         true
@@ -409,8 +411,12 @@ mod tests {
                 }
                 let mut demo = Demo::new(&app, step, &ctx).unwrap();
                 let mut playing = true;
+                let mut stationary_since = now;
                 for frame in 0..210 {
                     now += 0.09;
+                    let cursor = demo.cursor;
+                    let pressed = demo.pressed;
+                    let drag = matches!(demo.actions.front(), Some((_, Action::Drag(_, _))));
                     // Shrink the desktop window during a field edit or drag.
                     let viewport = if frame >= 28 && size.x > 1000. {
                         egui::vec2(640., 415.)
@@ -423,8 +429,20 @@ mod tests {
                             time: Some(now),
                             ..Default::default()
                         },
-                        |host| playing = demo.show(host),
+                        |host| playing = demo.show(host, step),
                     );
+                    if cursor != demo.cursor {
+                        stationary_since = now;
+                    }
+                    if pressed != demo.pressed && (demo.pressed || drag) {
+                        let pause = now - stationary_since;
+                        // An explicit Point followed by a click in the very
+                        // same cell keeps the cursor still across two actions.
+                        assert!(pause >= 1.0, "{} paused for {pause}s", step.title);
+                        if step.exercise == Exercise::FirstTask || drag {
+                            assert!(pause < 1.1, "{} paused for {pause}s", step.title);
+                        }
+                    }
                     if !playing {
                         break;
                     }
@@ -466,7 +484,7 @@ mod tests {
             let mut tour = Walkthrough::new(&ctx);
             let mut time = 0.;
             for (number, step) in STEPS[..STEPS.len() - 1].iter().enumerate() {
-                tour.guide.go_to(&mut tour.editor, number);
+                assert_eq!(tour.guide.step, number, "{}", step.title);
                 assert!(step.exercise.ready(&tour.editor), "{}", step.title);
                 assert!(!tour.guide.completed(&tour.editor, &ctx), "{}", step.title);
                 tour.guide.demonstrated = true;
@@ -475,7 +493,7 @@ mod tests {
                 let mut actor = Demo::new(&tour.editor, step, &ctx).unwrap();
                 actor.ctx = ctx.clone();
                 let mut playing = true;
-                for _ in 0..150 {
+                for _ in 0..240 {
                     time += 0.09;
                     // Follow the instructions literally. Learners need not know
                     // the demo's Select All shortcut to replace a default value.
@@ -550,6 +568,18 @@ mod tests {
                             )
                         })
                     {
+                        let card = crate::walkthrough::tests::instruction_rect(&output);
+                        let target = tour.guide.turn.anchor.expect("active control");
+                        assert!(
+                            Rect::from_min_size(Pos2::ZERO, size).contains_rect(card),
+                            "{}: {card:?}",
+                            step.title
+                        );
+                        assert!(
+                            !target.intersects(card) && target.expand(17.).intersects(card),
+                            "{} at {size:?}: {card:?} should sit beside {target:?}",
+                            step.title
+                        );
                         let actual = crate::walkthrough::tests::marked_phrase(&output, step);
                         let expected = step
                             .prompt(&tour.editor)
@@ -564,12 +594,12 @@ mod tests {
                             ));
                         }
                     }
-                    if !playing {
+                    // The remaining demonstration may just point out the results.
+                    if !playing || tour.guide.completed(&tour.editor, &ctx) {
                         break;
                     }
                 }
-                if playing || !actor.actions.is_empty() || !tour.guide.completed(&tour.editor, &ctx)
-                {
+                if !tour.guide.completed(&tour.editor, &ctx) {
                     failures.push(format!(
                         "{} at {size:?} incomplete {:?}, {:?}",
                         step.title, actor.actions, tour.editor.error
@@ -585,6 +615,26 @@ mod tests {
                         _ => {}
                     }
                 }
+                // Let the feedback expire without clicking any guide controls.
+                for elapsed in [0.1, 5.0] {
+                    time += elapsed;
+                    let _ = ctx.run(
+                        egui::RawInput {
+                            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, size)),
+                            time: Some(time),
+                            ..Default::default()
+                        },
+                        |ctx| {
+                            tour.show(ctx, None);
+                        },
+                    );
+                }
+                assert_eq!(
+                    tour.guide.step,
+                    number + 1,
+                    "did not advance after {} at {size:?}: {failures:?}",
+                    step.title
+                );
             }
         }
         assert!(failures.is_empty(), "{}", failures.join("\n"));

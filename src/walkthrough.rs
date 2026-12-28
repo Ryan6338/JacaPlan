@@ -19,6 +19,36 @@ use eframe::egui::{self, Align, Context, Layout, RichText, Ui};
 use exercises::Exercise;
 use lessons::STEPS;
 
+pub(super) fn invite(ctx: &Context, open: &mut bool) -> bool {
+    let palette = Palette::current(ctx);
+    let frame = egui::Frame::popup(&ctx.style())
+        .fill(palette.panel)
+        .inner_margin(20)
+        .corner_radius(12);
+    let modal = egui::Modal::new(egui::Id::new("welcome"))
+        .frame(frame)
+        .show(ctx, |ui| {
+            ui.set_width(390.0);
+            ui.spacing_mut().item_spacing.y = 10.0;
+            ui.label(table::bold(RichText::new("Welcome to JacaPlan").size(20.0)));
+            ui.label("Want to try the walkthrough? Learn to add tasks, link them and build a report in a separate practice plan.");
+            ui.weak("You can start it anytime from ? → Walkthrough.");
+            ui.add_space(4.0);
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                let start = menu::primary(ui, "Start walkthrough").clicked();
+                if menu::command(ui, "Skip", true).clicked() {
+                    ui.close();
+                }
+                start
+            }).inner
+        });
+    if modal.should_close() {
+        *open = false;
+        ctx.request_repaint();
+    }
+    modal.inner
+}
+
 pub(super) struct Walkthrough {
     pub(super) editor: App,
     guide: Guide,
@@ -62,19 +92,14 @@ impl Walkthrough {
         // collapsed rows, cell selections and disk-backed column orders separate.
         ctx.data_mut(|data| std::mem::swap(data, &mut self.widgets));
         self.editor.draw_planner(ctx, frame, Some(&mut self.guide));
-        let phrase = if let Some(demo) = &mut self.guide.demo {
-            if demo.show(ctx) {
-                demo.phrase
-            } else {
+        if let Some(demo) = &mut self.guide.demo {
+            self.guide.turn.advance_at = None;
+            if !demo.show(ctx, &STEPS[self.guide.step]) {
                 self.guide.demo = None;
                 ctx.request_repaint();
-                None
             }
         } else {
-            self.guide.highlight(&mut self.editor, ctx)
-        };
-        if let (Some(instruction), Some(index)) = (self.guide.instruction.take(), phrase) {
-            instruction.highlight(index);
+            self.guide.show_instructions(&mut self.editor, ctx);
         }
         if crate::about::show(ctx, &mut self.editor.help) {
             self.guide.hidden = false;
@@ -93,11 +118,13 @@ pub(super) struct Guide {
     show_answer: bool,
     demo: Option<demo::Demo>,
     turn: Turn,
-    instruction: Option<instruction::Instruction>,
 }
 
 #[derive(Default)]
 struct Turn {
+    anchor: Option<egui::Rect>,
+    advance_at: Option<f64>,
+    reviewing: bool,
     suggest_replay: bool,
     last_edit: Option<(u64, u8)>,
     clicks: u8,
@@ -237,7 +264,10 @@ impl Guide {
         };
         if app.finish_edit() && next.page.open(app) {
             app.status = None;
+            let backwards = step < self.step;
             self.enter(app, step);
+            // Let Back stay on a previously completed lesson for review.
+            self.turn.reviewing = backwards;
         }
     }
 
@@ -394,22 +424,32 @@ impl Guide {
                     "Watch the demo"
                 };
                 ui.label(table::bold(RichText::new(mode).color(palette.accent)));
-            } else if !last && !setup && !done {
+            } else if !last && !setup {
                 ui.add_space(8.0);
-                ui.label("Your turn");
+                if done {
+                    let status = if let Some(deadline) = self.turn.advance_at {
+                        let seconds = (deadline - ui.input(|i| i.time)).ceil().max(1.);
+                        format!("Done · Next in {seconds}s")
+                    } else {
+                        "Done".into()
+                    };
+                    ui.label(table::bold(RichText::new(status).color(palette.accent)));
+                } else {
+                    ui.label("Your turn");
+                }
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 let next = if last {
-                    menu::primary(ui, "Finish")
-                        .on_hover_text("Discard practice edits and return to your project")
+                    let finish = menu::primary(ui, "Finish")
+                        .on_hover_text("Discard practice edits and return to your project");
+                    self.turn.anchor = Some(finish.rect);
+                    finish
                 } else {
-                    guide_button(ui, "Next step", done && self.demo.is_none()).on_hover_text(
-                        format!(
-                            "{} · {}",
-                            STEPS[number + 1].page.label(),
-                            STEPS[number + 1].title
-                        ),
-                    )
+                    menu::command(ui, "Next step", true).on_hover_text(format!(
+                        "{} · {}",
+                        STEPS[number + 1].page.label(),
+                        STEPS[number + 1].title
+                    ))
                 };
                 if next.clicked() {
                     self.go_to(app, self.step + 1);
@@ -434,13 +474,11 @@ impl Guide {
                         ui.ctx().request_repaint();
                     }
                 } else if setup {
-                    if guide_button(ui, "Set up", true)
-                        .on_hover_text(
-                            "Add missing examples from earlier steps to this practice plan",
-                        )
-                        .clicked()
-                        && app.finish_edit()
-                    {
+                    let setup_button = guide_button(ui, "Set up", true).on_hover_text(
+                        "Add missing examples from earlier steps to this practice plan",
+                    );
+                    self.turn.anchor = Some(setup_button.rect);
+                    if setup_button.clicked() && app.finish_edit() {
                         exercise.prepare(app);
                         exercise.reveal(app);
                         self.demonstrated = false;
@@ -451,9 +489,6 @@ impl Guide {
                         .clicked()
                     {
                         self.demo = demo::Demo::new(app, step, ui.ctx());
-                    }
-                    if done {
-                        ui.label(table::bold(RichText::new("Done").color(palette.accent)));
                     }
                 } else {
                     let label = if self.show_answer {
@@ -467,14 +502,6 @@ impl Guide {
                 }
             });
         });
-        ui.add_space(3.);
-        let feedback = (done && self.demo.is_none()) || (last && self.show_answer);
-        // Replaying a finished lesson can use different example names or IDs.
-        let example = self.demo.as_ref().map_or(&*app, |demo| &*demo.editor);
-        let instruction = instruction::Instruction::show(ui, example, step, setup, feedback);
-        if number == self.step && !setup {
-            self.instruction = Some(instruction);
-        }
         let (track, _) =
             ui.allocate_exact_size(egui::vec2(ui.available_width(), 3.0), egui::Sense::hover());
         ui.painter().rect_filled(track, 2, palette.line);

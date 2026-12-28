@@ -83,6 +83,35 @@ fn done(app: &App) {
 }
 
 #[test]
+fn the_welcome_prompt_starts_or_dismisses_without_changing_the_open_plan() {
+    for choice in ["Start walkthrough", "Skip", "Escape"] {
+        let ctx = Context::default();
+        crate::configure(&ctx);
+        let mut app = example_app();
+        let original = app.session.plan().clone();
+        app.offer_walkthrough = true;
+        frame(&mut app, &ctx, vec![]);
+        let output = frame(&mut app, &ctx, vec![key(Key::Insert, Modifiers::NONE)]);
+        label_rect(&output, "Welcome to JacaPlan");
+        assert!(app.new_task_row.is_none());
+        if choice == "Escape" {
+            frame(&mut app, &ctx, vec![key(Key::Escape, Modifiers::NONE)]);
+        } else {
+            click_label(&mut app, &ctx, choice);
+        }
+        assert!(!app.offer_walkthrough, "{choice}");
+        assert_eq!(app.walkthrough.is_some(), choice == "Start walkthrough");
+        if app.walkthrough.is_none() {
+            open(&mut app, &ctx);
+        }
+        assert!(editor(&app).session.plan().tasks.is_empty());
+        click_label(&mut app, &ctx, "Exit walkthrough");
+        assert!(!app.offer_walkthrough && app.walkthrough.is_none());
+        assert_eq!(app.session.plan(), &original);
+    }
+}
+
+#[test]
 fn examples_run_end_to_end_in_a_fresh_editor_and_finish_restores_the_dirty_plan() {
     let ctx = Context::default();
     crate::configure(&ctx);
@@ -619,38 +648,48 @@ fn demo_types_then_returns_control_without_changing_the_learners_history() {
 }
 
 #[test]
-fn next_step_stays_highlighted_while_the_exercise_is_complete() {
+fn completion_advances_after_feedback_unless_undone_hidden_or_reviewing() {
     let ctx = Context::default();
     crate::configure(&ctx);
     let mut app = App::new();
     open(&mut app, &ctx);
     skip_demo(&mut app, &ctx);
-    let highlighted = |app: &mut App| {
-        let output = frame(app, &ctx, vec![]);
-        let label = label_rect(&output, "Next step");
-        highlight_ring(&output, &ctx, label).is_some()
+    let wait = |app: &mut App, seconds: f64, focused| {
+        let time = ctx.input(|i| i.time) + seconds;
+        let _ = ctx.run(
+            egui::RawInput {
+                time: Some(time),
+                focused,
+                ..Default::default()
+            },
+            |ctx| app.draw(ctx, None),
+        );
     };
-    assert!(!highlighted(&mut app));
+    wait(&mut app, 10., true);
+    assert_eq!(tour(&app).guide.step, 0);
     click_label(&mut app, &ctx, "New task name");
     enter(&mut app, &ctx, "Prepare kit");
-    assert!(highlighted(&mut app));
-    crate::tests::click_at(
-        &mut app,
-        &ctx,
-        egui::pos2(960.0, 570.0),
-        egui::PointerButton::Primary,
-        3,
-    );
-    assert!(highlighted(&mut app));
+    wait(&mut app, 1., true);
+    assert_eq!(tour(&app).guide.step, 0);
     click_label(&mut app, &ctx, "Undo");
-    assert!(!highlighted(&mut app));
+    wait(&mut app, 10., true);
+    assert_eq!(tour(&app).guide.step, 0);
     click_label(&mut app, &ctx, "Redo");
-    assert!(highlighted(&mut app));
-    click_label(&mut app, &ctx, "Next step");
+    click_label(&mut app, &ctx, "Hide guide");
+    wait(&mut app, 10., true);
+    assert_eq!(tour(&app).guide.step, 0);
+    click_label(&mut app, &ctx, "Show guide");
+    wait(&mut app, 10., false);
+    wait(&mut app, 10., true);
+    assert_eq!(tour(&app).guide.step, 0);
+    wait(&mut app, 4., true);
     assert_eq!(tour(&app).guide.step, 1);
-    assert!(!highlighted(&mut app));
-    skip_demo(&mut app, &ctx);
-    assert!(!highlighted(&mut app));
+    frame(&mut app, &ctx, vec![]);
+    assert!(tour(&app).guide.demo.is_some());
+    click_label(&mut app, &ctx, "Back");
+    wait(&mut app, 10., true);
+    assert_eq!(tour(&app).guide.step, 0);
+    assert_eq!(editor(&app).session.plan().tasks.len(), 1);
 }
 
 #[test]
@@ -767,6 +806,23 @@ fn the_live_outline_pulses_without_moving_the_underlying_control() {
     assert_eq!(sample(17.6).1, small);
     ctx.style_mut(|style| style.animation_time = 0.);
     assert_eq!(sample(18.4), sample(19.2));
+}
+
+pub(super) fn instruction_rect(output: &egui::FullOutput) -> Rect {
+    let node = output
+        .platform_output
+        .accesskit_update
+        .as_ref()
+        .unwrap()
+        .nodes
+        .iter()
+        .find(|(id, _)| id.0 == egui::Id::new("walkthrough-instruction").value())
+        .expect("accessible floating instructions");
+    let bounds = node.1.bounds().unwrap();
+    Rect::from_min_max(
+        egui::pos2(bounds.x0 as f32, bounds.y0 as f32),
+        egui::pos2(bounds.x1 as f32, bounds.y1 as f32),
+    )
 }
 
 // Check the glyphs under the marker, including phrases split across rows.

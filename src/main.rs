@@ -136,6 +136,8 @@ fn main() -> eframe::Result {
     #[cfg(target_os = "linux")]
     let termination = async_signal::Signals::new([async_signal::Signal::Term])
         .map_err(|error| eframe::Error::AppCreation(error.into()))?;
+    let offer_walkthrough = live_session.is_none()
+        && local_data::directory().is_some_and(|dir| local_data::first_launch(&dir));
     let crash_dir = crash_report::directory();
     let crash_session = crash_dir
         .as_deref()
@@ -163,6 +165,7 @@ fn main() -> eframe::Result {
                 .unwrap_or_default();
             theme::apply(&cc.egui_ctx, saved_theme);
             let mut app = App::new();
+            app.offer_walkthrough = offer_walkthrough;
             app.updates = updates::Updates::local();
             #[cfg(target_os = "linux")]
             {
@@ -399,6 +402,7 @@ fn project_xml_omissions(
 struct App {
     help: Option<about::About>,
     walkthrough: Option<Box<walkthrough::Walkthrough>>,
+    offer_walkthrough: bool,
     updates: updates::Updates,
     live_desktop: Option<live_desktop::Bridge>,
     window_title: String,
@@ -517,6 +521,7 @@ impl App {
         Self {
             help: None,
             walkthrough: None,
+            offer_walkthrough: false,
             updates: updates::Updates::default(),
             live_desktop: None,
             window_title: String::new(),
@@ -3545,7 +3550,19 @@ impl App {
 
     fn draw(&mut self, ctx: &Context, frame: Option<&eframe::Frame>) {
         self.draw_editor(ctx, frame);
-        if self.walkthrough.is_none() && about::show(ctx, &mut self.help) && !self.modal_open() {
+        if self.walkthrough.is_some() {
+            return;
+        }
+        let requested = about::show(ctx, &mut self.help);
+        if (!requested && !self.offer_walkthrough)
+            || self.modal_open()
+            || self.crash_report.is_some()
+            || ctx.input(|i| i.viewport().close_requested())
+        {
+            return;
+        }
+        if requested || walkthrough::invite(ctx, &mut self.offer_walkthrough) {
+            self.offer_walkthrough = false;
             self.walkthrough = Some(Box::new(walkthrough::Walkthrough::new(ctx)));
             ctx.request_repaint();
         }
@@ -3674,7 +3691,7 @@ impl App {
     }
 
     fn planner_keyboard(&mut self, ctx: &Context, frame: Option<&eframe::Frame>, practice: bool) {
-        if !self.shared_projects.is_open() && self.help.is_none() {
+        if !self.offer_walkthrough && !self.shared_projects.is_open() && self.help.is_none() {
             self.refresh_gantt_usage_focus(ctx);
             self.keyboard(ctx, frame, practice);
         }

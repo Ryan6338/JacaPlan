@@ -1,5 +1,5 @@
 //! The basic course follows a field kit from the first task to a delivery report.
-//! Backticks emphasize labels and example values in the instruction strip.
+//! Backticks emphasize labels and example values in the floating instructions.
 //! Brackets group the action phrases in order. Leave explanatory text outside.
 use super::{Exercise::*, Page::*, Step};
 
@@ -7,7 +7,7 @@ pub(super) const STEPS: &[Step] = &[
     Step {
         page: Gantt,
         title: "Start a kit delivery",
-        instruction: "We’ll plan a kit delivery and finish with a report. [Click `New task name`], [type `Prepare kit`] and [press `Enter`].",
+        instruction: "We’ll plan a kit delivery and finish with a report.\n[Click `New task name`], [type `Prepare kit`] and [press `Enter`].",
         exercise: FirstTask,
         result: "Find the new bar. Each task gets an `ID` on the left. You’ll use that ID to tell other tasks when to start.",
     },

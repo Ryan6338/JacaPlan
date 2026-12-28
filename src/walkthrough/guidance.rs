@@ -51,7 +51,7 @@ impl Hint {
         }
     }
 
-    fn paint(&self, ctx: &Context) {
+    fn paint(&self, ctx: &Context) -> Rect {
         let palette = Palette::current(ctx);
         let painter = ctx.layer_painter(egui::LayerId::new(
             egui::Order::Tooltip,
@@ -59,7 +59,7 @@ impl Hint {
         ));
         let rect = self.rect.intersect(ctx.screen_rect());
         if !rect.is_positive() {
-            return;
+            return rect;
         }
         // When dismissing a menu, clicking the last item would undo it.
         if self.key != Some("Esc") {
@@ -86,7 +86,9 @@ impl Hint {
                 text,
                 palette.on_primary,
             );
+            return rect.union(tag);
         }
+        rect
     }
 }
 
@@ -138,12 +140,10 @@ impl Guide {
         }
     }
 
-    pub(super) fn highlight(&mut self, app: &mut App, ctx: &Context) -> Option<usize> {
+    pub(super) fn show_instructions(&mut self, app: &mut App, ctx: &Context) {
         let step = &STEPS[self.step];
         if self.hidden
             || self.exit
-            || self.demo.is_some()
-            || !self.demonstrated
             || app.error.is_some()
             || app.help.is_some()
             || (app.modal_open()
@@ -159,25 +159,65 @@ impl Guide {
                     _ => false,
                 }))
             || step.page != Page::current(app)
-            || !step.exercise.ready(app)
-            // Project start completes the task. Keep both columns visible
-            // as the learner reads the comparison in the result.
-            || (self.completed(app, ctx)
-                && !matches!((step.page, step.exercise), (Page::TaskUsage, Explore(_))))
-            || matches!(step.exercise, Explore([]))
         {
-            return None;
+            self.turn.advance_at = None;
+            return;
         }
-        let previous = self.turn.progress.stage;
-        let hint = self.turn.progress.hint(app, step, ctx);
-        if self.turn.progress.stage > previous {
-            self.turn.clicks = 0;
-            self.turn.suggest_replay = false;
+        let ready = step.exercise.ready(app);
+        let done = ready && self.completed(app, ctx);
+        let mut phrase = None;
+        // Keep the comparison columns visible while reading the result.
+        let comparing = matches!((step.page, step.exercise), (Page::TaskUsage, Explore(_)));
+        if self.demonstrated && ready && (!done || comparing) {
+            let previous = self.turn.progress.stage;
+            let hint = self.turn.progress.hint(app, step, ctx);
+            if self.turn.progress.stage > previous {
+                self.turn.clicks = 0;
+                self.turn.suggest_replay = false;
+                ctx.request_repaint();
+            }
+            if let Some(hint) = hint {
+                self.turn.anchor = Some(hint.paint(ctx));
+                phrase = Some(hint.phrase);
+            }
+        }
+        super::instruction::show(
+            ctx,
+            app,
+            step,
+            self.turn.anchor,
+            phrase,
+            done || self.show_answer,
+        );
+        self.advance_when_done(app, ctx, done);
+    }
+
+    fn advance_when_done(&mut self, app: &mut App, ctx: &Context, done: bool) {
+        // Recheck the live editor every frame. Undo cancels the countdown,
+        // and changing lessons must never commit another edit in progress.
+        self.turn.reviewing &= done;
+        if !done
+            || self.turn.reviewing
+            || app.modal_open()
+            || egui::Popup::is_any_open(ctx)
+            || app.edit.is_some()
+            || app.new_task_row.is_some()
+            || app.resource_view.table.active()
+            || app.backlog_view.inline_active()
+            || app.procurement_view.inline_active()
+            || ctx.input(|i| !i.focused || i.pointer.any_down())
+        {
+            self.turn.advance_at = None;
+            return;
+        }
+        let now = ctx.input(|i| i.time);
+        let deadline = *self.turn.advance_at.get_or_insert(now + 4.0);
+        if now >= deadline {
+            self.go_to(app, self.step + 1);
             ctx.request_repaint();
+        } else {
+            ctx.request_repaint_after_secs((deadline - now).min(1.0) as f32);
         }
-        let hint = hint?;
-        hint.paint(ctx);
-        Some(hint.phrase)
     }
 }
 
