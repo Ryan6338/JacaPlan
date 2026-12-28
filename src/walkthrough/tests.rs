@@ -54,6 +54,46 @@ fn click_card(app: &mut App, ctx: &Context, label: &str) {
 }
 
 #[test]
+fn clicking_the_demo_skips_without_passing_the_click_to_the_planner() {
+    let ctx = Context::default();
+    crate::configure(&ctx);
+    let mut app = App::new();
+    open(&mut app, &ctx);
+    skip_demo(&mut app, &ctx);
+    let field = egui::Id::new(("blank-gantt-task", 1usize));
+    let pos = ctx.read_response(field).unwrap().interact_rect.center();
+    click_label(&mut app, &ctx, "Replay");
+    assert!(tour(&app).guide.demo.is_some());
+    click_at(&mut app, &ctx, pos, egui::PointerButton::Primary, 2);
+    assert!(tour(&app).guide.demo.is_none());
+    assert!(tour(&app).guide.turn.preview.is_none());
+    assert_eq!(tour(&app).guide.step, 0);
+    assert!(
+        ctx.read_response(field)
+            .unwrap()
+            .interact_rect
+            .contains(pos)
+    );
+    assert!(editor(&app).new_task_row.is_none());
+    assert_eq!(tour(&app).guide.turn.clicks, 0);
+
+    click_label(&mut app, &ctx, "Replay");
+    click_card(&mut app, &ctx, "Pause");
+    let card = instruction_rect(&frame(&mut app, &ctx, vec![]));
+    click_at(
+        &mut app,
+        &ctx,
+        card.left_top() + vec2(30., 20.),
+        egui::PointerButton::Primary,
+        2,
+    );
+    assert!(tour(&app).guide.demo.is_none());
+    assert!(tour(&app).guide.turn.preview.is_none());
+    click_at(&mut app, &ctx, pos, egui::PointerButton::Primary, 2);
+    assert!(editor(&app).new_task_row.is_some());
+}
+
+#[test]
 fn floating_controls_drive_the_same_demo_and_let_learners_continue_early() {
     let ctx = Context::default();
     crate::configure(&ctx);

@@ -101,7 +101,20 @@ impl Walkthrough {
                 let mut ui = instruction::controls(&painter, card);
                 self.guide.navigation(&mut ui, &mut self.editor);
             }
-            if !playing && let Some(demo) = self.guide.demo.take() {
+            // Keep the click target behind the floating buttons. Finish this
+            // frame in the demo so the click cannot also edit the practice plan.
+            let mut surface = Ui::new(
+                ctx.clone(),
+                egui::Id::new("walkthrough-demo-surface"),
+                egui::UiBuilder::new(),
+            );
+            if surface
+                .allocate_rect(ctx.available_rect(), egui::Sense::CLICK)
+                .clicked()
+            {
+                self.guide.demo = None;
+                ctx.request_repaint();
+            } else if !playing && let Some(demo) = self.guide.demo.take() {
                 self.guide.turn.preview = demo::Preview::capture(ctx, &self.editor, step, demo);
                 ctx.request_repaint();
             }
@@ -578,7 +591,7 @@ impl Guide {
         }
         if let Some(demo) = &mut self.demo {
             if menu::tinted_command(ui, "Skip demo", true)
-                .on_hover_text("Try it yourself now")
+                .on_hover_text("Click anywhere in the demo to try it yourself")
                 .clicked()
             {
                 self.demo = None;
