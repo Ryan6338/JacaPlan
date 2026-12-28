@@ -1,5 +1,11 @@
 # JacaPlan release notes
 
+## v0.4.1
+
+- See the running version and any available update separately in the title bar. The Updates window shows download and installation progress, offers a restart when ready, and provides a browser download for manual installation.
+- In the Gantt walkthrough, click the highlighted Duration or Predecessors cell or press **F** to edit it. The demos show both options.
+- The desktop manual now covers all eight planner tabs with annotated screenshots. Start at jacaplan.com for installation and follow the Help menu screenshot to open the in-app walkthrough.
+
 ## v0.4.0
 
 - Choose ? → Walkthrough to practise in a blank project while your current plan stays open. The 31 exercises cover linking tasks, tracking a delay, assigning people, scheduling purchases and building a report.
