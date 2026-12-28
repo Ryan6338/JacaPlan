@@ -2,7 +2,19 @@
 
 The **Procurement** tab is the project bill of materials. Use it to enter components, organize them under assemblies and see which purchases are scheduled, committed or received. The **BOM** column identifies items in the outline. **Total Price** rolls the bill up into one total.
 
-[![Orchard bill of materials with callouts for BOM numbers, parent assemblies and the Total Price row.](images/procurement/overview.png)](images/procurement/overview.png)
+<figure class="app-figure">
+  <a href="images/procurement/overview.png">
+    <img src="images/procurement/overview.png" width="849" height="468" alt="Orchard bill of materials with callouts for BOM numbers, parent assemblies and the Total Price row.">
+    <span>View full size</span>
+  </a>
+  <figcaption>
+    <ul>
+      <li><b>A</b><span><strong>BOM numbers</strong> Indented numbers identify components within assemblies.</span></li>
+      <li><b>B</b><span><strong>Assemblies</strong> The bold parent row groups its component costs.</span></li>
+      <li><b>C</b><span><strong>Total Price</strong> The total rolls up the bill of materials.</span></li>
+    </ul>
+  </figcaption>
+</figure>
 
 ## Edit the bill of materials
 
@@ -10,7 +22,19 @@ Add a component in **+ Add item**. Enter its quantity and unit price. Right-clic
 
 **Columns → Presaved** includes views for entry, purchasing, scheduling, costs and risk. Use a preset or choose individual fields. See [assemblies, quantities and prices](planning.md#plan-purchases).
 
-[![Procurement Columns menu with the Presaved list of purchasing, scheduling, cost and risk layouts.](images/procurement/columns.png)](images/procurement/columns.png)
+<figure class="app-figure">
+  <a href="images/procurement/columns.png">
+    <img src="images/procurement/columns.png" width="664" height="542" alt="Procurement Columns menu with the Presaved list of purchasing, scheduling, cost and risk layouts.">
+    <span>View full size</span>
+  </a>
+  <figcaption>
+    <ul>
+      <li><b>A</b><span><strong>Presaved column sets</strong> Choose a preset for the work you need to review.</span></li>
+      <li><b>B</b><span><strong>Purchasing layouts</strong> Scheduling, Purchasing and Cost tracking show different fields.</span></li>
+      <li><b>C</b><span><strong>Risk layouts</strong> Show lead-time forecasts or risk inputs.</span></li>
+    </ul>
+  </figcaption>
+</figure>
 
 ## Plan when purchases arrive
 
@@ -18,7 +42,19 @@ Use **Columns → Presaved → Scheduling** to expose lead times, dates and link
 
 An actual receipt establishes availability. Until receipt, the forecast uses the applicable order or planned date and the lead time, or the schedule’s release date. See the [procurement date rules](planning.md#plan-orders-and-deliveries).
 
-[![Procurement Scheduling view with callouts for planned dates, actual order and receipt dates, and estimated lead time.](images/procurement/schedule.png)](images/procurement/schedule.png)
+<figure class="app-figure">
+  <a href="images/procurement/schedule.png">
+    <img src="images/procurement/schedule.png" width="1099" height="370" alt="Procurement Scheduling view with callouts for planned dates, actual order and receipt dates, and estimated lead time.">
+    <span>View full size</span>
+  </a>
+  <figcaption>
+    <ul>
+      <li><b>A</b><span><strong>Planned date</strong> Use the planned procurement date before ordering.</span></li>
+      <li><b>B</b><span><strong>Actual order and receipt</strong> Recorded dates update the purchasing stage and the delivery forecast.</span></li>
+      <li><b>C</b><span><strong>Estimated lead time</strong> A trailing question mark identifies an estimate.</span></li>
+    </ul>
+  </figcaption>
+</figure>
 
 ## Review budgets and uncertainty
 
@@ -26,4 +62,16 @@ Read **Scheduled**, **Committed** and **Actual** totals above the table. Use a p
 
 See [purchase stages and variance](planning.md#track-purchase-costs) and [procurement risk forecasts](risk-recovery.md#estimate-procurement-cost). For an interchange copy that contains purchase links, see [Schedule XML export](planning.md#export-purchases-to-microsoft-project).
 
-[![Procurement cost summary with callouts for Scheduled, Committed and Actual totals, Baseline and Schedule risk.](images/procurement/cost-risk.png)](images/procurement/cost-risk.png)
+<figure class="app-figure">
+  <a href="images/procurement/cost-risk.png">
+    <img src="images/procurement/cost-risk.png" width="1251" height="330" alt="Procurement cost summary with callouts for Scheduled, Committed and Actual totals, Baseline and Schedule risk.">
+    <span>View full size</span>
+  </a>
+  <figcaption>
+    <ul>
+      <li><b>A</b><span><strong>Baseline</strong> Compare purchase costs with the saved budget.</span></li>
+      <li><b>B</b><span><strong>Schedule risk</strong> Review uncertain delivery dates and costs.</span></li>
+      <li><b>C</b><span><strong>Purchasing stages</strong> Scheduled, Committed and Actual show separate amounts.</span></li>
+    </ul>
+  </figcaption>
+</figure>

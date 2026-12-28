@@ -8,7 +8,18 @@ Choose the installer for your operating system and processor at [jacaplan.com](h
 
 In JacaPlan, click **?** beside the version number in the title bar and choose **Walkthrough**. A practice plan opens with a short demonstration. Follow along in the practice plan, then use **Exit walkthrough** to return to your project.
 
-[![JacaPlan title bar with the Help button and its Walkthrough menu item highlighted.](images/start-here/open-walkthrough.png)](images/start-here/open-walkthrough.png)
+<figure class="app-figure">
+  <a href="images/start-here/open-walkthrough.png">
+    <img src="images/start-here/open-walkthrough.png" width="416" height="272" alt="The question-mark Help button is open and Walkthrough is the first menu option.">
+    <span>View full size</span>
+  </a>
+  <figcaption>
+    <ul>
+      <li><b>A</b><span><strong>Help</strong> Open the question-mark menu beside the version number.</span></li>
+      <li><b>B</b><span><strong>Walkthrough</strong> Choose Walkthrough to open a practice plan.</span></li>
+    </ul>
+  </figcaption>
+</figure>
 
 Open the [Field Kit Launch sample](samples/parallel-tracks.jplan) to explore a schedule with two parallel workstreams.
 

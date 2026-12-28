@@ -27,7 +27,40 @@ Type **25 Jan**, **Jan 25** or **25-01** to leave the year out. To specify a yea
 
 In **Configure Project → Short date entry**, choose **DD-MM** or **MM-DD** independently of the display format. The default follows the project’s date format.
 
+<figure class="app-figure">
+  <a href="images/planning/date-entry.png">
+    <img src="images/planning/date-entry.png" width="624" height="314" alt="Configure Project shows the Date format field and the open Short date entry picker, with day-month and month-day options.">
+    <span>View full size</span>
+  </a>
+  <figcaption>
+    <ul>
+      <li><b>A</b><span><strong>Date format</strong> Choose how dates appear in the project.</span></li>
+      <li><b>B</b><span><strong>Short date entry</strong> Set the order for typed dates that omit the year.</span></li>
+    </ul>
+  </figcaption>
+</figure>
+
 For a task, JacaPlan averages the start and finish dates of up to two eligible tasks above and two below it. It skips summaries and tasks without both dates. The day and month resolve to the date closest to that average. With no eligible neighbours, JacaPlan uses the project status date, or today if the status date is blank. For example, with a status date of 1 December 2026 and no nearby tasks, **1 Jan** means 1 January 2027.
+
+## Set the project calendar
+
+Open **Project menu → Configure Project**. Under **Working days**, select the weekdays the project can use. Under **Holidays**, add dated exceptions for site closures or other non-working days. Choose **Apply changes** and check the affected dates in Gantt. The Field Kit Launch sample shows the 12 January site holiday as a shaded band in the chart.
+
+**Minutes per working day**, **Minutes per working week** and **Working days per month** govern the units used for durations such as `1d` and `1w`. Set the working weekdays and holidays in the calendar controls below those conversion fields.
+
+<figure class="app-figure">
+  <a href="images/planning/project-calendar.png">
+    <img src="images/planning/project-calendar.png" width="619" height="299" alt="Configure Project showing the working weekdays, the Field Kit Site holiday on 12 January and Apply changes.">
+    <span>View full size</span>
+  </a>
+  <figcaption>
+    <ul>
+      <li><b>A</b><span><strong>Working days</strong> The Field Kit example works Monday through Friday.</span></li>
+      <li><b>B</b><span><strong>Holidays</strong> The 12 January site holiday takes a weekday out of the schedule.</span></li>
+      <li><b>C</b><span><strong>Apply changes</strong> Apply the calendar and check when any affected tasks now fall.</span></li>
+    </ul>
+  </figcaption>
+</figure>
 
 ## Set priority for a group of tasks
 
@@ -85,7 +118,7 @@ Drag the handle on the left of a Gantt, Task Usage or Procurement row to move it
 
 ## Plan purchases
 
-1. Open **Procurement** and click **+ Add item** in the empty row, or press **Insert**. Type the name and press **Tab** to enter the quantity and unit price. **Enter** saves the cell and moves down. **Esc** cancels an edit. To change an existing value, select the cell and type, click the selected cell again, or press **F2**. Right-click the empty row and choose **Add item with details…** for the full form.
+1. Open **Procurement** and click **+ Add item** in the empty row, or press **Insert**. Type the name and press **Tab** to enter the quantity and unit price. **Enter** saves the cell and moves down. **Esc** cancels an edit. Click a selected cell again to edit it, or type to replace its value. Right-click the empty row and choose **Add item with details…** for the full form.
 2. Right-click an item and choose **Add component**. You can also right-click a row and choose **Indent** or **Outdent**. **Add item below** or **Insert** adds the first child of an expanded parent. For a collapsed parent, it adds a sibling after the whole branch. **Add component** appends a child even when the parent is collapsed. **Move up** and **Move down** move entire branches within the same assembly. The triangle beside an assembly hides or shows its components.
 3. In the item editor, tick **Predecessor** for the task that releases the purchase, such as *Approve drawing*. Tick **Requires item** for a task that needs it, such as *Assemble drive*. Choose **Add item** or **Save item**. You can also open **Task information → General → Required items** and choose purchases there.
 4. Check **Available** in Procurement and the resulting dates in Gantt. A task requiring an assembly waits for its last component. A predecessor on an assembly releases its components together. Manual dates stay fixed and may show a conflict.

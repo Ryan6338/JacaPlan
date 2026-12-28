@@ -10,6 +10,7 @@ create-missing = false
 
 [output.html]
 theme = "manual/theme"
+additional-css = ["manual/theme/figures.css"]
 git-repository-url = "https://github.com/Ryan6338/JacaPlan"
 no-section-label = true
 input-404 = "404.md"

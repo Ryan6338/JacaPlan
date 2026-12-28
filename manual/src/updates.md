@@ -38,13 +38,26 @@ Click the version number at the top right to read release notes. It always shows
 
 Open the three-line **Project menu** beside **File** and choose **Check for updates…**. You can also open the version window and select **Check now**. Manual checks work with automatic checks turned off.
 
+<figure class="app-figure app-figure--side">
+  <a href="images/updates/check.png">
+    <img src="images/updates/check.png" width="372" height="323" alt="The three-line Project menu is open and Check for updates is visible.">
+    <span>View full size</span>
+  </a>
+  <figcaption>
+    <ul>
+      <li><b>A</b><span><strong>Project menu</strong> Open the three-line menu beside File.</span></li>
+      <li><b>B</b><span><strong>Check for updates…</strong> Open the update window and look for a new stable release.</span></li>
+    </ul>
+  </figcaption>
+</figure>
+
 ## Install an update
 
 JacaPlan normally checks for updates when it opens and once a day while it’s running. Clear **Check for updates automatically** in the update window to turn off background checks.
 
 When a newer stable release is available, a separate **Update to** button appears beside the running version. On narrow windows, hover over the circular arrows to see the new version. Select the button to review the release notes. **Settings** gives you access to update checks while reviewing a release.
 
-- **Update now** downloads and verifies the update, then installs it. On macOS or Debian, approve the system’s administrator prompt if it appears.
+- **Update now** starts the download. The window shows **Downloading update…** with a percentage, then **Installing update…**. On macOS or Debian, approve the system’s administrator prompt if it appears.
 - **Restart** opens the updated app and reopens your clean local plan. If you have unsaved work, close the Updates window, save your work and return to it to restart.
 - **Remind me later** hides this version for three days.
 - **Skip this version** hides this version until a newer one arrives. A manual check still shows it.

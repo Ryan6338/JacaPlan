@@ -22,18 +22,78 @@ For a schedule in an unsupported binary format, create a Schedule XML copy in it
 
 The [Field Kit Launch Schedule XML](samples/parallel-tracks.xml) is a small interchange sample. Import a copy, then use **File → Export** to try another format. Check HTML and PDF contents before sending them to others.
 
+<figure class="app-figure">
+  <a href="images/files/export.png">
+    <img src="images/files/export.png" width="599" height="348" alt="The File → Export submenu lists spreadsheet, timephased workbook, Print Gantt view, Schedule XML, Report and Project template.">
+    <span>View full size</span>
+  </a>
+  <figcaption>
+    <ul>
+      <li><b>A</b><span><strong>File → Export</strong> Open the list of formats for the current plan.</span></li>
+      <li><b>B</b><span><strong>Share or inspect</strong> Choose a spreadsheet, a timephased workbook or a print preview.</span></li>
+      <li><b>C</b><span><strong>Exchange or reuse</strong> Choose Schedule XML, Report or Project template as needed.</span></li>
+    </ul>
+  </figcaption>
+</figure>
+
 If the app offers to restore a recovery copy after an interruption, read it and save it under a new name before replacing your last deliberate save. A recovery copy can include work more recent than the saved file. Save explicit backups of masters with their children.
+
+## Share a schedule in a browser
+
+Choose **File → Export → Report…**, select **Interactive read-only view (HTML)** and choose **Export…**. Send the resulting file to people who need to review the schedule. They can open it in a browser without installing JacaPlan or connecting to the internet.
+
+<figure class="app-figure">
+  <a href="images/files/html-export.png">
+    <img src="images/files/html-export.png" width="599" height="337" alt="JacaPlan’s Export report dialog with Interactive read-only view selected and the Export button visible.">
+    <span>View full size</span>
+  </a>
+  <figcaption>
+    <ul>
+      <li><b>A</b><span><strong>Interactive read-only view (HTML)</strong> Choose the browser format in the Export report dialog.</span></li>
+      <li><b>B</b><span><strong>Export…</strong> Save the single HTML file to share.</span></li>
+    </ul>
+  </figcaption>
+</figure>
+
+The exported view has a task table and a Gantt chart. Readers can search tasks and resources, switch to a critical-path view, expand or collapse groups, change the chart scale and select a task to see its details. Each export is a snapshot of the plan at the time it was saved. Review the exported data before sharing the file.
+
+<figure class="app-figure">
+  <a href="images/files/html-viewer.png">
+    <img src="images/files/html-viewer.png" width="1109" height="396" alt="Field Kit Launch in the exported HTML viewer, showing the task table, Gantt chart and viewing controls.">
+    <span>View full size</span>
+  </a>
+  <figcaption>
+    <ul>
+      <li><b>A</b><span><strong>Find tasks and resources</strong> Narrow the list by text or show the critical path.</span></li>
+      <li><b>B</b><span><strong>Show or hide subtasks</strong> Use Expand all or Collapse all to change the amount of detail.</span></li>
+      <li><b>C</b><span><strong>Chart scale</strong> Switch among days, weeks and months.</span></li>
+    </ul>
+  </figcaption>
+</figure>
 
 ### Review changes since your last visits
 
 Each time you open a `.jplan` file, JacaPlan keeps a local copy of the project as it was when you opened it. It keeps your last three visits plus the current one for each file path.
 
-Choose **File → Changes since my last visits…** to see a timeline with one period per visit:
+Choose **File → Changes since my last visits…**. The newest period ends in **now** and includes any changes you made in this session. Open an earlier period to see what changed between its two visit timestamps.
 
-- **visit 3 → now**: everything that changed since you last opened the project, including edits made in this session. This period is listed first and is expanded.
-- **visit 2 → visit 3** and **visit 1 → visit 2**: what changed between your earlier visits.
+Each period counts tasks and resources that were added, removed or changed. For a changed record, the fields list the previous value first and the current value after the arrow. In the example, doubling the duration of Bench setup moves the release milestone from 15 January to 16 January. The comparison includes task deadlines and date constraints.
 
-Each period header counts the task and resource records that were added, removed or changed. Expand a period to see each record and, for changed records, each field with its old and new value. The comparison includes task deadlines and date constraints. If the files differ but none of the compared fields changed, the summary says “changes outside the compared fields”. The comparison uses the same rules as **File → Compare saved projects…**.
+<figure class="app-figure app-figure--side">
+  <a href="images/files/visit-history.png">
+    <img src="images/files/visit-history.png" width="660" height="619" alt="Expanded visit history showing a duration change for Bench setup and later dates for Validate kit and Release to field.">
+    <span>View full size</span>
+  </a>
+  <figcaption>
+    <ul>
+      <li><b>A</b><span><strong>Latest visit</strong> The top entry counts changes through the current session.</span></li>
+      <li><b>B</b><span><strong>What changed</strong> Bench setup grew from 480 to 960 working minutes.</span></li>
+      <li><b>C</b><span><strong>Downstream dates</strong> The release milestone moved to 16 January.</span></li>
+    </ul>
+  </figcaption>
+</figure>
+
+If the files differ but none of the compared fields changed, the summary says “changes outside the compared fields”. **File → Compare saved projects…** uses the same comparison rules.
 
 The command is unavailable the first time you open a project, because there is no earlier visit to compare with. Opening a project counts as a visit even when nothing changed. Copies are stored in the `visits` folder of the JacaPlan local data folder (`~/.local/state/JacaPlan` on Linux, `~/Library/Application Support/JacaPlan` on macOS, `%LOCALAPPDATA%\JacaPlan` on Windows). They remain on disk after signing out. Anyone with access to that folder can read the copies. Delete that folder to clear the history. Moving or renaming a file starts a new history for it.
 
@@ -41,4 +101,4 @@ The command is unavailable the first time you open a project, because there is n
 
 Choose **File → Import → MPP (read-only)…**, review the converted schedule, and save it as a new JacaPlan plan. The original MPP stays intact. Check the important dates, links and fields in the imported copy.
 
-MPP import requires Java. On Windows, JacaPlan downloads the import component on first use and keeps a copy for later imports. On macOS or Linux, use **File → Import → Schedule XML…** with an XML copy from Microsoft Project, or follow the [MPP import setup](https://github.com/Ryan6338/JacaPlan/blob/main/docs/build.md#set-up-mpp-import).
+MPP import requires Java. On Windows, JacaPlan downloads the import component on first use and keeps a copy for later imports. On macOS or Linux, use **File → Import → Schedule XML…** with an XML copy from Microsoft Project.

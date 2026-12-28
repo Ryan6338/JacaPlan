@@ -1,0 +1,100 @@
+.app-figure {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.2rem;
+    margin: 1.6rem 0 2.4rem;
+    align-items: start;
+}
+
+.app-figure > a {
+    display: block;
+    width: fit-content;
+    max-width: 100%;
+}
+
+.app-figure > a:focus-visible {
+    outline: 2px solid var(--fg);
+    outline-offset: 0.3rem;
+    border-radius: 0.65rem;
+}
+
+.app-figure img {
+    display: block;
+    box-sizing: border-box;
+    max-width: 100%;
+    height: auto;
+    border: 1px solid #bcb5ca;
+    border-radius: 0.65rem;
+}
+
+.app-figure > a > span {
+    display: inline-block;
+    margin-top: 0.4rem;
+    color: var(--fg);
+    font-size: 0.9em;
+    text-decoration: underline;
+}
+
+.app-figure ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+    gap: 1rem 1.4rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.app-figure li {
+    display: grid;
+    grid-template-columns: 1.55em minmax(0, 1fr);
+    align-items: start;
+    gap: 0.5em;
+}
+
+.app-figure li > b {
+    display: inline-grid;
+    place-items: center;
+    width: 1.55em;
+    height: 1.55em;
+    border-radius: 50%;
+    background: #562788;
+    color: #fff;
+    line-height: 1;
+}
+
+.app-figure li strong {
+    display: block;
+}
+
+@media (max-width: 41rem) {
+    .app-figure ul {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (min-width: 44rem) {
+    .app-figure--side {
+        grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+        align-items: center;
+    }
+
+    .app-figure--side ul {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media print {
+    .app-figure {
+        break-inside: avoid;
+    }
+
+    .app-figure > a > span {
+        display: none;
+    }
+
+    .app-figure li > b {
+        color: #222;
+        background: transparent;
+        border: 1px solid currentColor;
+    }
+}

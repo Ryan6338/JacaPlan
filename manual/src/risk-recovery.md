@@ -1,6 +1,6 @@
 # Schedule risk and recovery
 
-Open **Schedule risk** in the Gantt or Timeline view to examine uncertain durations. Review which tasks have estimates, set the available ranges for estimates you can justify, then run the simulation. Compare finish percentiles and the tasks most associated with late outcomes. A finish percentile is conditional on the estimates and calendars you supplied. Repeat a review using the same seed and iteration count when you need comparable runs.
+Open **Tracking → Schedule risk** in Gantt or **Schedule risk** in Procurement. Set ranges for uncertain task durations, purchase lead times or prices, then run the simulation. Compare finish percentiles and the tasks most associated with late outcomes. The forecasts depend on your estimates and calendars. Use the same seed and iteration count to compare runs.
 
 ## Read task finish forecasts
 
@@ -13,6 +13,53 @@ Choose **Schedule risk → Forecast → Run simulation**, then **Save simulation
 The milestone forecast includes active, scheduled tasks explicitly marked as milestones, even when their duration is longer than zero. It uses their finish dates and retains their work and costs. If a plan has explicitly marked milestones, rerun older saved simulations to include them.
 
 **Risk criticality** is the percentage of a task’s scheduled runs in which its slack met the project’s critical threshold. For example, 70% means the task was critical in 70 out of 100 scheduled runs. It measures how often the task was critical, regardless of whether the project was late.
+
+<figure class="app-figure">
+  <a href="images/risk/forecast.png">
+    <img src="images/risk/forecast.png" width="786" height="592" alt="The Forecast tab shows simulation settings, finish percentiles, the deterministic finish and the baseline finish.">
+    <span>View full size</span>
+  </a>
+  <figcaption>
+    <ul>
+      <li><b>A</b><span><strong>Simulation settings</strong> Reuse the iterations and seed when comparing similar scenarios.</span></li>
+      <li><b>B</b><span><strong>Finish percentiles</strong> P80 is the finish met in at least 80% of the successful samples.</span></li>
+      <li><b>C</b><span><strong>Compare reference dates</strong> Compare the simulated finish with the deterministic schedule and the saved baseline.</span></li>
+    </ul>
+  </figcaption>
+</figure>
+
+
+## Refresh a stale forecast
+
+A saved run describes the inputs used when it was calculated. Changes to scheduling or risk inputs can make it stale. **Forecast** shows **Stale result** and keeps earlier outcomes visible for reference. Current cost forecasts and lead-time columns can be blank until there is a current saved run.
+
+<figure class="app-figure">
+  <a href="images/risk/stale-result.png">
+    <img src="images/risk/stale-result.png" width="776" height="360" alt="The Forecast tab shows Stale result after a risk class range was changed.">
+    <span>View full size</span>
+  </a>
+  <figcaption>
+    <ul>
+      <li><b>A</b><span><strong>Stale result</strong> These outcomes came from an earlier set of schedule or risk inputs.</span></li>
+      <li><b>B</b><span><strong>Run simulation</strong> Run again with the current inputs and save the new result.</span></li>
+    </ul>
+  </figcaption>
+</figure>
+
+Use **Run simulation**, review the results and scroll to **Save simulation result**. Save the project to keep the run when you reopen it. Reports and risk columns that use a current simulation can then show the new values.
+
+<figure class="app-figure">
+  <a href="images/risk/save-result.png">
+    <img src="images/risk/save-result.png" width="788" height="458" alt="The lower part of the Forecast tab shows the probability curve and the Save simulation result button.">
+    <span>View full size</span>
+  </a>
+  <figcaption>
+    <ul>
+      <li><b>A</b><span><strong>Cumulative finish probability</strong> The line shows the share of samples finished by each date.</span></li>
+      <li><b>B</b><span><strong>Save simulation result</strong> Keep this run in the plan for risk columns and reports.</span></li>
+    </ul>
+  </figcaption>
+</figure>
 
 ## Include resource levelling
 
