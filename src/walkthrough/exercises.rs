@@ -11,6 +11,7 @@ use jacaplan_core::{
 pub(super) enum Exercise {
     FirstTask,
     SecondTask,
+    EntryColumns,
     Link,
     Milestone,
     Connect,
@@ -74,7 +75,7 @@ impl Exercise {
     fn requires(self) -> &'static [Self] {
         match self {
             SecondTask => &[FirstTask],
-            Link | Milestone => &[SecondTask],
+            EntryColumns | Link | Milestone => &[SecondTask],
             Connect => &[Link, Milestone],
             Delay => &[Baseline],
             Baseline | SelectCard | Labels | MilestoneTimeline | Week | Durations | Report => {
@@ -146,6 +147,11 @@ impl Exercise {
         match self {
             FirstTask => !tasks.is_empty(),
             SecondTask => tasks.len() >= 2,
+            EntryColumns => crate::board::column_presets(plan)
+                .get("Entry")
+                .is_some_and(|entry| {
+                    *entry == jacaplan_core::GanttColumns::from(&app.board_layout.view)
+                }),
             Link => tasks
                 .get(1)
                 .is_some_and(|t| t.predecessors.contains(&tasks[0].id)),
@@ -274,6 +280,13 @@ impl Exercise {
                     duration,
                     predecessors: Vec::new(),
                 }
+            }
+            EntryColumns => {
+                if let Some(entry) = crate::board::column_presets(plan).get("Entry") {
+                    crate::board::apply_column_preset(&mut app.board_layout.view, entry.clone());
+                    app.board_layout.refresh_view();
+                }
+                return;
             }
             Link | Connect => {
                 let row = if self == Link { 1 } else { 2 };

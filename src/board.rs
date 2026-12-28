@@ -25,7 +25,7 @@ use std::{
     collections::{BTreeMap, BTreeSet, HashMap},
     fs, io,
     path::PathBuf,
-    sync::Arc,
+    sync::{Arc, LazyLock},
 };
 
 const ROW: f32 = 38.0;
@@ -154,6 +154,19 @@ fn default_column_presets() -> BTreeMap<String, GanttColumns> {
             (name.to_owned(), preset)
         })
         .collect()
+}
+
+pub(super) fn column_presets(plan: &Plan) -> &BTreeMap<String, GanttColumns> {
+    static DEFAULTS: LazyLock<BTreeMap<String, GanttColumns>> =
+        LazyLock::new(default_column_presets);
+    plan.gantt_column_presets.as_ref().unwrap_or(&DEFAULTS)
+}
+
+pub(super) fn apply_column_preset(view: &mut GanttView, preset: GanttColumns) {
+    view.columns = preset.columns;
+    view.column_order = preset.column_order;
+    view.custom_columns = preset.custom_columns;
+    view.task_columns = preset.task_columns;
 }
 
 fn column_choices(
@@ -1639,17 +1652,10 @@ impl App {
                     ui.close();
                 }
                 menu::divider(ui);
-                let defaults;
-                let presets = if let Some(presets) = &self.session.plan().gantt_column_presets {
-                    presets
-                } else {
-                    defaults = default_column_presets();
-                    &defaults
-                };
                 egui::ScrollArea::vertical()
                     .max_height(250.0)
                     .show(ui, |ui| {
-                        for (name, preset) in presets {
+                        for (name, preset) in column_presets(self.session.plan()) {
                             if menu::item(ui, name).clicked() {
                                 apply = Some(preset.clone());
                                 ui.close();
@@ -1665,10 +1671,7 @@ impl App {
                 ui.close();
             }
             if let Some(preset) = apply {
-                next.columns = preset.columns;
-                next.column_order = preset.column_order;
-                next.custom_columns = preset.custom_columns;
-                next.task_columns = preset.task_columns;
+                apply_column_preset(&mut next, preset);
                 ui.close();
             }
             column_picker_menu(

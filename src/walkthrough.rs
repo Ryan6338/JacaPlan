@@ -62,8 +62,14 @@ impl Walkthrough {
         // collapsed rows, cell selections and disk-backed column orders separate.
         ctx.data_mut(|data| std::mem::swap(data, &mut self.widgets));
         self.editor.draw_planner(ctx, frame, Some(&mut self.guide));
-        let phrase = if let Some(demo) = &self.guide.demo {
-            demo.phrase
+        let phrase = if let Some(demo) = &mut self.guide.demo {
+            if demo.show(ctx) {
+                demo.phrase
+            } else {
+                self.guide.demo = None;
+                ctx.request_repaint();
+                None
+            }
         } else {
             self.guide.highlight(&mut self.editor, ctx)
         };
@@ -92,7 +98,6 @@ pub(super) struct Guide {
 
 #[derive(Default)]
 struct Turn {
-    spotlight: bool,
     suggest_replay: bool,
     last_edit: Option<(u64, u8)>,
     clicks: u8,
@@ -100,10 +105,7 @@ struct Turn {
 }
 
 impl Turn {
-    fn observe(&mut self, app: &App, exercise: Exercise, ctx: &Context) {
-        if ctx.input(|i| i.pointer.any_pressed()) {
-            self.spotlight = false;
-        }
+    fn observe(&mut self, app: &App, exercise: Exercise) {
         if matches!(exercise, Exercise::Explore([])) {
             return;
         }
@@ -121,22 +123,6 @@ impl Turn {
         }
         if app.error.is_some() || self.clicks >= 5 {
             self.suggest_replay = true;
-        }
-    }
-
-    fn label(&self, ui: &mut Ui, palette: &Palette) {
-        ui.add_space(8.0);
-        let label = ui.label(table::bold(
-            RichText::new("Your turn").color(palette.accent),
-        ));
-        if self.spotlight {
-            let layer = egui::LayerId::new(egui::Order::Foreground, ui.id().with("your-turn"));
-            spotlight::paint(
-                &ui.ctx().layer_painter(layer),
-                label.rect.expand2(egui::vec2(6.0, 5.0)),
-                egui::Rect::NOTHING,
-                1.0,
-            );
         }
     }
 }
@@ -255,7 +241,7 @@ impl Guide {
         }
     }
 
-    /// Returns true when the demonstration supplied the planner for this frame.
+    /// Returns true when the demonstration will supply the planner for this frame.
     pub(super) fn show(&mut self, app: &mut App, ctx: &Context) -> bool {
         let page = Page::current(app);
         if STEPS[self.step].page != page {
@@ -295,7 +281,6 @@ impl Guide {
 
         if self.hidden {
             self.demo = None;
-            self.turn.spotlight = false;
             return false;
         }
         let step = &STEPS[self.step];
@@ -354,12 +339,7 @@ impl Guide {
                 ui.spacing_mut().item_spacing.y = 4.0;
                 self.panel(ui, app, palette);
             });
-        if let Some(demo) = &mut self.demo {
-            if !demo.show(ctx) {
-                self.demo = None;
-                self.turn.spotlight = true;
-                ctx.request_repaint();
-            }
+        if self.demo.is_some() {
             return true;
         }
         // View-only exercises may never change the plan revision. Count only
@@ -393,11 +373,10 @@ impl Guide {
             // A replay leaves the learner's editor and observed actions intact.
             // Only clear the transient prompts for the previous attempt.
             self.turn.suggest_replay = false;
-            self.turn.spotlight = false;
             self.turn.clicks = 0;
             self.turn.last_edit = None;
         } else {
-            self.turn.observe(app, exercise, ui.ctx());
+            self.turn.observe(app, exercise);
         }
         ui.horizontal(|ui| {
             ui.label(table::bold(
@@ -416,11 +395,8 @@ impl Guide {
                 };
                 ui.label(table::bold(RichText::new(mode).color(palette.accent)));
             } else if !last && !setup && !done {
-                self.turn.label(ui, palette);
-                if self.turn.spotlight && ui.available_width() > 410.0 {
-                    ui.add_space(7.);
-                    ui.weak("Click anywhere to start");
-                }
+                ui.add_space(8.0);
+                ui.label("Your turn");
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 let next = if last {

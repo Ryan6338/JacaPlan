@@ -6,7 +6,9 @@ Choose the installer for your operating system and processor at [jacaplan.com](h
 
 ## Open the walkthrough
 
-In JacaPlan, click **?** beside the version number in the title bar and choose **Walkthrough**. A practice plan opens with a short demonstration. Follow along in the practice plan, then use **Exit walkthrough** to return to your project.
+In JacaPlan, click **?** beside the version number in the title bar and choose **Walkthrough**. A practice plan opens with a short demonstration. When it ends, the guide highlights the first action and outlines **New task name**. Click the field to begin.
+
+After adding two tasks, open **Columns** in Gantt, hover over **Presaved** and choose **Entry**. The guide then shows how to link the tasks. Use **Exit walkthrough** to return to your project.
 
 <figure class="app-figure">
   <a href="images/start-here/open-walkthrough.png">

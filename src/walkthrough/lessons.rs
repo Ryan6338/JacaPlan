@@ -16,7 +16,14 @@ pub(super) const STEPS: &[Step] = &[
         title: "Add a second task",
         instruction: "[Press `Insert` or click `New task name` again]. [Type `Check kit`] and [press `Enter`]. Compare the two start dates.",
         exercise: SecondTask,
-        result: "Both tasks can start together. How would you make the check wait until the kit is ready to inspect?",
+        result: "Both tasks can start together. Next, change which columns appear in the task table.",
+    },
+    Step {
+        page: Gantt,
+        title: "Switch column sets",
+        instruction: "[Open `Columns`], [hover over `Presaved`] and [choose `Entry`].",
+        exercise: EntryColumns,
+        result: "The `Entry` set adds `Resources` and `Task Mode`. How would you make the check wait until the kit is ready to inspect?",
     },
     Step {
         page: Gantt,
@@ -56,7 +63,7 @@ pub(super) const STEPS: &[Step] = &[
     Step {
         page: Network,
         title: "Follow a dependency",
-        instruction: "Click the middle task card. Trace the incoming arrow from preparation and the outgoing arrow to the milestone.",
+        instruction: "[Click the middle task card]. Trace the incoming arrow from preparation and the outgoing arrow to the milestone.",
         exercise: SelectCard,
         result: "The card shows the same task you edited in Gantt. Read the arrows from left to right to follow the chain.",
     },
@@ -217,7 +224,7 @@ pub(super) const STEPS: &[Step] = &[
     Step {
         page: Reports,
         title: "Review before sharing",
-        instruction: "Choose `Preview` to hide the editing controls. Check the text and page edges.",
+        instruction: "[Choose `Preview`] to hide the editing controls. Check the text and page edges.",
         exercise: Preview,
         result: "Choose `Preview` again to return to editing. In your own project, `Export PDF…` makes a copy for sharing.",
     },

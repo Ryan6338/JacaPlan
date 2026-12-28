@@ -144,7 +144,6 @@ impl Guide {
             || self.exit
             || self.demo.is_some()
             || !self.demonstrated
-            || self.turn.spotlight
             || app.error.is_some()
             || app.help.is_some()
             || (app.modal_open()
@@ -211,7 +210,10 @@ impl Progress {
         let targets: Vec<_> = actions
             .iter()
             .filter_map(|action| match action {
-                Action::Point(t) | Action::Click(t, _) | Action::Drag(t, _) => Some(t),
+                Action::Point(t)
+                | Action::Click(t, _)
+                | Action::ClickSubmenuItem(t)
+                | Action::Drag(t, _) => Some(t),
                 _ => None,
             })
             .collect();
@@ -323,6 +325,13 @@ impl Progress {
                     widget(Id::new(("blank-gantt-task", 1usize))).or_else(first)?,
                     0,
                 )
+            }
+            EntryColumns => {
+                if let Some(entry) = target(2) {
+                    Hint::at(entry, 2)
+                } else {
+                    return menu(0);
+                }
             }
             Link => return gantt_edit(1, Column::Predecessors),
             Connect => return gantt_edit(2, Column::Predecessors),

@@ -18,6 +18,7 @@ pub(super) enum Target {
 pub(super) enum Action {
     Point(Target),
     Click(Target, PointerButton),
+    ClickSubmenuItem(Target),
     Drag(Target, Target),
     Keypress(Key),
     Type(String),
@@ -41,6 +42,11 @@ pub(super) fn script(app: &App, step: &Step) -> Vec<Action> {
     match step.exercise {
         FirstTask => type_in("New task name", "Prepare kit"),
         SecondTask => type_in("New task name", "Check kit"),
+        EntryColumns => vec![
+            click("Columns"),
+            Point(Text("Presaved".into())),
+            ClickSubmenuItem(Text("Entry".into())),
+        ],
         Link | Connect => {
             let row = if step.exercise == Link { 1 } else { 2 };
             vec![

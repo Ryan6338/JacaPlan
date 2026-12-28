@@ -180,6 +180,31 @@ fn keyboard_and_pointer_edits_drive_feedback_and_undo_in_the_real_gantt() {
     done(&app);
     click_label(&mut app, &ctx, "Next step");
     skip_demo(&mut app, &ctx);
+    let step = &STEPS[tour(&app).guide.step];
+    assert_eq!(step.exercise, Exercise::EntryColumns);
+    let revision = editor(&app).session.revision();
+    for preset in ["WBS", "Entry"] {
+        assert!(!step.exercise.done(editor(&app)));
+        assert_eq!(
+            marked_phrase(&frame(&mut app, &ctx, vec![]), step),
+            "Open Columns"
+        );
+        click_label(&mut app, &ctx, "Columns");
+        let menu = frame(&mut app, &ctx, vec![]);
+        assert_eq!(marked_phrase(&menu, step), "hover over Presaved");
+        let pos = label_rect(&menu, "Presaved").center();
+        frame(&mut app, &ctx, vec![Event::PointerMoved(pos)]);
+        let submenu = frame(&mut app, &ctx, vec![]);
+        assert_eq!(marked_phrase(&submenu, step), "choose Entry");
+        assert!(highlight_ring(&submenu, &ctx, label_rect(&submenu, "Entry")).is_some());
+        click_label(&mut app, &ctx, preset);
+    }
+    done(&app);
+    assert_eq!(editor(&app).session.revision(), revision);
+    click_label(&mut app, &ctx, "Next step");
+    let demo = tour(&app).guide.demo.as_ref().expect("link demo");
+    assert!(Exercise::EntryColumns.done(&demo.editor));
+    skip_demo(&mut app, &ctx);
     click_gantt_cell(&mut app, &ctx, 1, Column::Predecessors);
     enter(&mut app, &ctx, "1");
     done(&app);
@@ -479,6 +504,32 @@ fn hiding_the_guide_keeps_the_practice_editor_and_window_close_protects_the_orig
     assert_eq!(app.session.plan(), &original);
 }
 
+fn label_rect(output: &egui::FullOutput, label: &str) -> Rect {
+    output
+        .shapes
+        .iter()
+        .find_map(|s| match &s.shape {
+            Shape::Text(t) if t.galley.job.text == label => {
+                Some(t.galley.rect.translate(t.pos.to_vec2()))
+            }
+            _ => None,
+        })
+        .unwrap_or_else(|| panic!("missing {label}"))
+}
+
+fn highlight_ring(output: &egui::FullOutput, ctx: &Context, target: Rect) -> Option<Rect> {
+    output.shapes.iter().find_map(|s| match &s.shape {
+        Shape::Rect(r)
+            if r.stroke_kind == egui::StrokeKind::Outside
+                && r.stroke.color == Palette::current(ctx).accent
+                && r.rect.contains_rect(target) =>
+        {
+            Some(r.rect)
+        }
+        _ => None,
+    })
+}
+
 #[test]
 fn demo_types_then_returns_control_without_changing_the_learners_history() {
     let ctx = Context::default();
@@ -523,12 +574,15 @@ fn demo_types_then_returns_control_without_changing_the_learners_history() {
             &ctx,
             vec![Event::PointerMoved(egui::pos2(350., 410.))],
         );
-        assert!(tour(&app).guide.turn.spotlight);
-        assert!(output.shapes.iter().any(|s| matches!(&s.shape,
-            Shape::Text(t) if t.galley.job.text == "Your turn")));
+        assert_eq!(marked_phrase(&output, &STEPS[0]), "Click New task name");
+        assert!(highlight_ring(&output, &ctx, label_rect(&output, "Your turn")).is_none());
+        let field = ctx
+            .read_response(egui::Id::new(("blank-gantt-task", 1usize)))
+            .unwrap()
+            .interact_rect;
+        assert!(highlight_ring(&output, &ctx, field).is_some());
     }
     click_label(&mut app, &ctx, "New task name");
-    assert!(!tour(&app).guide.turn.spotlight);
     assert!(editor(&app).new_task_row.is_some());
     enter(&mut app, &ctx, "My preparation");
     click_label(&mut app, &ctx, "Undo");
@@ -573,22 +627,8 @@ fn next_step_stays_highlighted_while_the_exercise_is_complete() {
     skip_demo(&mut app, &ctx);
     let highlighted = |app: &mut App| {
         let output = frame(app, &ctx, vec![]);
-        let label = output
-            .shapes
-            .iter()
-            .find_map(|s| match &s.shape {
-                Shape::Text(t) if t.galley.job.text == "Next step" => {
-                    Some(t.galley.rect.translate(t.pos.to_vec2()))
-                }
-                _ => None,
-            })
-            .expect("Next step button");
-        output.shapes.iter().any(|s| {
-            matches!(&s.shape, Shape::Rect(r)
-            if r.stroke_kind == egui::StrokeKind::Outside
-                && r.stroke.color == Palette::current(&ctx).accent
-                && r.rect.contains_rect(label))
-        })
+        let label = label_rect(&output, "Next step");
+        highlight_ring(&output, &ctx, label).is_some()
     };
     assert!(!highlighted(&mut app));
     click_label(&mut app, &ctx, "New task name");
@@ -670,11 +710,10 @@ fn replay_highlight_responds_to_unsuccessful_attempts_and_resets_on_replay_or_su
 
 #[test]
 fn replay_hint_distinguishes_partial_progress_errors_and_open_ended_exercises() {
-    let ctx = Context::default();
     let mut app = App::new();
     let mut turn = Turn::default();
     Exercise::Price.prepare(&mut app);
-    turn.observe(&app, Exercise::Price, &ctx);
+    turn.observe(&app, Exercise::Price);
     let item = &app.session.plan().procurement.items()[0];
     let mut details = item.details.clone();
     details.quantity = 2;
@@ -684,15 +723,15 @@ fn replay_hint_distinguishes_partial_progress_errors_and_open_ended_exercises() 
             details,
         }
     )));
-    turn.observe(&app, Exercise::Price, &ctx);
+    turn.observe(&app, Exercise::Price);
     assert!(!turn.suggest_replay);
     app.error = Some("Invalid price".into());
-    turn.observe(&app, Exercise::Price, &ctx);
+    turn.observe(&app, Exercise::Price);
     assert!(turn.suggest_replay);
     let mut exploring = Turn::default();
-    exploring.observe(&app, Exercise::Explore(&[]), &ctx);
+    exploring.observe(&app, Exercise::Explore(&[]));
     assert!(!exploring.suggest_replay);
-    exploring.observe(&app, Exercise::Explore(&[Exercise::Worker]), &ctx);
+    exploring.observe(&app, Exercise::Explore(&[Exercise::Worker]));
     assert!(exploring.suggest_replay);
 }
 
@@ -716,20 +755,8 @@ fn the_live_outline_pulses_without_moving_the_underlying_control() {
             .read_response(egui::Id::new(("blank-gantt-task", 1usize)))
             .unwrap()
             .interact_rect;
-        let ring = output
-            .shapes
-            .iter()
-            .find_map(|s| match &s.shape {
-                Shape::Rect(r)
-                    if r.stroke_kind == egui::StrokeKind::Outside
-                        && r.stroke.color == Palette::current(&ctx).accent
-                        && r.rect.contains_rect(field) =>
-                {
-                    Some(r.rect)
-                }
-                _ => None,
-            })
-            .expect("visible outline around new task field");
+        let ring =
+            highlight_ring(&output, &ctx, field).expect("visible outline around new task field");
         (field, ring)
     };
     let (field, small) = sample(16.0);
@@ -864,6 +891,7 @@ fn pausing_or_leaving_the_window_freezes_the_demonstration_in_place() {
         draw(&mut app, now + 53. + i as f64 * 0.1, true, vec![]);
     }
     assert!(tour(&app).guide.demo.is_none());
-    assert!(tour(&app).guide.turn.spotlight);
+    let output = draw(&mut app, now + 60., true, vec![]);
+    assert_eq!(marked_phrase(&output, &STEPS[0]), "Click New task name");
     assert!(editor(&app).session.plan().tasks.is_empty());
 }

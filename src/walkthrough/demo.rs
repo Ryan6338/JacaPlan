@@ -49,6 +49,10 @@ impl Demo {
             copy.tracking = app.tracking;
             copy.baseline_slot = app.baseline_slot;
             copy.scale = app.scale;
+            crate::board::apply_column_preset(
+                &mut copy.board_layout.view,
+                (&app.board_layout.view).into(),
+            );
             copy.calendar_view.week = app.calendar_view.week;
             copy.network.copy_view_from(&app.network);
             copy.resource_view.selected = app.resource_view.selected;
@@ -240,8 +244,21 @@ impl Demo {
             _ => None,
         };
         let mut move_to = |destination: Pos2, fraction: f32| {
-            let t = fraction.clamp(0.0, 1.0);
-            self.cursor = self.from.lerp(destination, t * t * (3.0 - 2.0 * t));
+            let ease = |t: f32| {
+                let t = t.clamp(0.0, 1.0);
+                t * t * (3.0 - 2.0 * t)
+            };
+            self.cursor = if matches!(action, Action::ClickSubmenuItem(_)) {
+                // Cross into the submenu before passing over other parent rows.
+                let corner = pos2(destination.x, self.from.y);
+                if fraction < 0.6 {
+                    self.from.lerp(corner, ease(fraction / 0.6))
+                } else {
+                    corner.lerp(destination, ease((fraction - 0.6) / 0.4))
+                }
+            } else {
+                self.from.lerp(destination, ease(fraction))
+            };
             self.events.push(Event::PointerMoved(self.cursor));
         };
         match action {
@@ -276,7 +293,10 @@ impl Demo {
                 }
                 self.since = now + 0.24;
             }
-            Action::Point(target) | Action::Click(target, _) | Action::Drag(target, _) => {
+            Action::Point(target)
+            | Action::Click(target, _)
+            | Action::ClickSubmenuItem(target)
+            | Action::Drag(target, _) => {
                 if self.phase == 0 {
                     let Some(rect) = target.rect(&self.ctx) else {
                         // On short displays the task links sit below the fold.
@@ -535,7 +555,7 @@ mod tests {
                             .prompt(&tour.editor)
                             .split(['[', ']'])
                             .nth(actor.phrase.unwrap() * 2 + 1)
-                            .unwrap_or("")
+                            .expect("each demo action needs a matching instruction phrase")
                             .replace('`', "");
                         if actual != expected {
                             failures.push(format!(
