@@ -93,7 +93,6 @@ impl Walkthrough {
         ctx.data_mut(|data| std::mem::swap(data, &mut self.widgets));
         self.editor.draw_planner(ctx, frame, Some(&mut self.guide));
         if let Some(demo) = &mut self.guide.demo {
-            self.guide.turn.advance_at = None;
             let step = &STEPS[self.guide.step];
             let (playing, card) = demo.draw(ctx, step, None);
             if card.is_positive() {
@@ -146,8 +145,6 @@ struct Turn {
     next_tab: Option<Page>,
     anchor: Option<egui::Rect>,
     continue_visible: bool,
-    advance_at: Option<f64>,
-    reviewing: bool,
     suggest_replay: bool,
     last_edit: Option<(u64, u8)>,
     clicks: u8,
@@ -336,10 +333,7 @@ impl Guide {
         };
         if app.finish_edit() && next.page.open(app) {
             app.status = None;
-            let backwards = step < self.step;
             self.enter(app, step);
-            // Let Back stay on a previously completed lesson for review.
-            self.turn.reviewing = backwards;
         }
     }
 
@@ -478,7 +472,6 @@ impl Guide {
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     if menu::command(ui, "Back", true).clicked() {
                         self.go_to(app, number);
-                        self.turn.reviewing = true;
                     }
                 });
             });
@@ -519,13 +512,7 @@ impl Guide {
             } else if !last && !setup {
                 ui.add_space(8.0);
                 if done {
-                    let status = if let Some(deadline) = self.turn.advance_at {
-                        let seconds = (deadline - ui.input(|i| i.time)).ceil().max(1.);
-                        format!("Done · Next in {seconds}s")
-                    } else {
-                        "Done".into()
-                    };
-                    ui.label(table::bold(RichText::new(status).color(palette.accent)));
+                    ui.label(table::bold(RichText::new("Done").color(palette.accent)));
                 } else {
                     ui.label("Your turn");
                 }

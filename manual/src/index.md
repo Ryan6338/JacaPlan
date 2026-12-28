@@ -12,7 +12,7 @@ In the practice plan, watch the cursor pause for a second at each control. Click
 
 If you watch the whole demo, the screen shrinks into a corner and the actions repeat in close-up. Choose **Hide demo** to clear the corner or **Replay** to watch at full size again.
 
-When **Your turn** appears, follow the instructions beside the highlighted control. Click **New task name** to begin. After each step, read the short explanation. When **Continue** appears, press **Enter**, click the button or wait for the guide to move on. When the guide highlights another tab, click it to start the next lesson.
+When **Your turn** appears, follow the instructions beside the highlighted control. Click **New task name** to begin. After each step, take as long as you need to read the explanation. Click **Continue** or press **Enter** when you’re ready. When the guide highlights another tab, click it to start the next lesson.
 
 After adding two tasks, open **Columns** in Gantt, hover over **Presaved** and choose **Entry**. The guide then shows how to link the tasks. Use **Exit walkthrough** to return to your project.
 
