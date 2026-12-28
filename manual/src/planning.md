@@ -2,14 +2,16 @@
 
 | View | Use it to |
 | --- | --- |
-| **Gantt** | Edit rows, predecessor links, durations and assignments beside the calculated bars. Select a task to see what drives its dates. Use **Tables** and **Columns** to change the grid. |
-| **Network** | Follow dependencies between task cards. Use the path controls to trace relationships from one task. |
-| **Calendar** | Review scheduled work across dates. Use the calendar controls to edit working time and exceptions before relying on the finish forecast. |
-| **Timeline** | Present selected tasks, milestones and phases on a compact timeline. Choose which scheduled items appear and review the date ranges. |
-| **Backlog** | Collect planned work before giving it scheduled dates. Use backlog items and time blocks to decide what is ready to schedule. |
-| **Procurement** | Track purchases and schedule tasks around the delivery of required parts. |
+| [**Gantt**](gantt.md) | Edit tasks, links and assignments beside the chart, and compare current dates with saved baselines. |
+| [**Network**](network.md) | Follow dependencies between task cards and trace the links that drive dates. |
+| [**Backlog**](backlog.md) | Track work items and assign them to scheduled time blocks. |
+| [**Timeline**](timeline.md) | Present selected tasks and milestones on a compact timeline. |
+| [**Calendar**](calendar.md) | See scheduled work in a month or week and add or move tasks on dates. |
+| [**Resources**](resources.md) | Edit capacity and assignments, review work by period and preview levelling. |
+| [**Procurement**](procurement.md) | Track purchases and schedule tasks around the delivery of required parts. |
+| [**Reports**](reports.md) | Build, preview and export report pages using data from the plan. |
 
-Choose **? → Walkthrough** in the title bar to [practise with each planning tab](first-schedule.md#practise-in-the-planner) without changing your project.
+Choose **? → Walkthrough** in the title bar to [practise with each planning tab](index.md#open-the-walkthrough) in a separate practice plan.
 
 ## Insert a row
 

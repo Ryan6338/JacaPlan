@@ -2,7 +2,15 @@
 
 Use JacaPlan to work out when tasks can happen, who has capacity to do them and what has changed since the plan was agreed. You can work entirely in a local file.
 
-If this is your first time, [build the desktop app](build.md), then [make a short schedule](first-schedule.md). The [Field Kit Launch sample](samples/parallel-tracks.jplan) shows the same scheduling model on two parallel workstreams. Save a copy before experimenting. The [file guide](files.md) explains which formats keep editable data and which are intended for sharing.
+Choose the installer for your operating system and processor at [jacaplan.com](https://jacaplan.com/#download). Follow the [installation guide](updates.md), then launch JacaPlan.
+
+## Open the walkthrough
+
+In JacaPlan, click **?** beside the version number in the title bar and choose **Walkthrough**. A practice plan opens with a short demonstration. Follow along in the practice plan, then use **Exit walkthrough** to return to your project.
+
+[![JacaPlan title bar with the Help button and its Walkthrough menu item highlighted.](images/start-here/open-walkthrough.png)](images/start-here/open-walkthrough.png)
+
+Open the [Field Kit Launch sample](samples/parallel-tracks.jplan) to explore a schedule with two parallel workstreams.
 
 ## Review a project in progress
 

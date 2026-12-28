@@ -11,9 +11,9 @@
 
 <p align="center">
   <a href="#download">Download</a> ·
-  <a href="https://ryan6338.github.io/JacaPlan/first-schedule.html">First schedule</a> ·
+  <a href="https://ryan6338.github.io/JacaPlan/#open-the-walkthrough">Walkthrough</a> ·
   <a href="https://ryan6338.github.io/JacaPlan/">Manual</a> ·
-  <a href="https://ryan6338.github.io/JacaPlan/mcp.html">MCP</a> ·
+  <a href="docs/mcp.md">MCP</a> ·
   <a href="https://github.com/Ryan6338/JacaPlan/issues/new">Report an issue</a>
 </p>
 
@@ -62,7 +62,7 @@ The `.sig` files are detached signatures. See the [installation and update guide
 
 ## For developers
 
-Install stable Rust, Git and the [build tools for your platform](https://ryan6338.github.io/JacaPlan/build.html). These commands launch the sample shown above.
+Install stable Rust, Git and the [build tools for your platform](docs/build.md). These commands launch the sample shown above.
 
 ```sh
 git clone https://github.com/Ryan6338/JacaPlan.git
@@ -70,9 +70,9 @@ cd JacaPlan
 cargo run --release --locked --bin jacaplan -- examples/parallel-tracks.jplan
 ```
 
-- **Automation** — Inspect and convert plans with the [CLI](https://ryan6338.github.io/JacaPlan/cli.html). Connect an [MCP client](https://ryan6338.github.io/JacaPlan/mcp.html) to a saved plan or a desktop session you explicitly enable.
-- **Contributing** — Read [CONTRIBUTING.md](CONTRIBUTING.md), run the [workspace checks](https://ryan6338.github.io/JacaPlan/build.html#contributor-checks) or follow the [macOS test plan](docs/macos-test-plan.md).
-- **Publishing** — [Build the manual](https://ryan6338.github.io/JacaPlan/publishing.html) or [package and sign a desktop release](docs/desktop-releases.md).
+- **Automation** — Inspect and convert plans with the [CLI](docs/cli.md). Connect an [MCP client](docs/mcp.md) to a saved plan or a desktop session you explicitly enable.
+- **Contributing** — Read [CONTRIBUTING.md](CONTRIBUTING.md), run the [workspace checks](docs/build.md#contributor-checks) or follow the [macOS test plan](docs/macos-test-plan.md).
+- **Publishing** — [Build the manual](docs/publishing.md) or [package and sign a desktop release](docs/desktop-releases.md).
 - **Website** — [Preview or deploy the static landing page](docs/website.md) on Cloudflare Pages.
 
 ## Support

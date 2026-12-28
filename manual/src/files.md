@@ -12,7 +12,7 @@
 | Standalone HTML | An interactive schedule view for a browser. The exported file itself contains schedule data. |
 | Workbook (`.xlsx`) and CSV | Inspect or exchange table data. Spreadsheet mapping imports chosen columns into a plan. |
 
-JacaPlan reads and writes only format version 1 for projects, templates, masters, report layouts, report libraries, recovery copies, column mappings and CLI external work reviews. Files with a missing or different version are rejected without changing them. There is no migration step. Schedule XML, MPP and spreadsheets use their own formats.
+JacaPlan’s native files use format version 1. If the app reports a missing or incompatible version, keep the original and use a compatible copy of JacaPlan to open it. Schedule XML, MPP and spreadsheets use their own formats.
 
 Keep `.jplan` as the editable source. Rich comments and images, recovery records, specialised engineering fields, risk results, and some linked data do not round-trip through XML. Some unsupported fields block conversion and other omissions require confirmation in the desktop review. Check the reopened copy, dependencies, working calendars and baselines after any exchange.
 
@@ -20,11 +20,9 @@ Schedule XML includes purchases as linked tasks by default, with lead times, fix
 
 For a schedule in an unsupported binary format, create a Schedule XML copy in its authoring tool before importing.
 
-The [Field Kit Launch Schedule XML](samples/parallel-tracks.xml) is a small interchange sample. Import it to a scratch location before re-exporting it. Use **File → Export** in the desktop or the [CLI reference](cli.md) for other formats. Check HTML and PDF contents before sending them to others.
+The [Field Kit Launch Schedule XML](samples/parallel-tracks.xml) is a small interchange sample. Import a copy, then use **File → Export** to try another format. Check HTML and PDF contents before sending them to others.
 
 If the app offers to restore a recovery copy after an interruption, read it and save it under a new name before replacing your last deliberate save. A recovery copy can include work more recent than the saved file. Save explicit backups of masters with their children.
-
-On Linux, when the editor receives `SIGTERM`, it immediately saves unsaved local plan changes to recovery, including valid cell edits and Task information changes. Your saved project file stays unchanged. On restart, choose **Recover** to reopen the copy. If an edit is invalid or the recovery write fails, the editor stays open so you can resolve the problem. Master projects keep their usual save and close checks.
 
 ### Review changes since your last visits
 
@@ -41,5 +39,6 @@ The command is unavailable the first time you open a project, because there is n
 
 ### Read-only MPP import
 
-Install Java and make it available on PATH. On Windows, the first MPP import downloads and verifies [MPXJ 16.12.0](https://github.com/joniles/mpxj/releases/tag/v16.12.0) (about 70 MB), then caches it under `%LOCALAPPDATA%/JacaPlan/mpxj/16.12.0` for offline use. To use an existing copy, or to set up MPP import on another platform, set `JACAPLAN_MPXJ_HOME` to the extracted directory containing `mpxj.jar` and `lib/`. Open **File → Import → MPP (read-only)…**, review the converted schedule, and save it as a new JacaPlan plan. The source file is left untouched. The review covers the converted XML, and fields omitted by the converter may be absent from it. Export remains Schedule XML. Java, MPXJ and upstream binary test fixtures are separate downloads. [MPXJ licence](https://github.com/joniles/mpxj)
-`JACAPLAN_SYNTHETIC_MPP` can point to the generated test fixture `junit/data/generated/task-textvalues/task-textvalues-project2019-mpp14.mpp` from the MPXJ 16.12.0 source checkout. Run `cargo test --locked -p jacaplan-formats --test mpxj_import -- --include-ignored` to verify conversion and check that the input bytes remain unchanged.
+Choose **File → Import → MPP (read-only)…**, review the converted schedule, and save it as a new JacaPlan plan. The original MPP stays intact. Check the important dates, links and fields in the imported copy.
+
+MPP import requires Java. On Windows, JacaPlan downloads the import component on first use and keeps a copy for later imports. On macOS or Linux, use **File → Import → Schedule XML…** with an XML copy from Microsoft Project, or follow the [MPP import setup](https://github.com/Ryan6338/JacaPlan/blob/main/docs/build.md#set-up-mpp-import).

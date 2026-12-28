@@ -1,6 +1,6 @@
 # MCP reference
 
-JacaPlan MCP runs locally over standard I/O. It can read or edit explicitly configured saved projects. A separate mode connects to a desktop window you open with a session file. Start with a copy of [Field Kit Launch](samples/parallel-tracks.jplan) and an MCP client you trust. The client can send plan contents to its configured service, so review the client's data handling before connecting work plans.
+JacaPlan MCP runs locally over standard I/O. It can read or edit explicitly configured saved projects. A separate mode connects to a desktop window you open with a session file. Start with a copy of [Field Kit Launch](../examples/parallel-tracks.jplan) and an MCP client you trust. The client can send plan contents to its configured service, so review the client's data handling before connecting work plans.
 
 ## Work on a saved plan
 

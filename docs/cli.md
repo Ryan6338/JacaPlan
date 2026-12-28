@@ -42,9 +42,9 @@ target/debug/jacaplan-cli csv ./release-output/demo.jplan ./release-output/tasks
 target/debug/jacaplan-cli usage-xlsx ./release-output/demo.jplan ./release-output/usage.xlsx
 ```
 
-The XML round trip should keep the sample's recalculated finish. It can omit information on other plans. Save a native copy and check [format fidelity](files.md) before converting.
+The XML round trip should keep the sample's recalculated finish. It can omit information on other plans. Save a native copy and check [format fidelity](../manual/src/files.md) before converting.
 
-Schedule XML [exports purchases as linked tasks](planning.md#export-purchases-to-microsoft-project) by default, including lead times, fixed costs and saved costs and dates in each baseline slot. Existing commands with `--procurement-as-tasks` still work.
+Schedule XML [exports purchases as linked tasks](../manual/src/planning.md#export-purchases-to-microsoft-project) by default, including lead times, fixed costs and saved costs and dates in each baseline slot. Existing commands with `--procurement-as-tasks` still work.
 
 Use `--no-procurement-as-tasks` to omit purchases, their automatic links and their share of project baselines for one export. JacaPlan recalculates the exported task dates without purchase links.
 

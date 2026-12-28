@@ -21,7 +21,7 @@ This plan targets the macOS desktop build and the examples bundled with the revi
 
 ## Set up a disposable run
 
-Use a standard macOS account. Start in the repository root in Terminal with zsh. With an existing build of the revision under test, skip the build command. For a source build, install native stable Rust and the Xcode Command Line Tools as described in the [build guide](../manual/src/build.md).
+Use a standard macOS account. Start in the repository root in Terminal with zsh. With an existing build of the revision under test, skip the build command. For a source build, install native stable Rust and the Xcode Command Line Tools as described in the [build guide](build.md).
 
 ```sh
 sw_vers
@@ -76,7 +76,7 @@ Use the Kit window launched during [setup](#set-up-a-disposable-run). Each row d
 | S07 | Return to Gantt. Use **File → Export → Print Gantt view… → Export Gantt PDF…**. Open the PDF in macOS Preview and compare it with JacaPlan's preview. Close the print setup. | The PDF opens, shows the expected tasks in the chosen date window and matches the preview's orientation and page count. No job goes to a printer. |
 | S08 | Rename task 2 to `Keep me`. Press Return, click the red window button and choose **Cancel**. Close again, choose **Save**, then run `jacaplan_mac_test "$PLANS/Kit – Café.jplan"`. | Cancel keeps the edited plan open. Save closes it and **Keep me** survives relaunch. No unexpected-exit warning or recovery offer appears. |
 
-Check the original in Terminal with `cmp examples/parallel-tracks.jplan "$PLANS/Kit.jplan" && echo "Original unchanged"`. See the [reference schedule](../manual/src/first-schedule.md#check-a-known-result) for S03. If a step fails, record the last successful step and the active filename before restarting.
+Check the original in Terminal with `cmp examples/parallel-tracks.jplan "$PLANS/Kit.jplan" && echo "Original unchanged"`. See the [Tracking Gantt comparison](../manual/src/gantt.md#review-assignments-progress-and-variance) for S03. If a step fails, record the last successful step and the active filename before restarting.
 
 ## Configuration matrix
 
@@ -306,8 +306,8 @@ Run X01 and X02 as part of local desktop coverage. X03–X05 require the named d
 | --- | --- | --- | --- |
 | X01 | P1 | In **File → Master project…** rename the master, use **Link project…** to select a disposable child under Plans and try the red close button. Use **Save master** to save a `.jmaster`. Reopen, narrow the window and try **⌘S** after another name change. | The title bar still clears the traffic lights. Closing with master edits requires saving or reverting. The narrow Master menu and Save master stay accessible. The native panel produces a master that reopens with the correct child. |
 | X02 | P1 | Set the planner theme to Harbour. Close the planner and reopen it with the same profile. | The planner opens in Harbour and keeps the standard Mac window controls. |
-| X03 | P2 | With a synthetic MPP, launch once without `JACAPLAN_MPXJ_HOME`, then with it set to an extracted MPXJ directory containing `mpxj.jar` and `lib/` and with Java on PATH. Use a path with spaces. Follow the [MPP fixture instructions](../manual/src/files.md#read-only-mpp-import). | The unconfigured Mac explains the missing setting. With Java and MPXJ the reviewed copy opens and can be saved as a separate native file. Compare the source SHA-256 before and after. No automatic Windows installer is expected. |
-| X04 | P2 | Follow the [desktop MCP setup](../manual/src/mcp.md#work-in-a-desktop-window) with `--mcp-gui-session`, a private unused absolute session path and a Kit copy. With Gantt focused, use `queue_live_inputs` and the sample below. Undo, then try the same key with `control` replacing `command`. | The title includes **MCP enabled**. Command-Return opens one new task editor. Control-Return cannot add a task by that shortcut. Physical Esc interrupts a pending queue. Normal close removes the session descriptor. |
+| X03 | P2 | With a synthetic MPP, launch once without `JACAPLAN_MPXJ_HOME`, then with it set to an extracted MPXJ directory containing `mpxj.jar` and `lib/` and with Java on PATH. Use a path with spaces. Follow the [MPP fixture instructions](build.md#test-mpp-import). | The unconfigured Mac explains the missing setting. With Java and MPXJ the reviewed copy opens and can be saved as a separate native file. Compare the source SHA-256 before and after. No automatic Windows installer is expected. |
+| X04 | P2 | Follow the [desktop MCP setup](mcp.md#work-in-a-desktop-window) with `--mcp-gui-session`, a private unused absolute session path and a Kit copy. With Gantt focused, use `queue_live_inputs` and the sample below. Undo, then try the same key with `control` replacing `command`. | The title includes **MCP enabled**. Command-Return opens one new task editor. Control-Return cannot add a task by that shortcut. Physical Esc interrupts a pending queue. Normal close removes the session descriptor. |
 | X05 | P2 | Only with an actual distribution build, use a clean Mac account to download the authorised artifact through the normal channel, install and launch from Finder, then Dock. Double-click a scratch `.jplan` with the app closed. Make an unsaved edit, then double-click a second plan. | Gatekeeper permits the intended distribution without bypasses. The installed app shows its intended identity and opens the intended document without losing unsaved work. Record any signing or trust error verbatim. Mark N/A for a Cargo-only build. |
 
 For X04, submit this single command, check the visible result and finish the name editor before Undo. For the interruption check queue several harmless arrow keys at a slow playback speed, press physical Esc and compare the delivered count before and after stopping.
@@ -340,7 +340,7 @@ cargo test --locked -p jacaplan-formats --lib -- atomic::tests
 | [Mac printing](../src/system_print/macos.rs), [Gantt](../src/gantt_print.rs), [Network setup](../src/network/print.rs) | Simulated queue discovery, job options, cancellation and preview setup | System queues, actual submitted pages, printer rejection and temporary-file cleanup |
 | [Accessibility](../src/accessibility.rs) | Accessibility tree consistency and keyboard menu access | VoiceOver speech, native focus and macOS appearance changes |
 
-For release builds also run the [workspace contributor checks](../manual/src/build.md#contributor-checks) on macOS. Capture ignored tests separately. Hardware or service coverage cannot be inferred from a green unit-test run.
+For release builds also run the [workspace contributor checks](build.md#contributor-checks) on macOS. Capture ignored tests separately. Hardware or service coverage cannot be inferred from a green unit-test run.
 
 ## Record results
 

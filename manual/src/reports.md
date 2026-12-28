@@ -1,10 +1,18 @@
 # Reports and templates
 
-Open **Reports** and choose **New report…**. Start with a delivery, capacity or budget preset, or choose a blank page. Check its title, status date, table scope, chart measures and baseline before sharing. New presets are editable. Preview the layout after changing page setup, chart series or filters, then export the report as PDF.
+The **Reports** tab builds page layouts with metrics, charts, tables, and commentary from the plan. Pick a saved report in the toolbar to open it. The page canvas shows the layout and the **Sections** list gives direct access to the elements on that page.
+
+[![Reports tab in the Orchard sample with callouts for the report picker, page canvas and Sections list.](images/reports/overview.png)](images/reports/overview.png)
+
+## Choose a starting report
+
+Choose **New report…** for a delivery, capacity or budget preset, or start from a blank page. Presets create editable sections. Check the report title, status date, table scope, chart measures and baseline before sharing.
 
 A report is saved in the native plan. Use **Organizer…** to copy a report from another plan. A copied report still needs the receiving plan to have the fields, baseline and data the report expects. Use **File → Export → Project template…** for a reusable project starting point. Use **File → New from template…** to check which plan data was copied.
 
 If a report is empty, confirm that its filters match the current rows and that its date range includes planned or actual work. Check saved settings before creating a replacement.
+
+[![New report dialog with the Template field and editable report name.](images/reports/new.png)](images/reports/new.png)
 
 ## Edit a report page
 
@@ -16,6 +24,8 @@ Double-click a section to open its properties in a separate window. You can move
 
 When you open another editor inside properties, **Apply** returns you to the draft. Choose **Apply** in the properties window to save all changes in one undo step, or **Cancel** to discard them.
 
+[![Report designer with Add section open and the Sections list beside the page.](images/reports/sections.png)](images/reports/sections.png)
+
 ## Review procurement and the project budget
 
 Under **Budget review**, choose **Procurement overview** for forecast, saved budget, variance, the three purchasing stages and value-weighted progress. The chart compares cumulative forecast, baseline and actual purchases. Set the baseline slot on each comparison card and chart when using a numbered baseline. The default is the first slot.
@@ -25,3 +35,11 @@ Under **Budget review**, choose **Procurement overview** for forecast, saved bud
 Page two of a new **Cash flow** report compares the project forecast with its baseline and shows procurement by period. With a project-wide cash flow chart selected, choose **Costs → Whole project**, **Procurement only** or **Excluding procurement**. Use two charts with the latter two choices for a split view. Planned purchases appear on their planned order date or calculated release date. As orders and receipts are entered, the live forecast moves to the applicable date. The baseline stays on the dates captured. Actual chart values respect the report status date.
 
 After saving a lead time simulation, add **Procurement availability** to show P50, P80 and P90 delivery dates in a report. Rerun and save after changes to the schedule or risk inputs.
+
+[![Purchasing review showing forecast, baseline and variance cards above the cumulative procurement chart.](images/reports/budget.png)](images/reports/budget.png)
+
+## Preview and export
+
+Use **Preview** to check the pages without editing controls. Review titles, date ranges, legends, page breaks and the data scope. Toggle **Preview** again to revise the report. Choose **Export PDF…** to save a shareable copy of the report. Save the native plan to keep the report layout editable.
+
+[![Reports preview with the editing panels hidden and callouts for Preview, page navigation and Export PDF.](images/reports/preview.png)](images/reports/preview.png)

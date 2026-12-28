@@ -1,4 +1,4 @@
-# Build and start
+# Build JacaPlan from source
 
 Install stable Rust with Cargo and a native linker. Use Git to check out the source.
 
@@ -25,15 +25,13 @@ cargo run --locked --bin jacaplan
 
 The first build downloads dependencies. You can then plan offline. If the application starts but the Linux file picker fails to open, install a FileChooser backend for your desktop, then sign out and back in.
 
-## Planner title bar
+## Desktop build options
 
-Drag the centred project name or the empty space around it to move the window. Double-click there to maximise or restore it. The planning tabs stay below the title bar.
+Set `JACAPLAN_UPDATE_REPOSITORY` to a public GitHub repository’s `owner/name` before running Cargo to enable manual update checks in a source build. See the [release build configuration](desktop-releases.md) for signed updates.
 
-Choose **File → Save** to save the plan. The coloured dot and text at the top right show the current save status, followed by the JacaPlan version. Open the three-line **Project menu** beside **File** for **Configure Project**, **Theme** and **Task categories**.
+Set `JACAPLAN_TITLEBAR=system` before starting JacaPlan to use the desktop’s separate title bar. Unset it and restart to return to the integrated layout. Administrators can set `JACAPLAN_MANAGED=1` to disable automatic update checks and in-app installation for managed copies.
 
-Click the version number for offline release notes. Builds configured with a public GitHub repository also offer [update checks](updates.md). To enable manual checks in a source build, set `JACAPLAN_UPDATE_REPOSITORY` to the public repository’s `owner/name` before running Cargo. Leave it unset to build without an update source.
-
-Windows and Linux show window controls on the right. macOS keeps its standard controls on the left. To use your desktop’s separate title bar, set the environment variable `JACAPLAN_TITLEBAR=system` before starting JacaPlan. Unset it and restart to return to the integrated layout.
+On Linux, `SIGTERM` saves unsaved local project edits to recovery. On the next start, **Recover** opens the saved recovery copy. An invalid edit or recovery write failure keeps the application open for review.
 
 ## Contributor checks
 
@@ -50,3 +48,11 @@ cargo build --locked --no-default-features --bin jacaplan-cli
 To test standalone HTML exports, set `CHROME` to a local Chromium or Chrome executable and run `python scripts/test_html_viewer.py` with Python 3.11 or later. On Windows, install `playwright` in your Python environment with `python -m pip install playwright` so the test can set a different time zone for each browser context. The test uses your existing browser. Set `JACAPLAN_CLI` if the CLI is outside `target/debug`.
 
 Build the manual using the version and commands in [Maintain and publish the manual](publishing.md).
+
+## Set up MPP import
+
+Install Java and put it on `PATH`. On Windows, the first import downloads and verifies [MPXJ 16.12.0](https://github.com/joniles/mpxj/releases/tag/v16.12.0) and caches it under `%LOCALAPPDATA%/JacaPlan/mpxj/16.12.0` for offline use. To use an existing copy or set up another platform, extract MPXJ and set `JACAPLAN_MPXJ_HOME` to the directory containing `mpxj.jar` and `lib/` before launching JacaPlan. See [read-only MPP import](../manual/src/files.md#read-only-mpp-import).
+
+### Test MPP import
+
+Set `JACAPLAN_SYNTHETIC_MPP` to the generated test fixture `junit/data/generated/task-textvalues/task-textvalues-project2019-mpp14.mpp` from the MPXJ 16.12.0 source checkout. Run `cargo test --locked -p jacaplan-formats --test mpxj_import -- --include-ignored` to verify conversion and check that the input bytes remain unchanged.
