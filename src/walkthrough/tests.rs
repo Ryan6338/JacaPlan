@@ -791,6 +791,41 @@ fn demo_types_then_returns_control_without_changing_the_learners_history() {
 }
 
 #[test]
+fn enter_continues_visible_feedback_once_without_reusing_the_edit_keypress() {
+    let ctx = Context::default();
+    crate::configure(&ctx);
+    let mut app = App::new();
+    open(&mut app, &ctx);
+    skip_demo(&mut app, &ctx);
+    click_label(&mut app, &ctx, "New task name");
+    frame(&mut app, &ctx, vec![Event::Text("Prepare kit".into())]);
+    let press = key(Key::Enter, Modifiers::NONE);
+    let mut release = press.clone();
+    if let Event::Key { pressed, .. } = &mut release {
+        *pressed = false;
+    }
+    // Commit the task, then hold Enter. Neither event should dismiss feedback.
+    frame(&mut app, &ctx, vec![press.clone()]);
+    let feedback = frame(&mut app, &ctx, vec![press.clone()]);
+    label_rect(&feedback, "Continue");
+    assert_eq!(tour(&app).guide.step, 0);
+    assert_eq!(editor(&app).session.plan().tasks.len(), 1);
+
+    frame(&mut app, &ctx, vec![release.clone(), press.clone()]);
+    assert_eq!(tour(&app).guide.step, 1);
+    assert!(tour(&app).guide.demo.is_some());
+    assert!(editor(&app).new_task_row.is_none());
+    frame(&mut app, &ctx, vec![release]);
+
+    // Back disables the timer, but an explicit Enter still continues.
+    click_label(&mut app, &ctx, "Back");
+    assert!(tour(&app).guide.turn.reviewing);
+    frame(&mut app, &ctx, vec![press]);
+    assert_eq!(tour(&app).guide.step, 1);
+    assert_eq!(editor(&app).session.plan().tasks.len(), 1);
+}
+
+#[test]
 fn completion_advances_after_feedback_unless_undone_hidden_or_reviewing() {
     let ctx = Context::default();
     crate::configure(&ctx);

@@ -145,6 +145,7 @@ struct Turn {
     preview: Option<Box<demo::Preview>>,
     next_tab: Option<Page>,
     anchor: Option<egui::Rect>,
+    continue_visible: bool,
     advance_at: Option<f64>,
     reviewing: bool,
     suggest_replay: bool,
@@ -174,6 +175,30 @@ impl Turn {
             self.suggest_replay = true;
         }
     }
+}
+
+// Consume repeats too, so holding a guide key never activates the planner.
+fn pressed_once(ctx: &Context, key: egui::Key) -> bool {
+    ctx.input_mut(|input| {
+        let mut pressed = false;
+        input.events.retain(|event| {
+            if let egui::Event::Key {
+                key: event_key,
+                modifiers,
+                pressed: true,
+                repeat,
+                ..
+            } = event
+                && *event_key == key
+                && modifiers.is_none()
+            {
+                pressed |= !repeat;
+                return false;
+            }
+            true
+        });
+        pressed
+    })
 }
 
 fn guide_button(ui: &mut Ui, label: &str, highlighted: bool) -> egui::Response {
@@ -333,6 +358,16 @@ impl Guide {
             self.enter(app, step);
         }
 
+        // Only a button shown on the previous frame can accept Enter. The
+        // press that finishes an edit must leave its explanation on screen.
+        if std::mem::take(&mut self.turn.continue_visible)
+            && Self::can_advance(app, ctx)
+            && pressed_once(ctx, egui::Key::Enter)
+        {
+            self.next(app);
+            ctx.request_repaint();
+        }
+
         titlebar::show(ctx, &app.session.plan().name, &app.updates, |ui| {
             if menu::command(ui, "Exit walkthrough", true)
                 .on_hover_text("Discard the practice plan and return to your project")
@@ -389,21 +424,7 @@ impl Guide {
             self.demo = None;
         }
         if let Some(demo) = &mut self.demo
-            && ctx.input_mut(|i| {
-                // A held Space key should pause once, even with key repeat.
-                let pressed = i.events.iter().any(|e| {
-                    matches!(
-                        e,
-                        egui::Event::Key {
-                            key: egui::Key::Space,
-                            pressed: true,
-                            repeat: false,
-                            ..
-                        }
-                    )
-                });
-                i.consume_key(egui::Modifiers::NONE, egui::Key::Space) && pressed
-            })
+            && pressed_once(ctx, egui::Key::Space)
         {
             demo.paused = !demo.paused;
         }

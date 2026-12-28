@@ -207,6 +207,7 @@ impl Guide {
             instruction::Mode::Practice
         };
         let card = instruction::show(&painter, app, step, self.turn.anchor, phrase, mode);
+        self.turn.continue_visible = done;
         if done
             && crate::menu::primary(&mut instruction::controls(&painter, card), "Continue")
                 .clicked()
@@ -223,21 +224,22 @@ impl Guide {
         self.advance_when_done(app, ctx, done);
     }
 
+    pub(super) fn can_advance(app: &App, ctx: &Context) -> bool {
+        !app.modal_open()
+            && !egui::Popup::is_any_open(ctx)
+            && app.edit.is_none()
+            && app.new_task_row.is_none()
+            && !app.resource_view.table.active()
+            && !app.backlog_view.inline_active()
+            && !app.procurement_view.inline_active()
+            && ctx.input(|i| i.focused && !i.pointer.any_down())
+    }
+
     fn advance_when_done(&mut self, app: &mut App, ctx: &Context, done: bool) {
         // Recheck the live editor every frame. Undo cancels the countdown,
         // and changing lessons must never commit another edit in progress.
         self.turn.reviewing &= done;
-        if !done
-            || self.turn.reviewing
-            || app.modal_open()
-            || egui::Popup::is_any_open(ctx)
-            || app.edit.is_some()
-            || app.new_task_row.is_some()
-            || app.resource_view.table.active()
-            || app.backlog_view.inline_active()
-            || app.procurement_view.inline_active()
-            || ctx.input(|i| !i.focused || i.pointer.any_down())
-        {
+        if !done || self.turn.reviewing || !Self::can_advance(app, ctx) {
             self.turn.advance_at = None;
             return;
         }
