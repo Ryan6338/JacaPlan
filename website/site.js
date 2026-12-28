@@ -175,5 +175,34 @@ async function updateDownloads() {
   }
 }
 
+const macDialog = document.querySelector('.mac-download-dialog');
+if (typeof macDialog?.showModal === 'function') {
+  const instructions = macDialog.querySelector('#mac-message a');
+  const build = macDialog.querySelector('#mac-build span');
+  let selected;
+
+  function warnBeforeDownload(event) {
+    if (event.type === 'auxclick' && event.button !== 1) return;
+    event.preventDefault();
+    selected = event.currentTarget;
+    const portable = !selected.dataset.platform.endsWith('.pkg');
+    build.textContent = `macOS · ${selected.textContent}${portable ? ' (portable)' : ''}`;
+    instructions.hash = portable ? 'install-a-portable-build' : 'install-jacaplan';
+    macDialog.showModal();
+  }
+
+  for (const link of document.querySelectorAll('a[data-platform^="macos-"]')) {
+    link.setAttribute('aria-haspopup', 'dialog');
+    link.addEventListener('click', warnBeforeDownload);
+    link.addEventListener('auxclick', warnBeforeDownload);
+  }
+
+  macDialog.querySelector('.button-primary').addEventListener('click', () => {
+    // The latest release may have loaded while the visitor read the instructions.
+    macDialog.close();
+    window.location.assign(selected.href);
+  });
+}
+
 featureInstaller();
 updateDownloads();

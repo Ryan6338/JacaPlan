@@ -43,6 +43,40 @@ window.addEventListener('load', () => {
 </script>
 """
 
+WARNING_PROBE = """
+<script>
+window.addEventListener('load', () => {
+  const dialog = document.querySelector('.mac-download-dialog');
+  const guide = dialog.querySelector('a');
+  const results = {};
+  document.querySelector('#portable').open = true;
+  for (const link of document.querySelectorAll('a[data-platform]')) {
+    const name = link.dataset.platform;
+    // Exercise navigation without leaving the fixture or contacting GitHub.
+    link.href = new URL('#' + name, location.href);
+    const previous = location.hash;
+    link.focus();
+    link.click();
+    const result = results[name] = { warned: dialog.open, direct: location.hash === '#' + name };
+    if (!dialog.open) continue;
+    result.guide = guide.href;
+    result.newTab = guide.target === '_blank';
+    result.build = dialog.querySelector('#mac-build').textContent.trim();
+    dialog.querySelector('.button-outline').click();
+    result.cancelled = !dialog.open && location.hash === previous && document.activeElement === link;
+    link.click();
+    link.hash = 'resolved-' + name;
+    dialog.querySelector('.button-primary').click();
+    result.confirmed = !dialog.open && location.hash === link.hash;
+  }
+  const output = document.createElement('pre');
+  output.id = 'downloads';
+  output.textContent = JSON.stringify(results);
+  document.body.append(output);
+});
+</script>
+"""
+
 
 class LocalFiles(HTMLParser):
     def __init__(self):
@@ -70,7 +104,7 @@ class Downloads(unittest.TestCase):
                     self.assertTrue(path.is_relative_to(SITE) and path.is_file())
                     self.assertGreater(path.stat().st_size, 0)
 
-    def render(self, assets, tag="v1.2.3", *, pending=False, hints=None, **browser):
+    def render(self, assets, tag="v1.2.3", *, pending=False, hints=None, probe=PROBE, **browser):
         release = dict(tag_name=tag, draft=False, prerelease=False, assets=assets)
         mock = f'async () => ({{ok: true, json: async () => ({json.dumps(release)})}})'
         if pending:
@@ -97,7 +131,7 @@ class Downloads(unittest.TestCase):
                             f'{hint_mock}</script>')
         with tempfile.TemporaryDirectory() as tmp:
             page = Path(tmp) / "index.html"
-            page.write_text(html.replace("</body>", PROBE + "</body>"), encoding="utf-8")
+            page.write_text(html.replace("</body>", probe + "</body>"), encoding="utf-8")
             result = subprocess.run([
                 CHROME, "--headless", "--disable-background-networking", "--disable-component-update",
                 "--no-first-run", "--no-default-browser-check", f"--user-data-dir={tmp}/profile",
@@ -106,6 +140,23 @@ class Downloads(unittest.TestCase):
         probe = re.search(r'<pre id="downloads">([^<]+)</pre>', result.stdout)
         self.assertIsNotNone(probe, "The download controls did not render")
         return json.loads(unescape(probe[1]))
+
+    def test_mac_download_warning(self):
+        for system in ("macOS", "Windows"):
+            results = self.render(ASSETS, probe=WARNING_PROBE, userAgentData={"platform": system},
+                                  hints={"architecture": "arm", "bitness": "64"})
+            self.assertEqual(set(results), set(INSTALLERS) | set(INSTALLERS.values()))
+            for name, state in results.items():
+                with self.subTest(system=system, download=name):
+                    if not name.startswith("macos-"):
+                        self.assertEqual(state, {"warned": False, "direct": True})
+                        continue
+                    self.assertTrue(state["warned"] and not state["direct"])
+                    self.assertTrue(state["cancelled"] and state["confirmed"])
+                    self.assertIn("Apple silicon" if "aarch64" in name else "Intel", state["build"])
+                    section = "install-jacaplan" if name.endswith(".pkg") else "install-a-portable-build"
+                    self.assertEqual(state["guide"], "https://ryan6338.github.io/JacaPlan/updates.html#" + section)
+                    self.assertTrue(state["newTab"])
 
     def test_installers_first_then_portable(self):
         state = self.render(ASSETS)

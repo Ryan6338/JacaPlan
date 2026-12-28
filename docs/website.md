@@ -72,6 +72,8 @@ When the browser reports Windows, macOS or desktop Linux, the download section h
 
 On macOS and Linux, the site checks the browser's architecture and bitness locally. If it recognises a supported 64-bit processor, the matching installer gets the main button and the other build stays available as a link. Otherwise both buttons appear with instructions for checking the processor. The site also recognises an explicit Linux ARM64 platform. Browser platform strings such as `MacIntel` and `Linux x86_64` can appear on ARM machines, so the site ignores them when choosing a processor.
 
+Selecting a macOS installer or portable build opens a warning before the download starts. The instructions link opens the relevant section of the manual in a new tab. **Continue download** uses the selected file. **Cancel** or **Esc** closes the warning without downloading.
+
 **Portable downloads** expands to show all five standalone builds. The site matches exact filenames and constructs links only to uploaded assets in this repository. If any installer is missing, the site hides that option and expands the portable list. If scripts are disabled or the public API is unavailable, links open the latest release page. No GitHub token is required.
 
 Run `python3 scripts/test_downloads.py` with Chrome installed to check the links against simulated releases without contacting GitHub. Set `CHROME` to the executable path if needed. Keep the test fixtures in sync with changes to the release filenames.
