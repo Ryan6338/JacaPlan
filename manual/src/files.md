@@ -36,8 +36,6 @@ The [Field Kit Launch Schedule XML](samples/parallel-tracks.xml) is a small inte
   </figcaption>
 </figure>
 
-If the app offers to restore a recovery copy after an interruption, read it and save it under a new name before replacing your last deliberate save. A recovery copy can include work more recent than the saved file. Save explicit backups of masters with their children.
-
 ## Share a schedule in a browser
 
 Choose **File → Export → Report…**, select **Interactive read-only view (HTML)** and choose **Export…**. Send the resulting file to people who need to review the schedule. They can open it in a browser without installing JacaPlan or connecting to the internet.
@@ -71,7 +69,27 @@ The exported view has a task table and a Gantt chart. Readers can search tasks a
   </figcaption>
 </figure>
 
-### Review changes since your last visits
+## Recover an unsaved plan
+
+After an interruption, JacaPlan may offer a recovery copy when it opens. You can also find copies under **File → Recover unsaved plan…**. Check the file name and timestamp to choose a draft. **Recover** opens it as an unsaved plan. Review the recovered work and use **File → Save** to give it a new name.
+
+<figure class="app-figure">
+  <a href="images/files/recover-plan.png">
+    <img src="images/files/recover-plan.png" width="711" height="282" alt="The Recover an unsaved plan dialog offers a Field Kit Draft with a timestamp and the Recover and Keep for later buttons.">
+    <span>View full size</span>
+  </a>
+  <figcaption>
+    <ul>
+      <li><b>A</b><span><strong>Recover</strong> Open the draft as an unsaved copy.</span></li>
+      <li><b>B</b><span><strong>Recovery details</strong> Use the file name and timestamp to identify the copy.</span></li>
+      <li><b>C</b><span><strong>Keep for later</strong> Close the dialog and return to the recovery copy when ready.</span></li>
+    </ul>
+  </figcaption>
+</figure>
+
+Back up a master project together with its child plans.
+
+## Review changes since your last visits
 
 Each time you open a `.jplan` file, JacaPlan keeps a local copy of the project as it was when you opened it. It keeps your last three visits plus the current one for each file path.
 
@@ -97,7 +115,7 @@ If the files differ but none of the compared fields changed, the summary says �
 
 The command is unavailable the first time you open a project, because there is no earlier visit to compare with. Opening a project counts as a visit even when nothing changed. Copies are stored in the `visits` folder of the JacaPlan local data folder (`~/.local/state/JacaPlan` on Linux, `~/Library/Application Support/JacaPlan` on macOS, `%LOCALAPPDATA%\JacaPlan` on Windows). They remain on disk after signing out. Anyone with access to that folder can read the copies. Delete that folder to clear the history. Moving or renaming a file starts a new history for it.
 
-### Read-only MPP import
+## Read-only MPP import
 
 Choose **File → Import → MPP (read-only)…**, review the converted schedule, and save it as a new JacaPlan plan. The original MPP stays intact. Check the important dates, links and fields in the imported copy.
 

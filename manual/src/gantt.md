@@ -137,7 +137,7 @@ Select a task and use **Task path → Driving predecessors** to trace the links 
 | **D** | **Filter, sort and group** | Applies field conditions, sorts by multiple fields or groups rows by values such as phase or resource group. You can prompt for a start, finish or due date range. Once rules are set, the button reads **Edit sheet rules**. |
 | **E** | **Columns** | Shows individual fields or loads a column preset under **Presaved**. Built-in presets include **Entry**, **WBS**, **Schedule**, **Work**, **Tracking**, **Cost** and **Schedule risk inputs**. Drag headers to reorder them and their edges to resize. **Edit Presaved Columns** saves a column set for reuse. |
 | **F** | **Task path** | Highlights the selected task’s upstream **Predecessors** and downstream **Successors**. **Driving predecessors** and **Driven successors** focus on links that determine dates. |
-| **G** | **Saved views** | **Save current view** stores the column layout, search, filters, sort and grouping rules, and task path settings in the project. **Default view** restores the standard view. |
+| **G** | **Saved views** | Enter a **View name** and choose **Save current view** to keep the column layout, search, filters, sort and grouping rules, and task path settings in the project. **Default view** restores the standard view. |
 
 Search, the quick filter and sheet rules apply together. Choosing **All tasks** resets the quick filter and keeps active search text and sheet rules. Save the project to keep named presets and views.
 
