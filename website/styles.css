@@ -524,7 +524,7 @@ code { font: 0.9em ui-monospace, "DejaVu Sans Mono", monospace; }
   gap: 0.7rem;
   margin-block: 1rem 1.75rem;
 }
-#featured-installer a {
+#featured-installer > a {
   flex: 1 1 11rem;
   padding: 0.85rem 1rem;
   border-radius: 0.5rem;
@@ -534,8 +534,12 @@ code { font: 0.9em ui-monospace, "DejaVu Sans Mono", monospace; }
   text-align: center;
   text-decoration: none;
 }
-#featured-installer a:hover { background: #e7d5ff; }
-#featured-installer a::before { content: "↓" / ""; margin-right: 0.5rem; }
+#featured-installer > a:hover { background: #e7d5ff; }
+#featured-installer > a::before { content: "↓" / ""; margin-right: 0.5rem; }
+#featured-installer p { flex-basis: 100%; font-size: 0.9rem; }
+#featured-installer p:has(a[hidden]) { display: none; }
+#featured-installer p a { color: #e4cdff; font-weight: 600; }
+#featured-installer p a:hover { color: #fff; }
 #other-installers { font-size: 1rem; color: #e4cdff; }
 #other-installers:not([hidden]) + #installers dd { gap: 0.85rem; }
 #installer-note { margin-block: 0.8rem; }

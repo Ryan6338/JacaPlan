@@ -68,7 +68,9 @@ The logo is copied from `assets/jacaplan.png`. The walkthrough is copied from `d
 
 Publish the signed desktop release as **Latest** on GitHub. The site reads the [latest public release](https://github.com/Ryan6338/JacaPlan/releases/latest) on page load, so a new version needs no Pages deployment. Keep the `vX.Y.Z` tag and `jacaplan-X.Y.Z-<platform>` filenames used by the release workflow.
 
-When the browser reports Windows, macOS or desktop Linux, the download section highlights that system's installers and lists the rest under **Other operating systems**. Detection runs in the browser. The site leaves the processor choice to the visitor and labels Linux packages for Debian and Ubuntu. Mobile devices, unrecognised systems and browsers with JavaScript disabled get the full installer list.
+When the browser reports Windows, macOS or desktop Linux, the download section highlights that system's installers and lists the rest under **Other operating systems**. Linux packages are labelled for Debian and Ubuntu. Mobile devices, unrecognised systems and browsers with JavaScript disabled get the full installer list.
+
+On macOS and Linux, the site checks the browser's architecture and bitness locally. If it recognises a supported 64-bit processor, the matching installer gets the main button and the other build stays available as a link. Otherwise both buttons appear with instructions for checking the processor. The site also recognises an explicit Linux ARM64 platform. Browser platform strings such as `MacIntel` and `Linux x86_64` can appear on ARM machines, so the site ignores them when choosing a processor.
 
 **Portable downloads** expands to show all five standalone builds. The site matches exact filenames and constructs links only to uploaded assets in this repository. If any installer is missing, the site hides that option and expands the portable list. If scripts are disabled or the public API is unavailable, links open the latest release page. No GitHub token is required.
 

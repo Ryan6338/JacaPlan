@@ -29,7 +29,9 @@ window.addEventListener('load', () => {
   output.textContent = JSON.stringify({
     hero: document.querySelector('.hero .button-primary').textContent,
     heading: document.querySelector('.download-heading h3').textContent,
-    featured: links('#featured-installer a'),
+    featured: links('#featured-installer > a'),
+    alternative: links('#featured-installer p a'),
+    guidance: document.querySelector('#featured-installer p')?.innerText || '',
     others: !document.querySelector('#other-installers').hidden,
     installers: links('#installers a'),
     portable: links('#portable a'),
@@ -68,7 +70,7 @@ class Downloads(unittest.TestCase):
                     self.assertTrue(path.is_relative_to(SITE) and path.is_file())
                     self.assertGreater(path.stat().st_size, 0)
 
-    def render(self, assets, tag="v1.2.3", *, pending=False, **browser):
+    def render(self, assets, tag="v1.2.3", *, pending=False, hints=None, **browser):
         release = dict(tag_name=tag, draft=False, prerelease=False, assets=assets)
         mock = f'async () => ({{ok: true, json: async () => ({json.dumps(release)})}})'
         if pending:
@@ -79,10 +81,20 @@ class Downloads(unittest.TestCase):
         properties = dict(userAgentData=None, platform="", userAgent="", maxTouchPoints=0)
         properties.update(browser)
         descriptors = {key: {"value": value} for key, value in properties.items()}
+        hint_mock = ""
+        if hints is not None:
+            hint_mock = f"""
+                navigator.userAgentData.getHighEntropyValues = async keys => {{
+                  const hints = {json.dumps(hints)};
+                  if (hints === 'blocked') throw new Error('Permission denied');
+                  return Object.fromEntries(keys.map(key => [key, hints[key]]));
+                }};
+            """
         html = (SITE / "index.html").read_text(encoding="utf-8")
         html = html.replace("<head>", f'<head><base href="{SITE.as_uri()}/">'
                             f'<script>window.fetch = {mock};'
-                            f'Object.defineProperties(navigator, {json.dumps(descriptors)});</script>')
+                            f'Object.defineProperties(navigator, {json.dumps(descriptors)});'
+                            f'{hint_mock}</script>')
         with tempfile.TemporaryDirectory() as tmp:
             page = Path(tmp) / "index.html"
             page.write_text(html.replace("</body>", PROBE + "</body>"), encoding="utf-8")
@@ -120,10 +132,50 @@ class Downloads(unittest.TestCase):
                 self.assertTrue(state["others"])
                 featured = [PREFIX + s for s in INSTALLERS.values() if s.startswith(system.lower() + "-")]
                 self.assertEqual(state["featured"], sorted(featured))
+                self.assertFalse(state["alternative"])
                 self.assertEqual(sorted(state["featured"] + state["installers"]),
                                  sorted(PREFIX + s for s in INSTALLERS.values()))
                 self.assertEqual(state["portable"], sorted(PREFIX + s for s in INSTALLERS))
                 self.assertFalse(state["expanded"] or state["note"])
+
+    def test_matching_processor_is_primary(self):
+        for system, platform, architecture, primary, other in (
+            ("macOS", "MacIntel", "arm", "macos-aarch64.pkg", "macos-x86_64.pkg"),
+            ("macOS", "MacIntel", "x86", "macos-x86_64.pkg", "macos-aarch64.pkg"),
+            ("Linux", "Linux x86_64", "arm", "linux-aarch64.deb", "linux-x86_64.deb"),
+            ("Linux", "Linux x86_64", "x86", "linux-x86_64.deb", "linux-aarch64.deb"),
+        ):
+            with self.subTest(system=system, architecture=architecture):
+                state = self.render(ASSETS, platform=platform, userAgentData={"platform": system},
+                                    hints={"architecture": architecture, "bitness": "64"})
+                self.assertEqual(state["featured"], [PREFIX + primary])
+                self.assertEqual(state["alternative"], [PREFIX + other])
+                self.assertEqual(len(state["installers"]), 3)
+                self.assertEqual(len(state["portable"]), 5)
+        arm = self.render(ASSETS, platform="Linux aarch64")
+        self.assertEqual(arm["featured"], [PREFIX + "linux-aarch64.deb"])
+
+    def test_uncertain_processor_preserves_both_choices(self):
+        for system, hints, help_text in (
+            ("macOS", "blocked", "About This Mac"),
+            ("macOS", {}, "About This Mac"),
+            ("Linux", {"architecture": "arm", "bitness": "32"}, "uname -m"),
+            ("Linux", {"architecture": "x86"}, "uname -m"),
+            ("Linux", {"architecture": "riscv", "bitness": "64"}, "uname -m"),
+        ):
+            with self.subTest(system=system, hints=hints):
+                state = self.render(ASSETS, userAgentData={"platform": system}, hints=hints)
+                self.assertEqual(len(state["featured"]), 2)
+                self.assertFalse(state["alternative"])
+                self.assertIn(help_text, state["guidance"])
+
+    def test_missing_processor_build_never_promotes_other_build(self):
+        assets = [a for a in ASSETS if not a["name"].endswith("macos-aarch64.pkg")]
+        state = self.render(assets, userAgentData={"platform": "macOS"},
+                            hints={"architecture": "arm", "bitness": "64"})
+        self.assertFalse(state["featured"])
+        self.assertEqual(state["alternative"], [PREFIX + "macos-x86_64.pkg"])
+        self.assertTrue(state["note"] and state["expanded"])
 
     def test_unsupported_systems_keep_all_installers(self):
         for browser in (

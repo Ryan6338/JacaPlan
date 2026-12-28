@@ -64,18 +64,54 @@ function desktopOS() {
   return null;
 }
 
-function featureInstaller() {
+async function processorArchitecture() {
+  // MacIntel and Linux x86_64 are also reported on ARM machines.
+  if (!navigator.userAgentData?.getHighEntropyValues) {
+    return /\bLinux (aarch64|arm64)\b/i.test(navigator.platform) ? 'aarch64' : null;
+  }
+
+  try {
+    const { architecture, bitness } = await navigator.userAgentData.getHighEntropyValues(
+      ['architecture', 'bitness']
+    );
+    if (bitness !== '64') return null;
+    if (architecture === 'arm') return 'aarch64';
+    if (architecture === 'x86') return 'x86_64';
+  } catch {
+    // Browsers may decline to share processor details.
+  }
+  return null;
+}
+
+async function featureInstaller() {
   const os = desktopOS();
   const row = installers.querySelector(`[data-os="${os}"]`);
   if (!row) return;
 
-  // Keep the processor choices and the Linux distribution label from the original list.
+  // Show the OS choices immediately, while processor and release details load.
   heroDownload.textContent = `Download for ${os}`;
   downloadTitle.replaceChildren('Download for ', ...row.querySelector('dt').childNodes);
-  featured.append(...row.querySelectorAll('a'));
+  const links = [...row.querySelectorAll('a')];
+  featured.append(...links);
   row.remove();
   featured.hidden = false;
   otherInstallers.hidden = false;
+
+  if (os !== 'macOS' && os !== 'Linux') return;
+  const architecture = await processorArchitecture();
+  const note = document.createElement('p');
+  const preferred = architecture && links.find(link => link.dataset.platform.includes(`-${architecture}.`));
+  if (preferred && links.length === 2) {
+    const other = links.find(link => link !== preferred);
+    note.append('Other processor · ', other);
+  } else if (os === 'macOS') {
+    note.textContent = 'Check Apple menu → About This Mac. “Chip” means Apple silicon. “Processor” means Intel.';
+  } else {
+    const command = document.createElement('code');
+    command.textContent = 'uname -m';
+    note.append('Run ', command, ' in a terminal. Choose ARM64 for aarch64 or x86-64 for x86_64.');
+  }
+  featured.append(note);
 }
 
 async function updateDownloads() {
