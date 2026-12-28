@@ -72,7 +72,9 @@ When the browser reports Windows, macOS or desktop Linux, the download section h
 
 On macOS and Linux, the site checks the browser's architecture and bitness locally. If it recognises a supported 64-bit processor, the matching installer gets the main button and the other build stays available as a link. Otherwise both buttons appear with instructions for checking the processor. The site also recognises an explicit Linux ARM64 platform. Browser platform strings such as `MacIntel` and `Linux x86_64` can appear on ARM machines, so the site ignores them when choosing a processor.
 
-Selecting a macOS installer or portable build opens a warning before the download starts. The instructions link opens the relevant section of the manual in a new tab. **Continue download** uses the selected file. **Cancel** or **Esc** closes the warning without downloading.
+Selecting a macOS installer or portable build opens a warning before the download starts. **Cancel** or **Esc** closes the warning without downloading. **Continue download** starts the selected download and opens the Mac setup guide. If the direct file link is unavailable, GitHub’s latest release page opens in a separate tab so the guide stays available.
+
+The installer guide has five steps. The portable guide ends after the fourth step. Each animation repeats until the visitor uses **Next**, **Back** or an arrow key. **Mac setup guide** reopens the installer instructions without starting another download. Keep each looping WebP and matching `-still.webp` image in `website/assets/mac-guide/` named after the panel’s `data-clip` value. The still images are used when animation is stopped or the visitor prefers reduced motion.
 
 **Portable downloads** expands to show all five standalone builds. The site matches exact filenames and constructs links only to uploaded assets in this repository. If any installer is missing, the site hides that option and expands the portable list. If scripts are disabled or the public API is unavailable, links open the latest release page. No GitHub token is required.
 

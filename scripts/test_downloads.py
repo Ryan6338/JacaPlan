@@ -47,7 +47,12 @@ WARNING_PROBE = """
 <script>
 window.addEventListener('load', () => {
   const dialog = document.querySelector('.mac-download-dialog');
-  const guide = dialog.querySelector('a');
+  const guide = document.querySelector('.mac-guide');
+  const button = name => guide.querySelector('.mac-' + name);
+  const clip = () => guide.querySelector('.mac-visual img').src.split('/').pop();
+  const confirm = dialog.querySelector('.button-primary');
+  const heading = confirm.querySelector('span');
+  const subtext = confirm.querySelector('em');
   const results = {};
   document.querySelector('#portable').open = true;
   for (const link of document.querySelectorAll('a[data-platform]')) {
@@ -59,15 +64,32 @@ window.addEventListener('load', () => {
     link.click();
     const result = results[name] = { warned: dialog.open, direct: location.hash === '#' + name };
     if (!dialog.open) continue;
-    result.guide = guide.href;
-    result.newTab = guide.target === '_blank';
+    result.message = dialog.querySelector('#mac-message').textContent;
+    result.label = [heading.textContent, subtext.textContent];
+    result.styled = getComputedStyle(subtext).fontStyle === 'italic' &&
+      parseFloat(getComputedStyle(subtext).fontSize) < parseFloat(getComputedStyle(heading).fontSize) &&
+      subtext.getBoundingClientRect().top >= heading.getBoundingClientRect().bottom;
     result.build = dialog.querySelector('#mac-build').textContent.trim();
     dialog.querySelector('.button-outline').click();
-    result.cancelled = !dialog.open && location.hash === previous && document.activeElement === link;
+    result.cancelled = !dialog.open && !guide.open && location.hash === previous && document.activeElement === link;
     link.click();
     link.hash = 'resolved-' + name;
-    dialog.querySelector('.button-primary').click();
-    result.confirmed = !dialog.open && location.hash === link.hash;
+    confirm.click();
+    result.confirmed = !dialog.open && guide.open && location.hash === link.hash;
+    result.first = guide.querySelector('[data-clip]:not([hidden]) h3').textContent;
+    result.start = button('back').disabled && guide.querySelector('.mac-fallback').hidden;
+    button('next').click();
+    button('back').click();
+    result.back = clip();
+    button('motion').click();
+    result.still = clip();
+    button('motion').click();
+    result.steps = [];
+    while (guide.open && result.steps.length <= 5) {
+      result.steps.push(clip());
+      button('next').click();
+    }
+    result.closed = !guide.open && location.hash === link.hash && document.activeElement === link;
   }
   const output = document.createElement('pre');
   output.id = 'downloads';
@@ -94,6 +116,18 @@ class LocalFiles(HTMLParser):
 
 
 class Downloads(unittest.TestCase):
+    def test_mac_media(self):
+        for name in ("warning", "settings", "privacy", "allow", "installer"):
+            with self.subTest(step=name):
+                folder = SITE / "assets" / "mac-guide"
+                animation = (folder / f"{name}.webp").read_bytes()
+                self.assertEqual(animation[8:12], b"WEBP")
+                self.assertGreater(animation.count(b"ANMF"), 1)
+                # The ANIM chunk has a four-byte background and a two-byte loop count.
+                offset = animation.index(b"ANIM") + 12
+                self.assertEqual(animation[offset:offset+2], bytes(2))
+                self.assertNotIn(b"ANIM", (folder / f"{name}-still.webp").read_bytes())
+
     def test_static_files(self):
         for page in ("index.html", "404.html"):
             files = LocalFiles()
@@ -154,9 +188,43 @@ class Downloads(unittest.TestCase):
                     self.assertTrue(state["warned"] and not state["direct"])
                     self.assertTrue(state["cancelled"] and state["confirmed"])
                     self.assertIn("Apple silicon" if "aarch64" in name else "Intel", state["build"])
-                    section = "install-jacaplan" if name.endswith(".pkg") else "install-a-portable-build"
-                    self.assertEqual(state["guide"], "https://ryan6338.github.io/JacaPlan/updates.html#" + section)
-                    self.assertTrue(state["newTab"])
+                    self.assertEqual(state["message"], "Because our app is currently unverified, you must "
+                                     "approve the installation. The instructions will appear when you press "
+                                     "continue download.")
+                    self.assertEqual(state["label"], ["Continue download", "and Show instructions"])
+                    self.assertTrue(state["styled"] and state["start"] and state["closed"])
+                    self.assertEqual(state["back"], "warning.webp")
+                    self.assertEqual(state["still"], "warning-still.webp")
+                    clips = ["warning.webp", "settings.webp", "privacy.webp", "allow.webp"]
+                    if name.endswith(".pkg"):
+                        self.assertEqual(state["first"], "Open the installer")
+                        clips.append("installer.webp")
+                    else:
+                        self.assertEqual(state["first"], "Open the portable app")
+                    self.assertEqual(state["steps"], clips)
+
+    def test_mac_release_fallback_keeps_guide(self):
+        state = self.render(None, probe="""
+<script>
+window.addEventListener('load', () => {
+  const guide = document.querySelector('.mac-guide');
+  const tabs = [];
+  window.open = (...args) => tabs.push(args);
+  document.querySelector('[data-platform="macos-aarch64.pkg"]').click();
+  document.querySelector('.mac-download-dialog .button-primary').click();
+  const visible = guide.open && !guide.querySelector('.mac-fallback').hidden;
+  guide.querySelector('.mac-close').click();
+  document.querySelector('.mac-help').click();
+  const reopened = guide.open && guide.querySelector('.mac-fallback').hidden;
+  const output = document.createElement('pre');
+  output.id = 'downloads';
+  output.textContent = JSON.stringify({tabs, visible, reopened});
+  document.body.append(output);
+});
+</script>
+""")
+        self.assertTrue(state["visible"] and state["reopened"])
+        self.assertEqual(state["tabs"], [[RELEASES + "/latest", "_blank", "noopener"]])
 
     def test_installers_first_then_portable(self):
         state = self.render(ASSETS)

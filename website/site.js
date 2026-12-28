@@ -175,9 +175,94 @@ async function updateDownloads() {
   }
 }
 
+function setupMacGuide() {
+  const guide = document.querySelector('.mac-guide');
+  const help = document.querySelector('.mac-help');
+  const panels = [...guide.querySelectorAll('[data-clip]')];
+  const fallback = guide.querySelector('.mac-fallback');
+  const visual = guide.querySelector('.mac-visual');
+  const progress = guide.querySelector('progress');
+  const back = guide.querySelector('.mac-back');
+  const next = guide.querySelector('.mac-next');
+  const motion = guide.querySelector('.mac-motion');
+  let steps;
+  let index;
+  let opener;
+  let needsFile;
+  let stopped = reducedMotion.matches;
+
+  function showClip() {
+    // Each file loops independently. Keep only the selected animation in the page.
+    const image = new Image(814, 760);
+    image.alt = ''; // The adjacent instructions describe the action.
+    image.src = `assets/mac-guide/${steps[index].dataset.clip}${stopped ? '-still' : ''}.webp`;
+    visual.replaceChildren(image);
+    motion.textContent = stopped ? 'Play animation' : 'Stop animation';
+  }
+
+  function showStep(position) {
+    index = position;
+    panels.forEach(panel => { panel.hidden = panel !== steps[index]; });
+    guide.querySelector('.mac-count').textContent = `Step ${index + 1} of ${steps.length}`;
+    fallback.hidden = index !== 0 || !needsFile;
+    progress.max = steps.length;
+    progress.value = index + 1;
+    back.disabled = index === 0;
+    next.textContent = index === steps.length - 1 ? 'Done' : 'Next';
+    showClip();
+    guide.scrollTop = 0;
+    if (guide.open && back.disabled) next.focus();
+  }
+
+  function openGuide(trigger, releasePage = false) {
+    opener = trigger;
+    needsFile = releasePage;
+    const platform = opener.dataset.platform;
+    const portable = Boolean(platform && !platform.endsWith('.pkg'));
+    steps = panels.filter(panel => {
+      if (panel.dataset.clip === 'warning') return panel.hasAttribute('data-portable') === portable;
+      return !portable || panel.dataset.clip !== 'installer';
+    });
+    guide.querySelector('p[data-portable]').hidden = !portable;
+    const file = releasePage ? opener.textContent : opener.pathname?.split('/').pop();
+    guide.querySelector('.mac-filename').textContent = file || 'Installer guide';
+    showStep(0);
+    guide.showModal();
+    guide.scrollTop = 0;
+  }
+
+  back.addEventListener('click', () => showStep(index - 1));
+  next.addEventListener('click', () => {
+    if (index === steps.length - 1) guide.close();
+    else showStep(index + 1);
+  });
+  guide.querySelector('.mac-close').addEventListener('click', () => guide.close());
+  guide.addEventListener('keydown', event => {
+    if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+    if (event.key === 'ArrowLeft' && index > 0) showStep(index - 1);
+    if (event.key === 'ArrowRight' && index + 1 < steps.length) showStep(index + 1);
+  });
+  motion.addEventListener('click', () => {
+    stopped = !stopped;
+    showClip();
+  });
+  reducedMotion.addEventListener('change', event => {
+    stopped = event.matches;
+    if (guide.open) showClip();
+  });
+  guide.addEventListener('close', () => {
+    if (guide.open) return;
+    visual.replaceChildren();
+    opener.focus({ preventScroll: true });
+  });
+  help.hidden = false;
+  help.addEventListener('click', () => openGuide(help));
+  return openGuide;
+}
+
 const macDialog = document.querySelector('.mac-download-dialog');
 if (typeof macDialog?.showModal === 'function') {
-  const instructions = macDialog.querySelector('#mac-message a');
+  const openGuide = setupMacGuide();
   const build = macDialog.querySelector('#mac-build span');
   let selected;
 
@@ -187,7 +272,6 @@ if (typeof macDialog?.showModal === 'function') {
     selected = event.currentTarget;
     const portable = !selected.dataset.platform.endsWith('.pkg');
     build.textContent = `macOS · ${selected.textContent}${portable ? ' (portable)' : ''}`;
-    instructions.hash = portable ? 'install-a-portable-build' : 'install-jacaplan';
     macDialog.showModal();
   }
 
@@ -200,7 +284,14 @@ if (typeof macDialog?.showModal === 'function') {
   macDialog.querySelector('.button-primary').addEventListener('click', () => {
     // The latest release may have loaded while the visitor read the instructions.
     macDialog.close();
-    window.location.assign(selected.href);
+    const releasePage = selected.pathname.endsWith('/releases/latest');
+    openGuide(selected, releasePage);
+    // A release page would replace the guide. Attachments can use the current tab.
+    if (releasePage) {
+      window.open(selected.href, '_blank', 'noopener');
+    } else {
+      window.location.assign(selected.href);
+    }
   });
 }
 
