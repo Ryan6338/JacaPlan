@@ -31,6 +31,95 @@ fn skip_demo(app: &mut App, ctx: &Context) {
     }
 }
 
+fn click_card(app: &mut App, ctx: &Context, label: &str) {
+    let output = frame(app, ctx, vec![]);
+    let card = instruction_rect(&output);
+    let pos = output
+        .shapes
+        .iter()
+        .find_map(|s| match &s.shape {
+            Shape::Text(t)
+                if t.galley.text() == label
+                    && card.contains_rect(t.galley.rect.translate(t.pos.to_vec2())) =>
+            {
+                Some(t.pos + t.galley.size() * 0.5)
+            }
+            _ => None,
+        })
+        .unwrap_or_else(|| panic!("missing {label} in {card:?}"));
+    if label != "Continue" {
+        assert!(label_rect(&output, label).bottom() < card.top());
+    }
+    click_at(app, ctx, pos, egui::PointerButton::Primary, 2);
+}
+
+#[test]
+fn clicking_the_demo_skips_without_passing_the_click_to_the_planner() {
+    let ctx = Context::default();
+    crate::configure(&ctx);
+    let mut app = App::new();
+    open(&mut app, &ctx);
+    skip_demo(&mut app, &ctx);
+    let field = egui::Id::new(("blank-gantt-task", 1usize));
+    let pos = ctx.read_response(field).unwrap().interact_rect.center();
+    click_label(&mut app, &ctx, "Replay");
+    assert!(tour(&app).guide.demo.is_some());
+    click_at(&mut app, &ctx, pos, egui::PointerButton::Primary, 2);
+    assert!(tour(&app).guide.demo.is_none());
+    assert!(tour(&app).guide.turn.preview.is_none());
+    assert_eq!(tour(&app).guide.step, 0);
+    assert!(
+        ctx.read_response(field)
+            .unwrap()
+            .interact_rect
+            .contains(pos)
+    );
+    assert!(editor(&app).new_task_row.is_none());
+    assert_eq!(tour(&app).guide.turn.clicks, 0);
+
+    click_label(&mut app, &ctx, "Replay");
+    click_card(&mut app, &ctx, "Pause");
+    let card = instruction_rect(&frame(&mut app, &ctx, vec![]));
+    click_at(
+        &mut app,
+        &ctx,
+        card.left_top() + vec2(30., 20.),
+        egui::PointerButton::Primary,
+        2,
+    );
+    assert!(tour(&app).guide.demo.is_none());
+    assert!(tour(&app).guide.turn.preview.is_none());
+    click_at(&mut app, &ctx, pos, egui::PointerButton::Primary, 2);
+    assert!(editor(&app).new_task_row.is_some());
+}
+
+#[test]
+fn floating_controls_drive_the_same_demo_and_let_learners_continue_early() {
+    let ctx = Context::default();
+    crate::configure(&ctx);
+    let mut app = App::new();
+    open(&mut app, &ctx);
+    click_card(&mut app, &ctx, "Pause");
+    assert!(tour(&app).guide.demo.as_ref().unwrap().paused);
+    click_card(&mut app, &ctx, "Resume");
+    assert!(!tour(&app).guide.demo.as_ref().unwrap().paused);
+    click_card(&mut app, &ctx, "Back");
+    assert_eq!(tour(&app).guide.step, 0);
+    click_card(&mut app, &ctx, "Skip demo");
+    assert!(tour(&app).guide.demo.is_none());
+    assert!(tour(&app).guide.turn.preview.is_none());
+    click_label(&mut app, &ctx, "New task name");
+    enter(&mut app, &ctx, "Prepare kit");
+    click_card(&mut app, &ctx, "Continue");
+    assert_eq!(tour(&app).guide.step, 1);
+    click_card(&mut app, &ctx, "Back");
+    assert_eq!(tour(&app).guide.step, 0);
+    click_card(&mut app, &ctx, "Continue");
+    click_card(&mut app, &ctx, "Next step");
+    assert_eq!(tour(&app).guide.step, 2);
+    assert_eq!(editor(&app).session.plan().tasks.len(), 1);
+}
+
 fn enter(app: &mut App, ctx: &Context, value: &str) {
     frame(app, ctx, vec![Event::Text(value.into())]);
     frame(app, ctx, vec![key(Key::Enter, Modifiers::NONE)]);
@@ -83,6 +172,35 @@ fn done(app: &App) {
 }
 
 #[test]
+fn the_welcome_prompt_starts_or_dismisses_without_changing_the_open_plan() {
+    for choice in ["Start walkthrough", "Skip", "Escape"] {
+        let ctx = Context::default();
+        crate::configure(&ctx);
+        let mut app = example_app();
+        let original = app.session.plan().clone();
+        app.offer_walkthrough = true;
+        frame(&mut app, &ctx, vec![]);
+        let output = frame(&mut app, &ctx, vec![key(Key::Insert, Modifiers::NONE)]);
+        label_rect(&output, "Welcome to JacaPlan");
+        assert!(app.new_task_row.is_none());
+        if choice == "Escape" {
+            frame(&mut app, &ctx, vec![key(Key::Escape, Modifiers::NONE)]);
+        } else {
+            click_label(&mut app, &ctx, choice);
+        }
+        assert!(!app.offer_walkthrough, "{choice}");
+        assert_eq!(app.walkthrough.is_some(), choice == "Start walkthrough");
+        if app.walkthrough.is_none() {
+            open(&mut app, &ctx);
+        }
+        assert!(editor(&app).session.plan().tasks.is_empty());
+        click_label(&mut app, &ctx, "Exit walkthrough");
+        assert!(!app.offer_walkthrough && app.walkthrough.is_none());
+        assert_eq!(app.session.plan(), &original);
+    }
+}
+
+#[test]
 fn examples_run_end_to_end_in_a_fresh_editor_and_finish_restores_the_dirty_plan() {
     let ctx = Context::default();
     crate::configure(&ctx);
@@ -127,7 +245,7 @@ fn examples_run_end_to_end_in_a_fresh_editor_and_finish_restores_the_dirty_plan(
             let output = frame(&mut app, &ctx, vec![]);
             assert!(output.shapes.iter().any(
                 |shape| matches!(&shape.shape, Shape::Text(t) if t.galley.text().contains("Predecessors")
-                    && t.galley.text().contains("press F")
+                    && t.galley.text().contains("Click it again")
                     && t.galley.text().contains("0d") && t.galley.text().contains("Set baseline"))
             ));
             click_label(&mut app, &ctx, "Hide answer");
@@ -135,6 +253,12 @@ fn examples_run_end_to_end_in_a_fresh_editor_and_finish_restores_the_dirty_plan(
             click_label(&mut app, &ctx, "Finish");
         } else {
             click_label(&mut app, &ctx, "Next step");
+            let next = STEPS[n + 1].page;
+            if next != step.page {
+                assert_eq!(Page::current(editor(&app)), step.page);
+                assert_eq!(tour(&app).guide.turn.next_tab, Some(next));
+                click_label(&mut app, &ctx, next.tab_label(step.page));
+            }
         }
     }
     assert!(app.walkthrough.is_none());
@@ -357,6 +481,7 @@ fn replay_preserves_a_completed_viewing_exercise_and_names_with_assignment_synta
     skip_demo(&mut app, &ctx);
     assert!(tour(&app).guide.completed(editor(&app), &ctx));
     click_label(&mut app, &ctx, "Next step");
+    click_label(&mut app, &ctx, "Task Usage");
     click_label(&mut app, &ctx, "Set up");
     skip_demo(&mut app, &ctx);
     let entry = exercises::assignment_entry(editor(&app).session.plan());
@@ -369,6 +494,51 @@ fn replay_preserves_a_completed_viewing_exercise_and_names_with_assignment_synta
     click_label(&mut app, &ctx, "Assign Resource");
     enter(&mut app, &ctx, &entry);
     done(&app);
+}
+
+#[test]
+fn preview_lesson_keeps_both_report_buttons_visible_and_points_out_export() {
+    let ctx = Context::default();
+    crate::configure(&ctx);
+    let mut app = App::new();
+    open(&mut app, &ctx);
+    let w = app.walkthrough.as_mut().unwrap();
+    let index = STEPS
+        .iter()
+        .position(|s| s.exercise == Exercise::Preview)
+        .unwrap();
+    Exercise::Preview.prepare(&mut w.editor);
+    w.guide.go_to(&mut w.editor, index);
+    w.guide.demonstrated = true;
+    for preview in [false, true] {
+        if preview {
+            click_label(&mut app, &ctx, "Preview");
+        }
+        for width in [1260., 640., 760., 960., 1600.] {
+            let out = ctx.run(
+                egui::RawInput {
+                    screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(width, 560.))),
+                    ..Default::default()
+                },
+                |ctx| app.draw(ctx, None),
+            );
+            let card = instruction_rect(&out);
+            let buttons = ["Preview", "Export PDF…"].map(|label| label_rect(&out, label));
+            for button in buttons {
+                assert!(
+                    !card.intersects(button.expand(8.)),
+                    "{width}: {card:?} covers {button:?}"
+                );
+            }
+            assert!(
+                highlight_ring(&out, &ctx, buttons[usize::from(preview)]).is_some(),
+                "{width}: preview={preview}"
+            );
+            if preview {
+                assert_eq!(marked_phrase(&out, &STEPS[index]), "Export PDF…");
+            }
+        }
+    }
 }
 
 #[test]
@@ -504,7 +674,7 @@ fn hiding_the_guide_keeps_the_practice_editor_and_window_close_protects_the_orig
     assert_eq!(app.session.plan(), &original);
 }
 
-fn label_rect(output: &egui::FullOutput, label: &str) -> Rect {
+pub(super) fn label_rect(output: &egui::FullOutput, label: &str) -> Rect {
     output
         .shapes
         .iter()
@@ -567,6 +737,7 @@ fn demo_types_then_returns_control_without_changing_the_learners_history() {
         );
     }
     assert!(partial && result && tour(&app).guide.demo.is_none());
+    assert!(tour(&app).guide.turn.preview.is_some());
     assert!(!editor(&app).session.can_undo());
     for _ in 0..3 {
         let output = frame(
@@ -585,6 +756,7 @@ fn demo_types_then_returns_control_without_changing_the_learners_history() {
     click_label(&mut app, &ctx, "New task name");
     assert!(editor(&app).new_task_row.is_some());
     enter(&mut app, &ctx, "My preparation");
+    assert!(tour(&app).guide.turn.preview.is_none());
     click_label(&mut app, &ctx, "Undo");
     let revision = editor(&app).session.revision();
     assert!(editor(&app).session.can_redo());
@@ -619,38 +791,83 @@ fn demo_types_then_returns_control_without_changing_the_learners_history() {
 }
 
 #[test]
-fn next_step_stays_highlighted_while_the_exercise_is_complete() {
+fn enter_continues_visible_feedback_once_without_reusing_the_edit_keypress() {
     let ctx = Context::default();
     crate::configure(&ctx);
     let mut app = App::new();
     open(&mut app, &ctx);
     skip_demo(&mut app, &ctx);
-    let highlighted = |app: &mut App| {
-        let output = frame(app, &ctx, vec![]);
-        let label = label_rect(&output, "Next step");
-        highlight_ring(&output, &ctx, label).is_some()
+    click_label(&mut app, &ctx, "New task name");
+    frame(&mut app, &ctx, vec![Event::Text("Prepare kit".into())]);
+    let press = key(Key::Enter, Modifiers::NONE);
+    let mut release = press.clone();
+    if let Event::Key { pressed, .. } = &mut release {
+        *pressed = false;
+    }
+    // Commit the task, then hold Enter. Neither event should dismiss feedback.
+    frame(&mut app, &ctx, vec![press.clone()]);
+    let feedback = frame(&mut app, &ctx, vec![press.clone()]);
+    label_rect(&feedback, "Continue");
+    assert_eq!(tour(&app).guide.step, 0);
+    assert_eq!(editor(&app).session.plan().tasks.len(), 1);
+
+    frame(&mut app, &ctx, vec![release.clone(), press.clone()]);
+    assert_eq!(tour(&app).guide.step, 1);
+    assert!(tour(&app).guide.demo.is_some());
+    assert!(editor(&app).new_task_row.is_none());
+    frame(&mut app, &ctx, vec![release]);
+
+    // Back disables the timer, but an explicit Enter still continues.
+    click_label(&mut app, &ctx, "Back");
+    assert!(tour(&app).guide.turn.reviewing);
+    frame(&mut app, &ctx, vec![press]);
+    assert_eq!(tour(&app).guide.step, 1);
+    assert_eq!(editor(&app).session.plan().tasks.len(), 1);
+}
+
+#[test]
+fn completion_advances_after_feedback_unless_undone_hidden_or_reviewing() {
+    let ctx = Context::default();
+    crate::configure(&ctx);
+    let mut app = App::new();
+    open(&mut app, &ctx);
+    skip_demo(&mut app, &ctx);
+    let wait = |app: &mut App, seconds: f64, focused| {
+        let time = ctx.input(|i| i.time) + seconds;
+        let _ = ctx.run(
+            egui::RawInput {
+                time: Some(time),
+                focused,
+                ..Default::default()
+            },
+            |ctx| app.draw(ctx, None),
+        );
     };
-    assert!(!highlighted(&mut app));
+    wait(&mut app, 10., true);
+    assert_eq!(tour(&app).guide.step, 0);
     click_label(&mut app, &ctx, "New task name");
     enter(&mut app, &ctx, "Prepare kit");
-    assert!(highlighted(&mut app));
-    crate::tests::click_at(
-        &mut app,
-        &ctx,
-        egui::pos2(960.0, 570.0),
-        egui::PointerButton::Primary,
-        3,
-    );
-    assert!(highlighted(&mut app));
+    wait(&mut app, 1., true);
+    assert_eq!(tour(&app).guide.step, 0);
     click_label(&mut app, &ctx, "Undo");
-    assert!(!highlighted(&mut app));
+    wait(&mut app, 10., true);
+    assert_eq!(tour(&app).guide.step, 0);
     click_label(&mut app, &ctx, "Redo");
-    assert!(highlighted(&mut app));
-    click_label(&mut app, &ctx, "Next step");
+    click_label(&mut app, &ctx, "Hide guide");
+    wait(&mut app, 10., true);
+    assert_eq!(tour(&app).guide.step, 0);
+    click_label(&mut app, &ctx, "Show guide");
+    wait(&mut app, 10., false);
+    wait(&mut app, 10., true);
+    assert_eq!(tour(&app).guide.step, 0);
+    wait(&mut app, 4., true);
     assert_eq!(tour(&app).guide.step, 1);
-    assert!(!highlighted(&mut app));
-    skip_demo(&mut app, &ctx);
-    assert!(!highlighted(&mut app));
+    frame(&mut app, &ctx, vec![]);
+    assert!(tour(&app).guide.demo.is_some());
+    click_label(&mut app, &ctx, "Back");
+    wait(&mut app, 10., true);
+    assert_eq!(tour(&app).guide.step, 0);
+    assert_eq!(editor(&app).session.plan().tasks.len(), 1);
 }
 
 #[test]
@@ -769,10 +986,31 @@ fn the_live_outline_pulses_without_moving_the_underlying_control() {
     assert_eq!(sample(18.4), sample(19.2));
 }
 
+pub(super) fn instruction_rect(output: &egui::FullOutput) -> Rect {
+    let node = output
+        .platform_output
+        .accesskit_update
+        .as_ref()
+        .unwrap()
+        .nodes
+        .iter()
+        .find(|(id, _)| id.0 == egui::Id::new("walkthrough-instruction").value())
+        .expect("accessible floating instructions");
+    let bounds = node.1.bounds().unwrap();
+    Rect::from_min_max(
+        egui::pos2(bounds.x0 as f32, bounds.y0 as f32),
+        egui::pos2(bounds.x1 as f32, bounds.y1 as f32),
+    )
+}
+
 // Check the glyphs under the marker, including phrases split across rows.
 pub(super) fn marked_phrase(output: &egui::FullOutput, step: &Step) -> String {
+    // The corner player has a scaled copy of the same title and its own marker.
+    let live = instruction_rect(output);
     let Some(label) = output.shapes.iter().find_map(|s| match &s.shape {
-        Shape::Text(t) if t.galley.text().starts_with(step.title) => Some(t),
+        Shape::Text(t) if live.contains(t.pos) && t.galley.text().starts_with(step.title) => {
+            Some(t)
+        }
         _ => None,
     }) else {
         return String::new();
@@ -893,5 +1131,8 @@ fn pausing_or_leaving_the_window_freezes_the_demonstration_in_place() {
     assert!(tour(&app).guide.demo.is_none());
     let output = draw(&mut app, now + 60., true, vec![]);
     assert_eq!(marked_phrase(&output, &STEPS[0]), "Click New task name");
+    // At minimum size both bottom corners are occupied by the field and card.
+    let preview = label_rect(&output, "Looping demo");
+    assert!(preview.right() <= 640. && preview.bottom() < instruction_rect(&output).top());
     assert!(editor(&app).session.plan().tasks.is_empty());
 }

@@ -1,5 +1,5 @@
 //! The basic course follows a field kit from the first task to a delivery report.
-//! Backticks emphasize labels and example values in the instruction strip.
+//! Backticks emphasize labels and example values in the floating instructions.
 //! Brackets group the action phrases in order. Leave explanatory text outside.
 use super::{Exercise::*, Page::*, Step};
 
@@ -7,14 +7,14 @@ pub(super) const STEPS: &[Step] = &[
     Step {
         page: Gantt,
         title: "Start a kit delivery",
-        instruction: "We’ll plan a kit delivery and finish with a report. [Click `New task name`], [type `Prepare kit`] and [press `Enter`].",
+        instruction: "We’ll plan a kit delivery and finish with a report.\n[Click `New task name`], [type `Prepare kit`] and [press `Enter`].",
         exercise: FirstTask,
         result: "Find the new bar. Each task gets an `ID` on the left. You’ll use that ID to tell other tasks when to start.",
     },
     Step {
         page: Gantt,
         title: "Add a second task",
-        instruction: "[Press `Insert` or click `New task name` again]. [Type `Check kit`] and [press `Enter`]. Compare the two start dates.",
+        instruction: "[Click `New task name` again]. [Type `Check kit`] and [press `Enter`]. Compare the two start dates.",
         exercise: SecondTask,
         result: "Both tasks can start together. Next, change which columns appear in the task table.",
     },
@@ -28,21 +28,21 @@ pub(super) const STEPS: &[Step] = &[
     Step {
         page: Gantt,
         title: "Link the tasks",
-        instruction: "[Select the second task’s `Predecessors` cell]. [Click the selected cell or press `F` to edit]. [Enter the first task’s ID (`{id}`)] and [press `Enter`].",
+        instruction: "[Select the second task’s `Predecessors` cell]. [Click the selected cell to edit it]. [Enter the first task’s ID (`{id}`)] and [press `Enter`].",
         exercise: Link,
         result: "Follow the arrow from preparation to the check. A predecessor tells the selected task which work it must wait for.",
     },
     Step {
         page: Gantt,
         title: "Mark the handover",
-        instruction: "[Click `New task name`] and [type `Kit ready`]. [Press `Tab` to reach `Duration`], [set it to `0d`] and [press `Enter`]. To correct a duration, [select its `Duration` cell] and [click it again or press `F`].",
+        instruction: "[Click `New task name`] and [type `Kit ready`]. [Click the `Duration` field in the same row], [set it to `0d`] and [press `Enter`]. To correct a duration, [select its `Duration` cell] and [click it again].",
         exercise: Milestone,
         result: "Find the diamond. A duration of `0d` marks a milestone, a point in time such as a handover or approval.",
     },
     Step {
         page: Gantt,
         title: "Connect the milestone",
-        instruction: "Which task must finish before handover? [Select the third task’s `Predecessors` cell]. [Click the selected cell or press `F` to edit]. [Enter the second task’s ID (`{id}`)] and [press `Enter`].",
+        instruction: "Which task must finish before handover? [Select the third task’s `Predecessors` cell]. [Click the selected cell to edit it]. [Enter the second task’s ID (`{id}`)] and [press `Enter`].",
         exercise: Connect,
         result: "Compare the last two `Finish` dates. The handover now follows the check and will move with it.",
     },
@@ -56,7 +56,7 @@ pub(super) const STEPS: &[Step] = &[
     Step {
         page: Gantt,
         title: "See what a delay changes",
-        instruction: "[Select the first task’s `Duration` cell]. [Click the selected cell or press `F` to edit]. [Replace the duration with `2d`] and [press `Enter`]. Compare the milestone with its baseline.",
+        instruction: "[Select the first task’s `Duration` cell]. [Click the selected cell to edit it]. [Select the current duration and type `2d`] and [press `Enter`]. Compare the milestone with its baseline.",
         exercise: Delay,
         result: "The links carry the delay through the schedule. Use `Undo` and `Redo` to compare the two finishes.",
     },
@@ -70,14 +70,14 @@ pub(super) const STEPS: &[Step] = &[
     Step {
         page: Network,
         title: "Read the arrows",
-        instruction: "[Open `Link display`], [tick `Dependency labels`] and [press `Esc` to close the menu]. Look for `FS` on the arrows.",
+        instruction: "[Open `Link display`], [tick `Dependency labels`] and [click outside the menu to close it]. Look for `FS` on the arrows.",
         exercise: Labels,
         result: "`FS` means finish-to-start. The earlier task must finish before the next one starts.",
     },
     Step {
         page: Network,
         title: "Arrange the diagram",
-        instruction: "[Open `Card layout`] and [try `By start day`]. [Switch back to `Dependency order`] and [press `Esc` to close the menu].",
+        instruction: "[Open `Card layout`] and [try `By start day`]. [Switch back to `Dependency order`] and [click outside the menu to close it].",
         exercise: Explore(&[Connect]),
         result: "The cards moved but the dates stayed the same. Change the layout to read the diagram. Edit links to change the schedule.",
     },
@@ -126,7 +126,7 @@ pub(super) const STEPS: &[Step] = &[
     Step {
         page: Calendar,
         title: "Read the task bars",
-        instruction: "[Open `Calendar format`], [tick `Duration`] and [press `Esc` to close the menu]. Hover over a bar for its dates.",
+        instruction: "[Open `Calendar format`], [tick `Duration`] and [click outside the menu to close it]. Hover over a bar for its dates.",
         exercise: Durations,
         result: "A label changes what you see. Dragging the bar can move the task. Right-click a day to add new work there.",
     },
@@ -224,15 +224,15 @@ pub(super) const STEPS: &[Step] = &[
     Step {
         page: Reports,
         title: "Review before sharing",
-        instruction: "[Choose `Preview`] to hide the editing controls. Check the text and page edges.",
+        instruction: "[Choose `Preview`] to hide the editing controls. Check the text and page edges, then [find `Export PDF…`].",
         exercise: Preview,
-        result: "Choose `Preview` again to return to editing. In your own project, `Export PDF…` makes a copy for sharing.",
+        result: "In your own project, [`Export PDF…`] makes a copy for sharing. Choose `Preview` again to return to editing.",
     },
     Step {
         page: Reports,
         title: "Start your own plan",
         instruction: "From memory, how do you link tasks, mark a handover and save the original dates? Choose `Finish` to return to your project, then `File` → `New plan` to start fresh.",
         exercise: Explore(&[]),
-        result: "Select the later task’s `Predecessors` cell. Click it again or press `F`, then enter the earlier task’s ID. Give the handover a duration of `0d`. Choose `Baseline` → `Set baseline` before changing dates.",
+        result: "Select the later task’s `Predecessors` cell. Click it again, then enter the earlier task’s ID. Give the handover a duration of `0d`. Choose `Baseline` → `Set baseline` before changing dates.",
     },
 ];

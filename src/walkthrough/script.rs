@@ -24,6 +24,10 @@ pub(super) enum Action {
     Type(String),
 }
 
+pub(super) fn report_buttons() -> [Target; 2] {
+    ["Preview", "Export PDF…"].map(|label| Target::Text(label.into()))
+}
+
 pub(super) fn script(app: &App, step: &Step) -> Vec<Action> {
     use Action::*;
     use Target::*;
@@ -32,8 +36,9 @@ pub(super) fn script(app: &App, step: &Step) -> Vec<Action> {
     let person = || plan.resources.pool[&worker(plan).unwrap()].name.clone();
     let click = |label: &'static str| Click(Text(label.into()), Primary);
     const ENTER: Action = Keypress(Key::Enter);
-    // A tall menu can cover its own opener in a small window.
-    const CLOSE_MENU: Action = Keypress(Key::Escape);
+    // The active tab dismisses a menu without changing the view. A tall
+    // popup can cover its own opener in a small window.
+    let close_menu = || click(step.page.label());
     let type_in = |label, value: &str| vec![click(label), Type(value.into()), ENTER];
     let task_cell = |row: usize, column| {
         let column = crate::board::grid_column(&app.board_layout.view, column);
@@ -58,21 +63,21 @@ pub(super) fn script(app: &App, step: &Step) -> Vec<Action> {
         }
         Milestone if tasks.len() >= 3 => vec![
             Point(task_cell(2, Column::Duration)),
-            Keypress(Key::F),
+            Click(task_cell(2, Column::Duration), Primary),
             Type("0d".into()),
             ENTER,
         ],
         Milestone => vec![
             click("New task name"),
             Type("Kit ready".into()),
-            Keypress(Key::Tab),
+            Click(Widget(Id::new(("new-gantt-task", 2usize))), Primary),
             Type("0d".into()),
             ENTER,
         ],
         Baseline => vec![click("Baseline"), click("Set baseline")],
         Delay => vec![
             Point(task_cell(0, Column::Duration)),
-            Keypress(Key::F),
+            Click(task_cell(0, Column::Duration), Primary),
             Type("2d".into()),
             ENTER,
         ],
@@ -83,7 +88,7 @@ pub(super) fn script(app: &App, step: &Step) -> Vec<Action> {
         Labels => vec![
             click("Link display"),
             click("Dependency labels"),
-            CLOSE_MENU,
+            close_menu(),
         ],
         Idea => type_in("New backlog item", "Write packing notes"),
         Estimate => vec![
@@ -101,7 +106,7 @@ pub(super) fn script(app: &App, step: &Step) -> Vec<Action> {
             Click(Prefix("Critical tasks ("), Primary),
         ],
         Week => vec![click("Project start"), click("Week")],
-        Durations => vec![click("Calendar format"), click("Duration"), CLOSE_MENU],
+        Durations => vec![click("Calendar format"), click("Duration"), close_menu()],
         Worker => type_in("New resource name", "Alex"),
         AssignFirst => vec![
             click("Assign Resource"),
@@ -155,13 +160,17 @@ pub(super) fn script(app: &App, step: &Step) -> Vec<Action> {
             Type("Kit delivery".into()),
             click("Create report"),
         ],
-        Preview => vec![click("Preview")],
+        Preview => {
+            let [preview, export] = report_buttons();
+            // Show the sharing control without opening the system save dialog.
+            vec![Click(preview, Primary), Point(export)]
+        }
         Explore(_) => match step.page {
             Page::Network => vec![
                 click("Card layout"),
                 click("By start day"),
                 click("Dependency order"),
-                CLOSE_MENU,
+                close_menu(),
             ],
             Page::Sheet => vec![
                 Click(Cell(person()), Secondary),

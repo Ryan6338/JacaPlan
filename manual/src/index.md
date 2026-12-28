@@ -6,7 +6,13 @@ Choose the installer for your operating system and processor at [jacaplan.com](h
 
 ## Open the walkthrough
 
-In JacaPlan, click **?** beside the version number in the title bar and choose **Walkthrough**. A practice plan opens with a short demonstration. When it ends, the guide highlights the first action and outlines **New task name**. Click the field to begin.
+The first time you open JacaPlan, choose **Start walkthrough** or **Skip**. You can open the walkthrough anytime from **? → Walkthrough** beside the version number in the title bar. Updating JacaPlan won’t show the invitation again.
+
+In the practice plan, watch the cursor pause for a second at each control. Click anywhere in the full-size demo to skip straight to practice. You can also use **Pause**, **Skip demo**, **Back** or **Next step** in the floating instructions or the toolbar.
+
+If you watch the whole demo, the screen shrinks into a corner and the actions repeat in close-up. Choose **Hide demo** to clear the corner or **Replay** to watch at full size again.
+
+When **Your turn** appears, follow the instructions beside the highlighted control. Click **New task name** to begin. After each step, read the short explanation. When **Continue** appears, press **Enter**, click the button or wait for the guide to move on. When the guide highlights another tab, click it to start the next lesson.
 
 After adding two tasks, open **Columns** in Gantt, hover over **Presaved** and choose **Entry**. The guide then shows how to link the tasks. Use **Exit walkthrough** to return to your project.
 

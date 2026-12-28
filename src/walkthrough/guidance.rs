@@ -1,9 +1,9 @@
-//! Live, non-interactive hints. Resolve controls after drawing the real editor,
+//! Live hints. Resolve controls after drawing the real editor,
 //! so menus, dialogs, inline editors, undo and alternate input methods all count.
 use super::{
     App, Column,
     Exercise::*,
-    Guide, Page, STEPS, Step,
+    Guide, Page, STEPS, Step, instruction,
     script::{self, Action, Target},
 };
 use crate::{resource_cells::Cell, theme::Palette, usage_range::Scale};
@@ -51,7 +51,7 @@ impl Hint {
         }
     }
 
-    fn paint(&self, ctx: &Context) {
+    fn paint(&self, ctx: &Context) -> Rect {
         let palette = Palette::current(ctx);
         let painter = ctx.layer_painter(egui::LayerId::new(
             egui::Order::Tooltip,
@@ -59,14 +59,11 @@ impl Hint {
         ));
         let rect = self.rect.intersect(ctx.screen_rect());
         if !rect.is_positive() {
-            return;
+            return rect;
         }
-        // When dismissing a menu, clicking the last item would undo it.
-        if self.key != Some("Esc") {
-            let outline = rect.expand(2.0);
-            painter.rect_filled(outline, 4, palette.accent.gamma_multiply(0.08));
-            super::spotlight::ring(&painter, outline, 1.0);
-        }
+        let outline = rect.expand(2.0);
+        painter.rect_filled(outline, 4, palette.accent.gamma_multiply(0.08));
+        super::spotlight::ring(&painter, outline, 1.0);
         if let Some(key) = self.key {
             let font = FontId::proportional(13.0);
             let text = painter.layout_no_wrap(key.into(), font, palette.on_primary);
@@ -78,15 +75,14 @@ impl Hint {
             }
             let tag = Rect::from_center_size(center, size);
             painter.rect_filled(tag, 5, palette.primary);
-            if key == "Esc" {
-                super::spotlight::ring(&painter, tag.expand(1.), 1.);
-            }
             painter.galley(
                 Align2::CENTER_CENTER.anchor_size(center, text.size()).min,
                 text,
                 palette.on_primary,
             );
+            return rect.union(tag);
         }
+        rect
     }
 }
 
@@ -138,12 +134,10 @@ impl Guide {
         }
     }
 
-    pub(super) fn highlight(&mut self, app: &mut App, ctx: &Context) -> Option<usize> {
+    pub(super) fn show_instructions(&mut self, app: &mut App, ctx: &Context) {
         let step = &STEPS[self.step];
         if self.hidden
             || self.exit
-            || self.demo.is_some()
-            || !self.demonstrated
             || app.error.is_some()
             || app.help.is_some()
             || (app.modal_open()
@@ -158,26 +152,105 @@ impl Guide {
                         .is_some_and(|id| super::exercises::worker(app.session.plan()) == Some(id)),
                     _ => false,
                 }))
-            || step.page != Page::current(app)
-            || !step.exercise.ready(app)
-            // Project start completes the task. Keep both columns visible
-            // as the learner reads the comparison in the result.
-            || (self.completed(app, ctx)
-                && !matches!((step.page, step.exercise), (Page::TaskUsage, Explore(_))))
-            || matches!(step.exercise, Explore([]))
         {
-            return None;
+            self.turn.advance_at = None;
+            return;
         }
-        let previous = self.turn.progress.stage;
-        let hint = self.turn.progress.hint(app, step, ctx);
-        if self.turn.progress.stage > previous {
-            self.turn.clicks = 0;
-            self.turn.suggest_replay = false;
+        let painter = instruction::painter(ctx);
+        let current = Page::current(app);
+        if let Some(page) = self.turn.next_tab {
+            if current != page {
+                let label = page.tab_label(current);
+                let anchor = Target::Text(label.into())
+                    .rect(ctx)
+                    .map(|rect| Hint::at(rect, 0).paint(ctx));
+                instruction::show(
+                    &painter,
+                    app,
+                    &STEPS[self.step + 1],
+                    anchor,
+                    None,
+                    instruction::Mode::Tab(label),
+                );
+            }
+            return;
+        }
+        if step.page != current {
+            return;
+        }
+        let ready = step.exercise.ready(app);
+        let done = ready && self.completed(app, ctx);
+        let mut phrase = None;
+        // Some results point to another control after the exercise is done.
+        let highlight_result = matches!(
+            (step.page, step.exercise),
+            (Page::TaskUsage, Explore(_)) | (Page::Reports, Preview)
+        );
+        if self.demonstrated && ready && (!done || highlight_result) {
+            let previous = self.turn.progress.stage;
+            let hint = self.turn.progress.hint(app, step, ctx);
+            if self.turn.progress.stage > previous {
+                self.turn.clicks = 0;
+                self.turn.suggest_replay = false;
+                ctx.request_repaint();
+            }
+            if let Some(hint) = hint {
+                self.turn.anchor = Some(step.instruction_anchor(ctx, hint.paint(ctx)));
+                phrase = Some(hint.phrase);
+            }
+        }
+        let mode = if done {
+            instruction::Mode::Complete
+        } else if self.show_answer {
+            instruction::Mode::Answer
+        } else {
+            instruction::Mode::Practice
+        };
+        let card = instruction::show(&painter, app, step, self.turn.anchor, phrase, mode);
+        self.turn.continue_visible = done;
+        if done
+            && crate::menu::primary(&mut instruction::controls(&painter, card), "Continue")
+                .clicked()
+        {
+            self.next(app);
             ctx.request_repaint();
+            return;
         }
-        let hint = hint?;
-        hint.paint(ctx);
-        Some(hint.phrase)
+        if !ready || done {
+            self.turn.preview = None;
+        } else if let Some(preview) = &mut self.turn.preview {
+            preview.show(ctx, step, self.turn.anchor, card);
+        }
+        self.advance_when_done(app, ctx, done);
+    }
+
+    pub(super) fn can_advance(app: &App, ctx: &Context) -> bool {
+        !app.modal_open()
+            && !egui::Popup::is_any_open(ctx)
+            && app.edit.is_none()
+            && app.new_task_row.is_none()
+            && !app.resource_view.table.active()
+            && !app.backlog_view.inline_active()
+            && !app.procurement_view.inline_active()
+            && ctx.input(|i| i.focused && !i.pointer.any_down())
+    }
+
+    fn advance_when_done(&mut self, app: &mut App, ctx: &Context, done: bool) {
+        // Recheck the live editor every frame. Undo cancels the countdown,
+        // and changing lessons must never commit another edit in progress.
+        self.turn.reviewing &= done;
+        if !done || self.turn.reviewing || !Self::can_advance(app, ctx) {
+            self.turn.advance_at = None;
+            return;
+        }
+        let now = ctx.input(|i| i.time);
+        let deadline = *self.turn.advance_at.get_or_insert(now + 4.0);
+        if now >= deadline {
+            self.next(app);
+            ctx.request_repaint();
+        } else {
+            ctx.request_repaint_after_secs((deadline - now).min(1.0) as f32);
+        }
     }
 }
 
@@ -291,7 +364,7 @@ impl Progress {
                 && app.board_layout.column() == index;
             let rect = first()?;
             Some(if selected {
-                Hint::at(rect, phrase + 1).key("F")
+                Hint::at(rect, phrase + 1)
             } else {
                 Hint::at(rect, phrase)
             })
@@ -315,7 +388,7 @@ impl Progress {
                             return Some(Hint::entry(widget(duration)?, 3, confirm));
                         }
                         if Some(value) == expected || !focused(name) || !typing {
-                            return Some(Hint::at(widget(duration)?, 2).key("Tab"));
+                            return Some(Hint::at(widget(duration)?, 2));
                         }
                         return Some(Hint::at(widget(name)?, 1));
                     }
@@ -336,7 +409,7 @@ impl Progress {
             Link => return gantt_edit(1, Column::Predecessors),
             Connect => return gantt_edit(2, Column::Predecessors),
             Delay => return gantt_edit(0, Column::Duration),
-            Labels | Durations if step.exercise.done(app) => Hint::at(target(1)?, 2).key("Esc"),
+            Labels | Durations if step.exercise.done(app) => Hint::at(target(2)?, 2),
             Baseline | Labels | Started | MilestoneTimeline | TimelineTasks | Durations => {
                 return menu(0);
             }
@@ -490,7 +563,8 @@ impl Progress {
                     Hint::at(first()?, 0)
                 }
             }
-            SelectCard | Preview => Hint::at(first()?, 0),
+            Preview => Hint::at(target(usize::from(app.report_designer.preview))?, 0),
+            SelectCard => Hint::at(first()?, 0),
             Explore(_) => match step.page {
                 Page::Network => {
                     if app.network.arrangement() == NetworkArrangement::StartDay {
@@ -510,7 +584,7 @@ impl Progress {
                     match self.stage {
                         0 => Hint::at(option, 1),
                         1 => Hint::at(target(2)?, 2),
-                        _ => Hint::at(target(2)?, 3).key("Esc"),
+                        _ => Hint::at(target(3)?, 3),
                     }
                 }
                 Page::Sheet => {
