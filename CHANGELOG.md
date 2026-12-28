@@ -1,5 +1,12 @@
 # JacaPlan release notes
 
+## v0.4.4
+
+- Start typing a resource name or #ID to see matches. Press Enter to accept the top suggestion, use the arrow keys to select another, or scroll and click a name.
+- Search for resources in **Gantt**, **Task Usage**, **Task information**, **Team Planner** and the assignment dialogs. You can also search for owners in **Backlog**. Picking a suggestion keeps other assignments and amounts such as `[50%]` intact.
+- Walkthrough explanations stay open until you click **Continue** or press **Enter**.
+- The **Update to** button in the title bar has regular-weight text, a smaller icon and less padding. Its click target stays the same height.
+
 ## v0.4.3
 
 - JacaPlan offers the walkthrough on first launch. Updates won’t repeat the invitation. You can start it anytime from ? → Walkthrough.
