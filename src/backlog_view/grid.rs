@@ -392,18 +392,33 @@ impl Inline {
             if std::mem::take(&mut self.open) {
                 table::dropdown::open(ui, id);
             }
-            let result = table::dropdown::edit(
-                ui,
-                rect,
-                id,
-                &mut self.text,
-                &choices,
-                table::dropdown::EditOptions {
-                    focus,
-                    autocomplete: true,
-                    font,
-                },
-            );
+            let result = if self.field == Field::Owner {
+                table::resource_picker::edit(
+                    ui,
+                    rect,
+                    id,
+                    &mut self.text,
+                    table::resource_picker::Field::Owner(&choices),
+                    table::resource_picker::Cell {
+                        focus,
+                        font,
+                        step: event.step,
+                    },
+                )
+            } else {
+                table::dropdown::edit(
+                    ui,
+                    rect,
+                    id,
+                    &mut self.text,
+                    &choices,
+                    table::dropdown::EditOptions {
+                        focus,
+                        autocomplete: true,
+                        font,
+                    },
+                )
+            };
             if result.picked && self.draft.id.is_none() {
                 event.step = Some((0, 1));
             }

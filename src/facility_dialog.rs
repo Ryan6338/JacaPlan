@@ -1,6 +1,7 @@
 use crate::{
     menu,
     menu::{optional_picker as picker, text_field as field},
+    table::resource_picker,
     task_name,
 };
 use eframe::egui::{DragValue, Ui};
@@ -91,7 +92,7 @@ impl Dialog {
         edit_tasks: bool,
     ) -> Result<Option<Command>, String> {
         let plan = session.plan();
-        picker(
+        resource_picker::optional(
             ui,
             "Resource",
             &mut self.resource,
@@ -382,7 +383,7 @@ impl Dialog {
                 }
             }
             if let Some(demand) = settings.planning.capability {
-                picker(
+                resource_picker::optional(
                     ui,
                     "Named person",
                     &mut self.person,

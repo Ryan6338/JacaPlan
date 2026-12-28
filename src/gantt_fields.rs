@@ -344,7 +344,10 @@ pub(super) fn parse_resource_assignments(
     Ok(assignments)
 }
 
-fn task_assignments(plan: &Plan, task: TaskId) -> Option<&BTreeMap<ResourceId, AssignmentAmount>> {
+pub(super) fn task_assignments(
+    plan: &Plan,
+    task: TaskId,
+) -> Option<&BTreeMap<ResourceId, AssignmentAmount>> {
     plan.recurring_tasks
         .get(&task)
         .map(|series| &series.assignments)
@@ -356,26 +359,34 @@ fn task_assignments(plan: &Plan, task: TaskId) -> Option<&BTreeMap<ResourceId, A
         })
 }
 
+/// Use the same unambiguous spelling in the editor and in picked suggestions.
+pub(super) fn resource_input(plan: &Plan, resource: &jacaplan_core::Resource) -> String {
+    let name = &resource.name;
+    if name.contains([',', ';', '[', ']'])
+        || name.starts_with('#')
+        || name.trim() != name
+        || plan
+            .resources
+            .pool
+            .values()
+            .any(|other| other.id != resource.id && other.name.eq_ignore_ascii_case(name))
+    {
+        format!("#{}", resource.id)
+    } else {
+        name.clone()
+    }
+}
+
 pub(super) fn resource_text(plan: &Plan, task: TaskId, editing: bool) -> String {
     task_assignments(plan, task)
         .into_iter()
         .flatten()
         .filter_map(|(id, amount)| {
             let resource = plan.resources.pool.get(id)?;
-            let name = &resource.name;
-            let ambiguous = name.contains([',', ';', '[', ']'])
-                || name.starts_with('#')
-                || plan
-                    .resources
-                    .pool
-                    .values()
-                    .filter(|r| r.name.eq_ignore_ascii_case(name))
-                    .nth(1)
-                    .is_some();
-            let name = if editing && ambiguous {
-                format!("#{id}")
+            let name = if editing {
+                resource_input(plan, resource)
             } else {
-                name.clone()
+                resource.name.clone()
             };
             let decimal = |value, places| {
                 crate::resource_cells::decimal_text(value, places)

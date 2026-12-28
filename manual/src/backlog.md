@@ -20,6 +20,8 @@ The **Backlog** tab tracks work items before and during scheduled delivery. Each
 
 Click **New backlog item** in the blank row to add work. Use **Status**, **Owner** and **Time block** to edit the corresponding fields. Enter remaining effort as a duration such as `2h 30m`. Use the rank controls or the row handle to move work up or down, and **Undo** to reverse a change.
 
+In **Owner**, type part of a name to narrow the list. Press **Enter** for the highlighted name, use the up and down arrows to change the selection, or scroll and click a name.
+
 Right-click a row for **Item information…**, **Add item below** and **Add subtask**. Parent items summarize the status and effort of their children. Use the row triangle to expand or collapse a group. See [subtask and progress behaviour](planning.md#break-a-backlog-item-into-subtasks).
 
 <figure class="app-figure app-figure--side">

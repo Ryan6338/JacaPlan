@@ -862,19 +862,19 @@ impl ItemDraft {
             .map_or("Unassigned", |resource| &resource.name);
         menu::combo("backlog-item-owner")
             .selected_text(owner)
+            .searchable()
             .show_ui(ui, |ui| {
-                ui.selectable_value(&mut self.details.owner, None, "Unassigned");
-                for resource in plan
-                    .resources
-                    .pool
-                    .values()
-                    .filter(|resource| backlog::owner_eligible(plan, resource.id))
-                {
-                    ui.selectable_value(
-                        &mut self.details.owner,
-                        Some(resource.id),
-                        format!("{} · #{}", resource.name, resource.id),
-                    );
+                use crate::table::resource_picker::{Choice, search};
+                let mut choices = vec![Choice::new("Unassigned".into(), None)];
+                choices.extend(
+                    plan.resources
+                        .pool
+                        .values()
+                        .filter(|resource| backlog::owner_eligible(plan, resource.id))
+                        .map(|r| Choice::new(format!("{} · #{}", r.name, r.id), Some(r.id))),
+                );
+                if let Some(owner) = search(ui, choices) {
+                    self.details.owner = owner;
                 }
             });
         let effort_focused = if let Some(s) = &summary {

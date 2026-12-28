@@ -2,6 +2,7 @@ pub(crate) mod columns;
 pub(crate) mod dropdown;
 mod insertion;
 pub(crate) mod reorder;
+pub(crate) mod resource_picker;
 pub(crate) use insertion::{InsertButton, TaskGap};
 
 use crate::{

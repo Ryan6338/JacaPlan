@@ -8,6 +8,7 @@ mod master;
 mod procurement;
 mod project_records;
 mod reports;
+mod resource_picker;
 mod resources;
 mod selection;
 mod workflow_navigation;

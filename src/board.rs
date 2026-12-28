@@ -3452,6 +3452,7 @@ impl App {
                                 edit_cell.intersect(table_clip),
                                 editor,
                                 can_edit_cell,
+                                plan,
                                 &gantt_fields::choices(plan, timing, editor.column),
                                 editor_font,
                             )
@@ -3475,11 +3476,11 @@ impl App {
                         }
                         let dropdown = column.filter(|&field| can_edit_cell
                             && (gantt_fields::risk_input(field)
-                                || active && !gantt_fields::choices(plan, timing, field).is_empty()));
+                                || active && (field == Column::Resources || !gantt_fields::choices(plan, timing, field).is_empty())));
                         let opened_dropdown = dropdown.is_some_and(|field| {
                             let editor_id = gantt_editor_id(task.id, field);
                             let arrow = table::dropdown::arrow(ui, whole_cell.intersect(table_clip), editor_id);
-                            if gantt_fields::risk_input(field) {
+                            if gantt_fields::risk_input(field) || field == Column::Resources {
                                 cell.max.x = (cell.max.x - table::dropdown::ARROW_WIDTH).max(cell.min.x);
                                 let label = format!("Task {} · {} choices", task.id.0, column_name(plan, &view, index));
                                 ui.ctx().accesskit_node_builder(arrow.id, |node| node.set_label(label));
@@ -4072,6 +4073,7 @@ fn input(
     cell: Rect,
     editor: &mut crate::EditCell,
     enabled: bool,
+    plan: &Plan,
     choices: &[String],
     font: FontId,
 ) -> Option<Action> {
@@ -4086,7 +4088,6 @@ fn input(
         ui.memory_mut(|memory| memory.request_focus(id));
     }
     let hint = match editor.column {
-        Column::Resources => "Name [50%], #ID",
         Column::Predecessors => "2; BOM[1.1, 3]",
         Column::Field(
             GanttField::Deadline
@@ -4097,7 +4098,17 @@ fn input(
         Column::Field(GanttField::Successors) => "IDs, e.g. 4FS",
         _ => "",
     };
-    let (response, picked, keep_editing) = if choices.is_empty() {
+    let (response, picked, keep_editing) = if editor.column == Column::Resources && enabled {
+        let result = table::resource_picker::edit(
+            ui,
+            cell,
+            id,
+            &mut editor.text,
+            table::resource_picker::Field::Assignments(plan, None),
+            table::resource_picker::Cell { focus, font, step },
+        );
+        (result.response, result.picked, result.keep_editing)
+    } else if choices.is_empty() {
         (
             text_editor(ui, cell, id, &mut editor.text, focus, hint, font),
             false,
@@ -4121,7 +4132,7 @@ fn input(
     if !enabled {
         return None;
     }
-    if picked {
+    if picked && step.is_none() {
         Some(Action::Commit)
     } else if let Some((row, column)) = step {
         if autocomplete {

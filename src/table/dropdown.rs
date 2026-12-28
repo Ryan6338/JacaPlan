@@ -64,6 +64,12 @@ pub(crate) fn open(ui: &Ui, editor: Id) {
         .data_mut(|data| data.insert_temp(popup_id(editor).with("open"), true));
 }
 
+pub(super) fn take_open(ui: &Ui, editor: Id) -> bool {
+    ui.ctx()
+        .data_mut(|data| data.remove_temp::<bool>(popup_id(editor).with("open")))
+        .unwrap_or(false)
+}
+
 fn best_match(text: &str, choices: &[String]) -> Option<usize> {
     let prefix = text.trim().to_lowercase();
     if prefix.is_empty() {
@@ -116,25 +122,15 @@ pub(crate) struct EditOptions {
     pub font: FontId,
 }
 
-pub(crate) fn edit(
+pub(super) fn text_input(
     ui: &mut Ui,
     rect: Rect,
     id: Id,
     text: &mut String,
-    choices: &[String],
-    options: EditOptions,
-) -> Edit {
-    let EditOptions {
-        focus,
-        autocomplete,
-        font,
-    } = options;
-    let popup = popup_id(id);
-    let was_open = Popup::is_id_open(ui.ctx(), popup);
-    let open_requested = ui
-        .ctx()
-        .data_mut(|data| data.remove_temp::<bool>(popup.with("open")))
-        .unwrap_or(false);
+    focus: Option<EditFocus>,
+    font: FontId,
+    hint: &str,
+) -> egui::text_edit::TextEditOutput {
     if focus.is_some() {
         ui.memory_mut(|memory| memory.request_focus(id));
     }
@@ -152,18 +148,37 @@ pub(crate) fn edit(
                     text,
                     id,
                     text_rect.size(),
-                    font.clone(),
+                    font,
                     egui::Margin::symmetric(4, 2),
-                    "",
+                    hint,
                 )
             },
         )
         .inner;
-    let cursor_range = if let Some(focus) = focus {
-        Some(focus.place(&mut output, text, ui.ctx()))
-    } else {
-        output.cursor_range
-    };
+    if let Some(focus) = focus {
+        output.cursor_range = Some(focus.place(&mut output, text, ui.ctx()));
+    }
+    output
+}
+
+pub(crate) fn edit(
+    ui: &mut Ui,
+    rect: Rect,
+    id: Id,
+    text: &mut String,
+    choices: &[String],
+    options: EditOptions,
+) -> Edit {
+    let EditOptions {
+        focus,
+        autocomplete,
+        font,
+    } = options;
+    let popup = popup_id(id);
+    let was_open = Popup::is_id_open(ui.ctx(), popup);
+    let open_requested = take_open(ui, id);
+    let mut output = text_input(ui, rect, id, text, focus, font.clone(), "");
+    let cursor_range = output.cursor_range;
     let cursor_end = cursor_range
         .is_some_and(|range| range.is_empty() && range.primary.index == text.chars().count());
 

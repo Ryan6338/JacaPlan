@@ -2,7 +2,7 @@ use std::{collections::BTreeMap, sync::mpsc};
 
 use eframe::egui::Ui;
 use jacaplan_core::{
-    ResourceKind,
+    Resource, ResourceKind,
     server_api::{PoolResourceKey, PoolResourceOption},
 };
 
@@ -55,35 +55,37 @@ impl Picker {
         matches!(&self.catalog, Some(Ok(resources)) if resources.is_empty())
     }
 
-    pub(super) fn choices(&mut self, ui: &mut Ui) {
+    pub(super) fn choices<'a>(
+        &mut self,
+        ui: &mut Ui,
+        local: &[&'a Resource],
+    ) -> Option<&'a Resource> {
+        use crate::table::resource_picker::{Choice, search};
+        enum Source<'a, 'b> {
+            Local(&'a Resource),
+            Shared(&'b PoolResourceOption),
+        }
+        let mut options: Vec<_> = local
+            .iter()
+            .map(|&r| Choice::resource(r, Source::Local(r)))
+            .collect();
         match &self.catalog {
             Some(Ok(resources)) => {
-                let mut candidates = resources
+                let candidates = resources
                     .iter()
-                    .filter(|resource| !self.selected.contains_key(&resource.key))
-                    .peekable();
-                if candidates.peek().is_none() {
-                    if resources.is_empty() {
-                        ui.weak("No shared resources available.");
-                    }
-                    return;
+                    .filter(|resource| !self.selected.contains_key(&resource.key));
+                if resources.is_empty() {
+                    ui.weak("No shared resources available.");
                 }
-                ui.separator();
-                ui.strong("Shared resources");
-                for resource in candidates {
-                    if ui.button(resource_label(resource)).clicked() {
-                        self.selected.insert(resource.key.clone(), resource.clone());
-                        self.save_error = None;
-                        ui.close();
-                        break;
-                    }
-                }
+                options
+                    .extend(candidates.map(|r| Choice::new(resource_label(r), Source::Shared(r))));
             }
             Some(Err(error)) => {
                 ui.label("Shared resources could not be loaded.");
                 ui.weak(error);
                 if ui.button("Retry loading shared resources").clicked() {
                     self.catalog = None;
+                    return None;
                 }
             }
             None => {
@@ -91,6 +93,14 @@ impl Picker {
                     ui.spinner();
                     ui.label("Loading shared resources");
                 });
+            }
+        }
+        match search(ui, options)? {
+            Source::Local(resource) => Some(resource),
+            Source::Shared(resource) => {
+                self.selected.insert(resource.key.clone(), resource.clone());
+                self.save_error = None;
+                None
             }
         }
     }
