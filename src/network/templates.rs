@@ -109,6 +109,7 @@ impl Templates {
     }
 
     pub fn show(&mut self, ui: &mut Ui, plan: &Plan, selected: Option<&Task>) -> bool {
+        #[cfg(not(target_arch = "wasm32"))]
         if menu::command(ui, "Import templates from project…", true).clicked() {
             ui.close();
             return true;

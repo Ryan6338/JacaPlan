@@ -118,6 +118,7 @@ fn stage(
         preserve(path, &output, &m)?;
     }
     sync_contents(&output)?;
+    #[cfg(not(target_arch = "wasm32"))]
     drop(output);
     publish(&staged, path)?;
     staged.disable_cleanup(true);
@@ -175,6 +176,7 @@ fn sync_directory(directory: &Path) -> io::Result<()> {
     }
 }
 
+#[cfg_attr(not(any(unix, windows)), allow(unused_variables))]
 fn preserve(_path: &Path, output: &File, original: &Metadata) -> io::Result<()> {
     #[cfg(target_os = "macos")]
     use std::os::macos::fs::FileTimesExt;

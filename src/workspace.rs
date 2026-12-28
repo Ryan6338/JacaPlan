@@ -6,6 +6,8 @@ use std::{
 };
 
 use eframe::egui::{Context, Painter, Response, Stroke, StrokeKind, pos2};
+#[cfg(target_arch = "wasm32")]
+use http::Method;
 use jacaplan_core::{
     Plan, ResourceId, TaskId,
     server_api::{
@@ -14,6 +16,7 @@ use jacaplan_core::{
         PresenceUpdate, ProjectAccess,
     },
 };
+#[cfg(not(target_arch = "wasm32"))]
 use reqwest::Method;
 
 use crate::server_client::{

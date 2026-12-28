@@ -1,6 +1,6 @@
-#[cfg(feature = "external-refresh")]
+#[cfg(all(feature = "external-refresh", not(target_arch = "wasm32")))]
 pub mod github_evidence;
-#[cfg(feature = "desktop")]
+#[cfg(all(feature = "desktop", not(target_arch = "wasm32")))]
 pub mod icon;
 #[cfg(feature = "desktop")]
 pub mod menu_layout;

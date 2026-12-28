@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>JacaPlan</title>
+  <link rel="icon" href="./jacaplan.png">
+  <link rel="stylesheet" href="./app.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <canvas id="editor" aria-label="JacaPlan project editor"></canvas>
+  <input id="plan" type="file" accept=".jplan" hidden>
+  <main id="loading" role="status">
+    <img src="./jacaplan.png" width="72" height="72" alt="">
+    <h1>JacaPlan</h1>
+    <p id="message">Loading the project editor…</p>
+    <noscript>Enable JavaScript and WebAssembly to open the editor.</noscript>
+  </main>
+</body>
+</html>

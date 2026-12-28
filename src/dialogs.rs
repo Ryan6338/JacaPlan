@@ -1406,6 +1406,12 @@ impl App {
             return;
         }
 
+        #[cfg(target_arch = "wasm32")]
+        if let Some(action) = self.pending {
+            self.confirm_browser_switch(ctx, action);
+            return;
+        }
+        #[cfg(not(target_arch = "wasm32"))]
         if let Some(action) = self.pending {
             let mut save = false;
             let mut discard = false;
@@ -1429,9 +1435,11 @@ impl App {
             return;
         }
 
+        #[cfg(not(target_arch = "wasm32"))]
         if self.show_recovery(ctx) {
             return;
         }
+        #[cfg(not(target_arch = "wasm32"))]
         if self.show_timesheet(ctx) {
             return;
         }
@@ -1465,6 +1473,7 @@ impl App {
             self.show_earned_value(ctx, draft);
             return;
         }
+        #[cfg(not(target_arch = "wasm32"))]
         if let Some(draft) = self.report.take() {
             self.show_report(ctx, frame, draft);
             return;

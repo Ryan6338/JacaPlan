@@ -5,6 +5,7 @@ mod chart_fill;
 mod chart_filter;
 mod chart_gallery;
 mod combo;
+#[cfg(not(target_arch = "wasm32"))]
 mod organizer;
 mod output;
 mod properties;
@@ -14,7 +15,9 @@ mod text;
 use actions::Action;
 use properties::Tab;
 
-use crate::{App, file_dialog, menu, theme::Palette, with_extension};
+use crate::{App, menu, theme::Palette};
+#[cfg(not(target_arch = "wasm32"))]
+use crate::{file_dialog, with_extension};
 use eframe::egui::{self, Id, RichText, Stroke, Ui};
 use jacaplan_core::{
     Command, FieldScope, MAX_BASELINE_SLOT, MAX_DEPTH, Plan, baseline_name,
@@ -31,7 +34,9 @@ use jacaplan_core::{
         ReportTitleOrientation, ReportTitlePosition,
     },
 };
-use jacaplan_formats::reports::{design::ReportData, save_designed_report_pdf};
+use jacaplan_formats::reports::design::ReportData;
+#[cfg(not(target_arch = "wasm32"))]
+use jacaplan_formats::reports::save_designed_report_pdf;
 
 #[cfg(all(test, target_os = "linux"))]
 #[test]
@@ -85,6 +90,7 @@ pub(super) struct ReportDesigner {
     gesture: Option<canvas::Gesture>,
     dialog: Option<Dialog>,
     shared_dialog_conflict: bool,
+    #[cfg(not(target_arch = "wasm32"))]
     organizer: Option<organizer::Organizer>,
     pictures: canvas::Pictures,
 }
@@ -188,12 +194,23 @@ impl ReportDesigner {
         })
     }
 
+    fn organizer_open(&self) -> bool {
+        #[cfg(target_arch = "wasm32")]
+        {
+            false
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            self.organizer.is_some()
+        }
+    }
+
     pub(super) fn has_dialog(&self) -> bool {
-        self.dialog.is_some() || self.organizer.is_some()
+        self.dialog.is_some() || self.organizer_open()
     }
 
     pub(super) fn blocks_shared_refresh(&self) -> bool {
-        self.gesture.is_some() || self.organizer.is_some()
+        self.gesture.is_some() || self.organizer_open()
     }
 
     pub(super) fn refresh_shared(&mut self, previous: &Plan, current: &Plan) {
@@ -409,6 +426,7 @@ impl App {
         if !reports.is_empty() && designer.report >= reports.len() {
             designer.select_report(0);
         }
+        #[cfg(not(target_arch = "wasm32"))]
         let mut export = false;
         let mut copy = false;
         let mut linked_task = None;
@@ -422,6 +440,7 @@ impl App {
             {
                 designer.dialog = Some(new_dialog(reports, ReportTemplate::Overview));
             }
+            #[cfg(not(target_arch = "wasm32"))]
             if menu::command(ui, "Organizer…", writable).clicked() {
                 designer.organizer = Some(organizer::Organizer::open(designer.report));
             }
@@ -529,7 +548,10 @@ impl App {
                 designer.preview = !designer.preview;
                 designer.cancel_gesture();
             }
-            export = menu::command(ui, "Export PDF…", access.can_export_plan()).clicked();
+            #[cfg(not(target_arch = "wasm32"))]
+            {
+                export = menu::command(ui, "Export PDF…", access.can_export_plan()).clicked();
+            }
         });
         ui.separator();
         if reports.is_empty() {
@@ -586,6 +608,7 @@ impl App {
                 report,
             });
         }
+        #[cfg(not(target_arch = "wasm32"))]
         if export {
             self.export_designed_report(index, frame);
         }
@@ -606,6 +629,7 @@ impl App {
         }
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     fn export_designed_report(&mut self, index: usize, frame: Option<&eframe::Frame>) {
         let report = &self.session.plan().reports[index];
         let filename: String = report
@@ -639,9 +663,10 @@ impl App {
     pub(super) fn show_report_designer_dialog(
         &mut self,
         ctx: &egui::Context,
-        frame: Option<&eframe::Frame>,
+        _frame: Option<&eframe::Frame>,
     ) -> bool {
-        if self.show_report_organizer(ctx, frame) {
+        #[cfg(not(target_arch = "wasm32"))]
+        if self.show_report_organizer(ctx, _frame) {
             return true;
         }
         let Some(dialog) = self.report_designer.dialog.take() else {
@@ -950,8 +975,13 @@ impl App {
             }
             return true;
         }
+        #[cfg(target_arch = "wasm32")]
+        if choose_fill_picture {
+            self.error = Some("Adding pictures requires JacaPlan desktop.".into());
+        }
+        #[cfg(not(target_arch = "wasm32"))]
         if choose_fill_picture
-            && let Some(path) = file_dialog(frame)
+            && let Some(path) = file_dialog(_frame)
                 .set_title("Choose a chart fill picture")
                 .add_filter("PNG or JPEG picture", &["png", "jpg", "jpeg"])
                 .pick_file()

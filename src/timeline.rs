@@ -265,6 +265,7 @@ fn pick_menu(
 
 impl App {
     pub(super) fn timeline_tools(&mut self, ui: &mut Ui) {
+        #[cfg(not(target_arch = "wasm32"))]
         if menu::command(
             ui,
             "Export timeline PDF…",

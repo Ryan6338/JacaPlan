@@ -1,4 +1,4 @@
-use super::{Dialog, ReportDesigner, file_dialog, menu, properties::Tab};
+use super::{Dialog, ReportDesigner, menu, properties::Tab};
 use eframe::egui::Ui;
 use jacaplan_core::report::{
     ProjectReportSource, ProjectReportTable, REPORT_COLUMNS, REPORT_ROWS, Report, ReportAccent,
@@ -9,6 +9,7 @@ use jacaplan_core::report::{
 // Defer structural changes until the canvas and section list have finished iterating.
 pub(super) enum Action {
     Insert(Box<ReportBlock>, Option<[u8; 2]>),
+    #[cfg(not(target_arch = "wasm32"))]
     Picture(Option<[u8; 2]>),
     Layer(usize, usize),
     Remove(usize),
@@ -110,6 +111,7 @@ pub(super) fn add_menu(ui: &mut Ui, at: Option<[u8; 2]>) -> Option<Action> {
         20,
         9,
     );
+    #[cfg(not(target_arch = "wasm32"))]
     if menu::item(ui, "Picture…").clicked() {
         action = Some(Action::Picture(at));
         ui.close();
@@ -129,7 +131,7 @@ impl ReportDesigner {
         &mut self,
         action: Action,
         report: &mut Report,
-        frame: Option<&eframe::Frame>,
+        _frame: Option<&eframe::Frame>,
     ) -> anyhow::Result<()> {
         let blocks = &mut report.pages[self.page].blocks;
         match action {
@@ -142,8 +144,9 @@ impl ReportDesigner {
                 self.reset_selection();
             }
             Action::Insert(block, at) => self.insert(blocks, *block, at),
+            #[cfg(not(target_arch = "wasm32"))]
             Action::Picture(at) => {
-                if let Some(path) = file_dialog(frame)
+                if let Some(path) = crate::file_dialog(_frame)
                     .set_title("Insert a report picture")
                     .add_filter("PNG or JPEG picture", &["png", "jpg", "jpeg"])
                     .pick_file()

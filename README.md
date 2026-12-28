@@ -34,6 +34,10 @@ The thin bars show the original dates. Use **Save as** to keep the sample intact
 > [!WARNING]
 > JacaPlan is an **alpha release** and changes rapidly. We do not guarantee stability or continued support for older project files and workflows.
 
+## Web editor
+
+[Build JacaPlan for the browser](docs/web.md) to edit local `.jplan` files with the same Rust scheduling engine and Gantt chart. The build produces a static web app and an optional standalone HTML file that runs offline. **Save a copy** downloads your changes and leaves the original file untouched.
+
 ## Download
 
 Choose an installer from [JacaPlan downloads](https://jacaplan.com/#download) to add the app to your desktop’s applications list. Expand **Portable downloads** to run without installing. [GitHub Releases](https://github.com/Ryan6338/JacaPlan/releases) also lists each file by version.

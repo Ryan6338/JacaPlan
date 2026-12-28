@@ -16,6 +16,7 @@ TARGETS = (
     "aarch64-unknown-linux-gnu",
     "x86_64-apple-darwin",
     "aarch64-apple-darwin",
+    "wasm32-unknown-unknown",
 )
 
 
@@ -26,7 +27,7 @@ def cargo(*args):
 def packages():
     metadata = json.loads(cargo("metadata", "--format-version=1"))
     # Exclude test tools, build scripts and procedural macros. A single union
-    # lets the same checked-in inventory serve all five standalone binaries.
+    # lets the same checked-in inventory serve the desktop and web builds.
     tree = cargo("tree", "-p", "jacaplan", "--edges=normal,no-proc-macro", "--prefix=none",
                  "--color=never", *(f"--target={target}" for target in TARGETS))
     linked = set(re.findall(r"^(\S+) v(\S+)", tree, re.M))
@@ -39,7 +40,7 @@ def packages():
         if package["id"] not in metadata["workspace_members"]:
             result[key] = package
     if linked or not result:
-        raise ValueError(f"Could not resolve the desktop dependency list: {linked}")
+        raise ValueError(f"Could not resolve the planner dependency list: {linked}")
     return result
 
 
@@ -124,7 +125,7 @@ def generate():
                 raise ValueError(f"Empty notice in {name}: {filename}")
             files.append((filename, texts.setdefault(notice, len(texts))))
         entries.append({"name": f"{name} {version}", "license": package["license"], "files": files})
-    print(f"{len(entries)} desktop dependencies, {len(texts)} distinct notices")
+    print(f"{len(entries)} planner dependencies, {len(texts)} distinct notices")
     return json.dumps({"packages": entries, "texts": list(texts)}, indent=2, ensure_ascii=False) + "\n"
 
 

@@ -10,7 +10,7 @@
 
 ## Desktop distribution
 
-The [dependency inventory](licenses/desktop.json) contains the licence texts and notices for the planner's locked Windows, Linux and macOS dependencies. Open **? → Licences** to read them by package. The [generator](scripts/desktop-licences.py) takes notices from Cargo packages and supplements missing files with the following sources.
+The [dependency inventory](licenses/desktop.json) contains the licence texts and notices for the planner's locked Windows, Linux, macOS and WebAssembly dependencies. Open **? → Licences** to read them by package. The [generator](scripts/desktop-licences.py) takes notices from Cargo packages and supplements missing files with the following sources.
 
 - [AccessKit](https://github.com/AccessKit/accesskit/blob/daf5fafd63c42f62cc824a1f72e17aff1d102108/LICENSE-MIT), [egui](https://github.com/emilk/egui/blob/af96e0373c18477b77236e2bfc89735af007b1c2/LICENSE-MIT), [profiling](https://github.com/aclysma/profiling/blob/8271551172eb6fa4cba47369aedd93790c623df9/LICENSE-MIT) and [clipboard-win](https://github.com/DoumanAsh/clipboard-win/blob/a71229f8eab05000491982a0e6b4b3e66b3e0c6c/LICENSE) provide licence files at the workspace root.
 - The Objective-C bindings use the [original MIT text](https://github.com/madsmtm/objc2/blob/4fc083f1c6d6784577e38b0ee8dbd344481e2fd2/LICENSE.txt) and [upstream licensing notes](https://github.com/madsmtm/objc2/blob/d7d2fa23ceaa5e6096c923b081040e5d81b3b9df/LICENSE.md). The MIT notice for Steven Sheldon's [dispatch](https://github.com/SSheldon/rust-dispatch/tree/82d6c7a5b75dc0c71c3f46f87bb6c16a476f7748) uses the same author's MIT text.

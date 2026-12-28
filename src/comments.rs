@@ -235,6 +235,7 @@ impl App {
                 draft.add_image(&name, bytes.to_vec());
             }
         }
+        #[cfg(not(target_arch = "wasm32"))]
         let mut pick = false;
         let mut remove = None;
         let modal = egui::Modal::new(Id::new("task-comment")).show(ctx, |ui| {
@@ -311,12 +312,15 @@ impl App {
                         }
                     });
             }
-            pick = ui
-                .add_enabled(
-                    writable && draft.images.len() < MAX_COMMENT_IMAGES,
-                    egui::Button::new("Add picture…"),
-                )
-                .clicked();
+            #[cfg(not(target_arch = "wasm32"))]
+            {
+                pick = ui
+                    .add_enabled(
+                        writable && draft.images.len() < MAX_COMMENT_IMAGES,
+                        egui::Button::new("Add picture…"),
+                    )
+                    .clicked();
+            }
             if let Some(error) = &draft.error {
                 ui.label(RichText::new(error).color(ui.visuals().error_fg_color));
             }
@@ -345,6 +349,7 @@ impl App {
             draft.images.remove(index);
             draft.textures.remove(index);
         }
+        #[cfg(not(target_arch = "wasm32"))]
         if pick
             && let Some(paths) = crate::file_dialog(None)
                 .add_filter("Pictures", &["png", "jpg", "jpeg"])

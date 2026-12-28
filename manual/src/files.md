@@ -36,6 +36,17 @@ The [Field Kit Launch Schedule XML](samples/parallel-tracks.xml) is a small inte
   </figcaption>
 </figure>
 
+## Edit a plan in the browser
+
+Open the JacaPlan web editor or launch the standalone `JacaPlan.html` file in a desktop browser. The editor keeps your work in the current tab. Project files stay on your device.
+
+1. Choose **Open…** or drop one `.jplan` file onto the editor. The file size limit is 64 MiB. To practise, choose **File → Open example plan**.
+2. Edit the task grid or drag a Gantt bar. Try changing the duration of **Task A · Bench setup** to `2d` in the example. **Release to field** moves to 16 January.
+3. Choose **Save a copy** or press **Ctrl+S** (**⌘S** on macOS) to download a new `.jplan`. Use **File → Save as…** to choose another name.
+4. Check your browser downloads before closing the tab. Open the downloaded copy to continue in the browser or in JacaPlan on the desktop.
+
+The original file stays unchanged. A browser may rename or cancel a download. This edition has no autosave or recovery journal. Use the desktop app for linked master projects, file conversion, printing, report exports and schedule risk simulations.
+
 ## Share a schedule in a browser
 
 Choose **File → Export → Report…**, select **Interactive read-only view (HTML)** and choose **Export…**. Send the resulting file to people who need to review the schedule. They can open it in a browser without installing JacaPlan or connecting to the internet.

@@ -8,7 +8,9 @@ use jacaplan_core::{
     CALENDAR_DAY, CalendarStyle, CalendarWeek, Command, Dependency, GanttFilter, GanttView, Plan,
     ResourceId, Schedule, TaskId, calendar_weeks,
 };
-use jacaplan_formats::reports::{CalendarPdf, save_calendar_pdf};
+use jacaplan_formats::reports::CalendarPdf;
+#[cfg(not(target_arch = "wasm32"))]
+use jacaplan_formats::reports::save_calendar_pdf;
 use std::{collections::BTreeSet, ops::RangeInclusive};
 
 const DATE_HEIGHT: f32 = 27.0;
@@ -184,6 +186,7 @@ impl App {
         if style != self.session.plan().calendar_style {
             self.command(Command::SetCalendarStyle(style));
         }
+        #[cfg(not(target_arch = "wasm32"))]
         if menu::command(ui, "Export calendar PDF…", access.can_read_schedule()).clicked()
             && let Some(window) = self.calendar_view.window(self.calendar_focus(), style)
         {
@@ -424,6 +427,7 @@ impl App {
                 return;
             }
         }
+        #[cfg(not(target_arch = "wasm32"))]
         if self.calendar_view.print.is_some() {
             let visible = included.iter().map(|&index| plan.tasks[index].id).collect();
             self.print_calendar(ui.ctx(), &visible);
@@ -433,6 +437,7 @@ impl App {
         }
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     fn print_calendar(&mut self, ctx: &egui::Context, tasks: &BTreeSet<TaskId>) {
         let Some(mut draft) = self.calendar_view.print.take() else {
             return;

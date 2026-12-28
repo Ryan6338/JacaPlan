@@ -1,4 +1,6 @@
 #![cfg_attr(all(windows, not(test)), windows_subsystem = "windows")]
+// Desktop-specific methods on the shared editor and view types have no callers on web.
+#![cfg_attr(target_arch = "wasm32", allow(dead_code))]
 
 mod about;
 mod access_history;
@@ -12,53 +14,68 @@ mod calendar_view;
 mod categories_dialog;
 mod colour_dialog;
 mod comments;
+#[cfg(not(target_arch = "wasm32"))]
 mod crash_report;
 mod custom_fields_dialog;
 #[cfg(test)]
 mod desktop_fixture;
 mod dialogs;
 mod earned_value_dialog;
+#[cfg(not(target_arch = "wasm32"))]
 mod external_links;
 mod facility_dialog;
 mod field_indicators;
 mod gantt_fields;
+#[cfg(not(target_arch = "wasm32"))]
 mod gantt_print;
 mod gantt_text;
 mod gantt_usage_pane;
 mod interim_dialog;
+#[cfg(not(target_arch = "wasm32"))]
 mod live_desktop;
+#[cfg(not(target_arch = "wasm32"))]
 mod local_data;
 mod locale;
 #[cfg(target_os = "macos")]
 mod macos_quit;
 mod markdown;
+#[cfg(not(target_arch = "wasm32"))]
 mod master_view;
 mod menu;
 mod mode_glyph;
 mod move_project;
 mod network;
+#[cfg(not(target_arch = "wasm32"))]
 mod plan_comparison;
 mod planning;
 mod popup;
 mod procurement_view;
 mod progress_update;
+#[cfg(not(target_arch = "wasm32"))]
 mod project_templates;
+#[cfg(not(target_arch = "wasm32"))]
 mod recovery;
 mod recurrence_dialog;
 mod replace_resource;
 mod report_designer;
+#[cfg(not(target_arch = "wasm32"))]
 mod report_dialog;
 mod resource_cells;
 mod resource_graph;
 mod resources;
 mod schedule_risk_dialog;
+#[cfg(not(target_arch = "wasm32"))]
 mod server_client;
+#[cfg(not(target_arch = "wasm32"))]
 mod server_history;
+#[cfg(not(target_arch = "wasm32"))]
 mod server_login;
+#[cfg(not(target_arch = "wasm32"))]
 mod shared_projects;
 mod sheet_view;
 #[cfg(target_os = "linux")]
 mod shutdown;
+#[cfg(not(target_arch = "wasm32"))]
 mod spreadsheet_exchange;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
 mod system_print;
@@ -68,8 +85,10 @@ mod task_usage;
 mod team_planner;
 mod theme;
 mod timeline;
+#[cfg(not(target_arch = "wasm32"))]
 mod timesheet_dialog;
 mod titlebar;
+#[cfg(not(target_arch = "wasm32"))]
 mod updates;
 mod usage_range;
 mod walkthrough;
@@ -78,19 +97,32 @@ mod wayland_focus;
 mod wbs_dialog;
 mod workspace;
 
+#[cfg(target_arch = "wasm32")]
+mod web;
+#[cfg(target_arch = "wasm32")]
+use web::server_client;
+
+#[cfg(target_arch = "wasm32")]
+fn main() {
+    // The host page starts eframe after the canvas is mounted.
+}
+
 use chrono::{Local, NaiveDate, NaiveDateTime};
 use eframe::egui::{self, Context, Key, KeyboardShortcut, Modifiers, RichText};
 use jacaplan::menu_layout;
+#[cfg(not(target_arch = "wasm32"))]
+use jacaplan_core::server_api::EditorSnapshot;
 use jacaplan_core::server_api::{
-    EditorSnapshot, PresenceActivity, PresenceMode, PresenceTarget, PresenceTaskColumn,
-    ProjectAccess,
+    PresenceActivity, PresenceMode, PresenceTarget, PresenceTaskColumn, ProjectAccess,
 };
 use jacaplan_core::{
     Baseline, Command, Dependency, InterimDates, MAX_BASELINE_SLOT, ManualSchedule, Plan,
     PlanError, Schedule, Session, Task, TaskDuration, TaskId, Timing, WorkDuration, baseline_name,
     interim_name,
 };
-use jacaplan_formats::{NATIVE_EXTENSION, NativeSnapshot, mspdi, open_native_session_snapshot};
+#[cfg(not(target_arch = "wasm32"))]
+use jacaplan_formats::{NATIVE_EXTENSION, open_native_session_snapshot};
+use jacaplan_formats::{NativeSnapshot, mspdi};
 use jacaplan_mcp::desktop::View as ScheduleView;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -106,6 +138,7 @@ const UNDO: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND, Key::Z)
 const REDO: KeyboardShortcut =
     KeyboardShortcut::new(Modifiers::COMMAND.plus(Modifiers::SHIFT), Key::Z);
 
+#[cfg(not(target_arch = "wasm32"))]
 fn main() -> eframe::Result {
     let mut arguments = std::env::args_os().skip(1).peekable();
     if arguments
@@ -314,6 +347,8 @@ impl NewTaskRow {
 enum Switch {
     New,
     Open,
+    #[cfg(target_arch = "wasm32")]
+    OpenBrowserPlan,
     OpenLinked,
     Import,
     ImportMpp,
@@ -400,12 +435,17 @@ fn project_xml_omissions(
 }
 
 struct App {
+    #[cfg(target_arch = "wasm32")]
+    files: web::Files,
     help: Option<about::About>,
     walkthrough: Option<Box<walkthrough::Walkthrough>>,
     offer_walkthrough: bool,
+    #[cfg(not(target_arch = "wasm32"))]
     updates: updates::Updates,
+    #[cfg(not(target_arch = "wasm32"))]
     live_desktop: Option<live_desktop::Bridge>,
     window_title: String,
+    #[cfg(not(target_arch = "wasm32"))]
     shared_projects: shared_projects::Window,
     workspace: Option<Workspace>,
     shared_export: Option<std::sync::mpsc::Receiver<Result<(), String>>>,
@@ -418,6 +458,7 @@ struct App {
     new_task_row: Option<NewTaskRow>,
     error: Option<String>,
     finish_forecast: Option<dialogs::FinishForecastDraft>,
+    #[cfg(not(target_arch = "wasm32"))]
     timesheet: Option<timesheet_dialog::TimesheetDraft>,
     schedule_risk: Option<schedule_risk_dialog::Panel>,
     status: Option<String>,
@@ -433,8 +474,11 @@ struct App {
     task_splits: Option<dialogs::SplitDraft>,
     recurring_task: Option<recurrence_dialog::RecurrenceDraft>,
     pending: Option<Switch>,
+    #[cfg(not(target_arch = "wasm32"))]
     master: Option<master_view::MasterEditor>,
+    #[cfg(not(target_arch = "wasm32"))]
     master_visible: bool,
+    #[cfg(not(target_arch = "wasm32"))]
     shared_master: Option<master_view::hosted::HostedMaster>,
     shared_master_parent: Option<EditorConnection>,
     linked_source: Option<(PathBuf, Option<TaskId>)>,
@@ -453,25 +497,32 @@ struct App {
     baseline_tasks: Option<baseline_dialog::BaselineDraft>,
     interim_overlay: Option<u8>,
     interim_dialog: Option<interim_dialog::InterimDraft>,
+    #[cfg(not(target_arch = "wasm32"))]
     recovery: Option<recovery::Recovery>,
+    #[cfg(not(target_arch = "wasm32"))]
     crash_report: Option<crash_report::CrashReport>,
     xml_import: Option<ProjectImport>,
     xml_export_review: Option<ProjectExport>,
     progress_update: Option<progress_update::ProgressUpdate>,
     move_project: Option<move_project::Draft>,
     sheet_date_prompt: Option<sheet_view::DatePrompt>,
+    #[cfg(not(target_arch = "wasm32"))]
     gantt_print: Option<gantt_print::Draft>,
     #[cfg(target_os = "macos")]
     gantt_system_print: Option<system_print::macos::PrintDialog>,
     resource_replacement: Option<replace_resource::Draft>,
+    #[cfg(not(target_arch = "wasm32"))]
     spreadsheet_exchange: Option<spreadsheet_exchange::SpreadsheetExchange>,
     prepared_plan: Option<Session>,
     wbs_dialog: Option<wbs_dialog::WbsDraft>,
+    #[cfg(not(target_arch = "wasm32"))]
     template_dialog: Option<project_templates::TemplateDialog>,
+    #[cfg(not(target_arch = "wasm32"))]
     plan_comparison: Option<plan_comparison::PlanComparison>,
     visits_dir: Option<PathBuf>,
     earlier_visits: Vec<access_history::Visit>,
     visit_summary: Option<access_history::VisitSummary>,
+    #[cfg(not(target_arch = "wasm32"))]
     external_link_review: Option<external_links::Review>,
     theme_file: Option<PathBuf>,
     recovery_source: Option<PathBuf>,
@@ -487,6 +538,7 @@ struct App {
     usage_range: usage_range::UsageRange,
     gantt_usage: gantt_usage_pane::UsagePane,
     team_planner: team_planner::TeamPlanner,
+    #[cfg(not(target_arch = "wasm32"))]
     report: Option<report_dialog::ReportDraft>,
     report_designer: report_designer::ReportDesigner,
     earned_value: Option<earned_value_dialog::EarnedValueDraft>,
@@ -519,12 +571,17 @@ impl App {
 
     fn from_session(session: Session) -> Self {
         Self {
+            #[cfg(target_arch = "wasm32")]
+            files: Default::default(),
             help: None,
             walkthrough: None,
             offer_walkthrough: false,
+            #[cfg(not(target_arch = "wasm32"))]
             updates: updates::Updates::default(),
+            #[cfg(not(target_arch = "wasm32"))]
             live_desktop: None,
             window_title: String::new(),
+            #[cfg(not(target_arch = "wasm32"))]
             shared_projects: shared_projects::Window::default(),
             workspace: None,
             shared_export: None,
@@ -537,6 +594,7 @@ impl App {
             new_task_row: None,
             error: None,
             finish_forecast: None,
+            #[cfg(not(target_arch = "wasm32"))]
             timesheet: None,
             schedule_risk: None,
             status: None,
@@ -552,8 +610,11 @@ impl App {
             task_splits: None,
             recurring_task: None,
             pending: None,
+            #[cfg(not(target_arch = "wasm32"))]
             master: None,
+            #[cfg(not(target_arch = "wasm32"))]
             master_visible: false,
+            #[cfg(not(target_arch = "wasm32"))]
             shared_master: None,
             shared_master_parent: None,
             linked_source: None,
@@ -572,25 +633,32 @@ impl App {
             baseline_tasks: None,
             interim_overlay: None,
             interim_dialog: None,
+            #[cfg(not(target_arch = "wasm32"))]
             recovery: None,
+            #[cfg(not(target_arch = "wasm32"))]
             crash_report: None,
             xml_import: None,
             xml_export_review: None,
             progress_update: None,
             move_project: None,
             sheet_date_prompt: None,
+            #[cfg(not(target_arch = "wasm32"))]
             gantt_print: None,
             #[cfg(target_os = "macos")]
             gantt_system_print: None,
             resource_replacement: None,
+            #[cfg(not(target_arch = "wasm32"))]
             spreadsheet_exchange: None,
             prepared_plan: None,
             wbs_dialog: None,
+            #[cfg(not(target_arch = "wasm32"))]
             template_dialog: None,
+            #[cfg(not(target_arch = "wasm32"))]
             plan_comparison: None,
             visits_dir: None,
             earlier_visits: Vec::new(),
             visit_summary: None,
+            #[cfg(not(target_arch = "wasm32"))]
             external_link_review: None,
             theme_file: None,
             recovery_source: None,
@@ -606,6 +674,7 @@ impl App {
             usage_range: usage_range::UsageRange::default(),
             gantt_usage: gantt_usage_pane::UsagePane::default(),
             team_planner: team_planner::TeamPlanner::default(),
+            #[cfg(not(target_arch = "wasm32"))]
             report: None,
             report_designer: report_designer::ReportDesigner::default(),
             earned_value: None,
@@ -1114,6 +1183,7 @@ impl App {
         self.team_planner = team_planner::TeamPlanner::default();
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     fn open(&mut self, path: PathBuf) {
         if jacaplan_formats::master::is_master(&path) {
             self.open_master_file(path);
@@ -1143,6 +1213,11 @@ impl App {
     }
 
     fn switch(&mut self, action: Switch, ctx: &Context, frame: Option<&eframe::Frame>) {
+        #[cfg(target_arch = "wasm32")]
+        if matches!(action, Switch::Open) {
+            self.pick_browser_plan();
+            return;
+        }
         if let Some(information) = self
             .task_information
             .as_mut()
@@ -1181,6 +1256,7 @@ impl App {
         ctx.send_viewport_cmd(egui::ViewportCommand::Close);
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     fn switch_now(&mut self, action: Switch, ctx: &Context, frame: Option<&eframe::Frame>) {
         match action {
             Switch::New => self.load(untitled_plan(), None),
@@ -1258,6 +1334,11 @@ impl App {
             workspace.error = None;
             return self.session.plan() == &self.saved;
         }
+        self.save_local(save_as, frame)
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn save_local(&mut self, save_as: bool, frame: Option<&eframe::Frame>) -> bool {
         let path = if save_as { None } else { self.path.clone() }.or_else(|| {
             file_dialog(frame)
                 .set_title("Save JacaPlan plan")
@@ -1270,6 +1351,7 @@ impl App {
         self.save_project_to(path)
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     fn save_project_to(&mut self, path: PathBuf) -> bool {
         let opened = self.path.as_deref().zip(self.saved_revision.as_deref());
         match NativeSnapshot::from_session(&self.session)
@@ -1294,6 +1376,7 @@ impl App {
         }
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     fn export_shared_project(&mut self, ctx: &Context, frame: Option<&eframe::Frame>) {
         let Some(workspace) = &self.workspace else {
             return;
@@ -1315,6 +1398,7 @@ impl App {
         }));
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     fn export(&mut self, frame: Option<&eframe::Frame>) {
         if !self.finish_edit() {
             return;
@@ -1349,6 +1433,7 @@ impl App {
         Ok(())
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     fn save_project_xml(&mut self, frame: Option<&eframe::Frame>, xml: &str) {
         let Some(path) = file_dialog(frame)
             .set_title("Export Schedule XML")
@@ -1369,6 +1454,7 @@ impl App {
         }
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     fn xml_export_dialog(&mut self, ctx: &Context, frame: Option<&eframe::Frame>) {
         let Some(export) = &mut self.xml_export_review else {
             return;
@@ -1465,8 +1551,18 @@ impl App {
         }
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
+    fn updates_open(&self) -> bool {
+        self.updates.is_open()
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn shared_projects_open(&self) -> bool {
+        self.shared_projects.is_open()
+    }
+
     fn modal_open(&self) -> bool {
-        self.updates.is_open() || self.task_information.is_some() || self.plan_modal_open()
+        self.updates_open() || self.task_information.is_some() || self.plan_modal_open()
     }
 
     fn plan_modal_open(&self) -> bool {
@@ -1478,6 +1574,10 @@ impl App {
         if self.network.print_dialog.is_some() {
             return true;
         }
+        #[cfg(not(target_arch = "wasm32"))]
+        if self.timesheet.is_some() {
+            return true;
+        }
         self.backlog_view.has_dialog()
             || self.timeline_view.has_dialog()
             || self.task_splits.is_some()
@@ -1486,12 +1586,25 @@ impl App {
             || self.earned_value.is_some()
             || self.finish_forecast.is_some()
             || self.settings.is_some()
-            || self.timesheet.is_some()
             || self.resource_view.dialog.is_some()
             || self.other_modal_open()
     }
 
     fn other_modal_open(&self) -> bool {
+        #[cfg(not(target_arch = "wasm32"))]
+        if self.gantt_print.is_some()
+            || self.external_link_review.is_some()
+            || self.report.is_some()
+            || self.plan_comparison.is_some()
+            || self.spreadsheet_exchange.is_some()
+            || self.template_dialog.is_some()
+            || self
+                .recovery
+                .as_ref()
+                .is_some_and(recovery::Recovery::showing)
+        {
+            return true;
+        }
         self.help.is_some()
             || self.error.is_some()
             || self.procurement_view.editing()
@@ -1499,15 +1612,10 @@ impl App {
             || self.xml_export_review.is_some()
             || self.move_project.is_some()
             || self.sheet_date_prompt.is_some()
-            || self.gantt_print.is_some()
             || self.resource_replacement.is_some()
             || self.progress_update.is_some()
-            || self.spreadsheet_exchange.is_some()
             || self.wbs_dialog.is_some()
-            || self.template_dialog.is_some()
-            || self.plan_comparison.is_some()
             || self.visit_summary.is_some()
-            || self.external_link_review.is_some()
             || self.comment.is_some()
             || self.categories.is_some()
             || self.colour.is_some()
@@ -1525,17 +1633,12 @@ impl App {
                 .dialog
                 .as_ref()
                 .is_some_and(resources::ResourceDialog::blocks_shared_refresh)
-            || self.report.is_some()
             || self.calendar_view.has_dialog()
             || self.network.dialog_open()
-            || self
-                .recovery
-                .as_ref()
-                .is_some_and(recovery::Recovery::showing)
     }
 
     fn keyboard(&mut self, ctx: &Context, frame: Option<&eframe::Frame>, practice: bool) {
-        if self.updates.is_open()
+        if self.updates_open()
             || self.plan_modal_open()
             || ctx.embed_viewports() && self.task_information.is_some()
         {
@@ -1778,6 +1881,7 @@ impl App {
         }
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     fn toolbar(&mut self, ctx: &Context, frame: Option<&eframe::Frame>) {
         let title = self.window_caption(false);
         titlebar::show(ctx, &title, &self.updates.clone(), |ui| {
@@ -1988,13 +2092,16 @@ impl App {
         {
             self.open_categories();
         }
+        #[cfg(not(target_arch = "wasm32"))]
         menu::divider(ui);
+        #[cfg(not(target_arch = "wasm32"))]
         if menu::item(ui, "Check for updates…").clicked() {
             ui.close();
             self.updates.check_now(ctx);
         }
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     fn file_exchange_menus(
         &mut self,
         ui: &mut egui::Ui,
@@ -2499,6 +2606,7 @@ impl App {
         true
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     fn window_caption(&self, native: bool) -> String {
         let local_master = self.master.as_ref().filter(|_| self.master_visible);
         let name = self
@@ -2521,6 +2629,7 @@ impl App {
         title
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     fn update_window_title(&mut self, ctx: &Context) {
         let title = if let Some(tour) = &self.walkthrough {
             tour.editor.window_caption(true)
@@ -2572,6 +2681,7 @@ impl App {
                             Some(dialogs::TaskDraft::on_network(Some(position), milestone));
                     }
                     Some(network::ToolAction::ImportTemplates) => {
+                        #[cfg(not(target_arch = "wasm32"))]
                         if let Some(path) = file_dialog(None)
                             .add_filter("Project files", &[NATIVE_EXTENSION, "xml"])
                             .pick_file()
@@ -2581,11 +2691,13 @@ impl App {
                     }
                     None => {}
                 }
+                #[cfg(not(target_arch = "wasm32"))]
                 self.network_pdf_tools(ui);
             }
         }
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     fn import_network_templates(&mut self, path: &Path) {
         let source = if path
             .extension()
@@ -2615,6 +2727,7 @@ impl App {
         }
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     fn network_pdf_tools(&mut self, ui: &mut egui::Ui) {
         use jacaplan_formats::reports::save_network_pdf;
         use network::PrintAction;
@@ -2796,8 +2909,9 @@ impl App {
                         ui.close();
                         self.open_earned_value();
                     }
-                    if menu::item_with(ui, "Schedule risk", can_open_schedule_risk, None, false)
-                        .clicked()
+                    if !cfg!(target_arch = "wasm32")
+                        && menu::item_with(ui, "Schedule risk", can_open_schedule_risk, None, false)
+                            .clicked()
                         && self.finish_edit()
                     {
                         ui.close();
@@ -2886,6 +3000,7 @@ impl App {
     }
 
     fn workspace_activity(&self, ctx: &Context) -> PresenceActivity {
+        #[cfg(not(target_arch = "wasm32"))]
         if let Some(master) = &self.shared_master {
             return master.plan_activity();
         }
@@ -3087,6 +3202,7 @@ impl App {
         })
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     fn open_workspace(
         &mut self,
         ctx: &Context,
@@ -3267,6 +3383,7 @@ impl App {
                     if !permissions_changed && let Some(forecast) = &mut self.finish_forecast {
                         forecast.refresh(self.session.plan(), &session);
                     }
+                    #[cfg(not(target_arch = "wasm32"))]
                     if !permissions_changed && let Some(timesheet) = &mut self.timesheet {
                         timesheet.refresh(&session);
                     }
@@ -3366,6 +3483,16 @@ impl App {
     }
 
     fn clear_document_drafts(&mut self) {
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            self.gantt_print = None;
+            self.external_link_review = None;
+            self.report = None;
+            self.plan_comparison = None;
+            self.spreadsheet_exchange = None;
+            self.template_dialog = None;
+            self.timesheet = None;
+        }
         self.comment = None;
         self.categories = None;
         self.colour = None;
@@ -3380,26 +3507,19 @@ impl App {
         self.procurement_view.reset_document();
         self.settings = None;
         self.schedule_risk = None;
-        self.report = None;
         self.task_draft = None;
         self.task_splits = None;
         self.recurring_task = None;
-        self.timesheet = None;
         self.progress_update = None;
         self.move_project = None;
         self.sheet_date_prompt = None;
-        self.gantt_print = None;
         self.resource_replacement = None;
         self.xml_export_review = None;
-        self.spreadsheet_exchange = None;
         self.prepared_plan = None;
         self.wbs_dialog = None;
-        self.template_dialog = None;
-        self.plan_comparison = None;
         // A document switch or a permission change invalidates old comparisons.
         self.earlier_visits.clear();
         self.visit_summary = None;
-        self.external_link_review = None;
         self.custom_fields = None;
         self.column_presets = None;
         self.baseline_tasks = None;
@@ -3548,6 +3668,7 @@ impl App {
         }
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     fn draw(&mut self, ctx: &Context, frame: Option<&eframe::Frame>) {
         self.draw_editor(ctx, frame);
         if self.walkthrough.is_some() {
@@ -3568,6 +3689,7 @@ impl App {
         }
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     fn draw_editor(&mut self, ctx: &Context, frame: Option<&eframe::Frame>) {
         #[cfg(target_os = "macos")]
         if macos_quit::take_request() {
@@ -3691,7 +3813,7 @@ impl App {
     }
 
     fn planner_keyboard(&mut self, ctx: &Context, frame: Option<&eframe::Frame>, practice: bool) {
-        if !self.offer_walkthrough && !self.shared_projects.is_open() && self.help.is_none() {
+        if !self.offer_walkthrough && !self.shared_projects_open() && self.help.is_none() {
             self.refresh_gantt_usage_focus(ctx);
             self.keyboard(ctx, frame, practice);
         }
@@ -3774,26 +3896,35 @@ impl App {
                     }
                 }
             });
+        #[cfg(not(target_arch = "wasm32"))]
         self.xml_import_dialog(ctx);
+        #[cfg(not(target_arch = "wasm32"))]
         self.xml_export_dialog(ctx, frame);
         self.show_progress_update(ctx);
         self.show_move_project(ctx);
         self.show_sheet_date_prompt(ctx);
+        #[cfg(not(target_arch = "wasm32"))]
         self.show_gantt_print(ctx, frame);
         self.show_resource_replacement(ctx);
+        #[cfg(not(target_arch = "wasm32"))]
         self.show_spreadsheet_exchange(ctx, frame);
         self.show_wbs_dialog(ctx);
+        #[cfg(not(target_arch = "wasm32"))]
         self.show_project_templates(ctx, frame);
+        #[cfg(not(target_arch = "wasm32"))]
         self.show_plan_comparison(ctx, frame);
         self.show_visit_summary(ctx);
+        #[cfg(not(target_arch = "wasm32"))]
         self.show_external_links(ctx, frame);
         self.dialogs(ctx, frame);
+        #[cfg(not(target_arch = "wasm32"))]
         self.show_updates(ctx);
         self.show_task_information(ctx);
         self.timeline_dialog(ctx);
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 impl eframe::App for App {
     fn raw_input_hook(&mut self, ctx: &Context, input: &mut egui::RawInput) {
         if let Some(bridge) = &mut self.live_desktop {
@@ -3960,6 +4091,7 @@ fn presence_column_name(plan: &Plan, column: PresenceTaskColumn) -> &str {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn file_dialog(frame: Option<&eframe::Frame>) -> rfd::FileDialog {
     let dialog = rfd::FileDialog::new();
     match frame {

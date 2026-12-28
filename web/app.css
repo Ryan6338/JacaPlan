@@ -1,0 +1,32 @@
+body {
+    margin: 0;
+    background: #fbfaff;
+    color: #292338;
+    font: 16px system-ui, sans-serif;
+}
+canvas {
+    display: block;
+    width: 100vw;
+    height: 100dvh;
+    touch-action: none;
+}
+main {
+    position: fixed;
+    inset: 0;
+    align-content: center;
+    text-align: center;
+    padding: 24px;
+    background: inherit;
+}
+h1 {
+    margin: 12px 0 0;
+    letter-spacing: -0.04em;
+}
+p {
+    margin: 8px auto;
+    max-width: 32em;
+    line-height: 1.5;
+}
+@media (prefers-color-scheme: dark) {
+    body { background: #1e1a29; color: #eee9fb; }
+}

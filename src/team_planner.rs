@@ -324,8 +324,9 @@ impl App {
             && self.pending.is_none()
             && self.task_information.is_none()
             && self.custom_fields.is_none()
-            && self.resource_view.dialog.is_none()
-            && self.report.is_none();
+            && self.resource_view.dialog.is_none();
+        #[cfg(not(target_arch = "wasm32"))]
+        let editing = editing && self.report.is_none();
         let access = self.project_access();
         let edit_tasks = editing && access.tasks.edit;
         let edit_resources = editing && access.resources.edit;

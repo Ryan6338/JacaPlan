@@ -1816,6 +1816,7 @@ impl App {
         ));
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     pub(super) fn open_gantt_print(&mut self) {
         use jacaplan_formats::reports::{GanttPrintColumn, GanttPrintRow};
         let plan = self.session.plan();

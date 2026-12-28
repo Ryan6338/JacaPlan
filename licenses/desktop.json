@@ -2069,6 +2069,20 @@
       ]
     },
     {
+      "name": "js-sys 0.3.107",
+      "license": "MIT OR Apache-2.0",
+      "files": [
+        [
+          "LICENSE-APACHE",
+          5
+        ],
+        [
+          "LICENSE-MIT",
+          37
+        ]
+      ]
+    },
+    {
       "name": "libc 0.2.191",
       "license": "MIT OR Apache-2.0",
       "files": [
@@ -3229,6 +3243,16 @@
       ]
     },
     {
+      "name": "slotmap 1.1.1",
+      "license": "Zlib",
+      "files": [
+        [
+          "LICENSE",
+          168
+        ]
+      ]
+    },
+    {
       "name": "smallvec 1.16.6",
       "license": "MIT OR Apache-2.0",
       "files": [
@@ -3238,7 +3262,7 @@
         ],
         [
           "LICENSE-MIT",
-          168
+          169
         ]
       ]
     },
@@ -3268,7 +3292,7 @@
       "files": [
         [
           "LICENSE",
-          169
+          170
         ]
       ]
     },
@@ -3310,7 +3334,7 @@
         ],
         [
           "LICENSE-MIT",
-          170
+          171
         ]
       ]
     },
@@ -3324,7 +3348,7 @@
         ],
         [
           "LICENSE-MIT",
-          171
+          172
         ]
       ]
     },
@@ -3334,7 +3358,7 @@
       "files": [
         [
           "LICENSE",
-          172
+          173
         ]
       ]
     },
@@ -3372,7 +3396,7 @@
         ],
         [
           "LICENSE-MIT",
-          173
+          174
         ]
       ]
     },
@@ -3410,7 +3434,7 @@
       "files": [
         [
           "LICENSE",
-          174
+          175
         ]
       ]
     },
@@ -3430,7 +3454,7 @@
       "files": [
         [
           "LICENSE",
-          175
+          176
         ]
       ]
     },
@@ -3440,11 +3464,11 @@
       "files": [
         [
           "LICENSE-APACHE",
-          176
+          177
         ],
         [
           "LICENSE-MIT",
-          177
+          178
         ]
       ]
     },
@@ -3454,7 +3478,7 @@
       "files": [
         [
           "LICENSE",
-          178
+          179
         ]
       ]
     },
@@ -3464,7 +3488,7 @@
       "files": [
         [
           "LICENSE",
-          179
+          180
         ]
       ]
     },
@@ -3474,7 +3498,7 @@
       "files": [
         [
           "LICENSE",
-          178
+          179
         ]
       ]
     },
@@ -3484,7 +3508,7 @@
       "files": [
         [
           "LICENSE",
-          178
+          179
         ]
       ]
     },
@@ -3494,7 +3518,7 @@
       "files": [
         [
           "LICENSE",
-          180
+          181
         ]
       ]
     },
@@ -3504,11 +3528,11 @@
       "files": [
         [
           "LICENSE",
-          180
+          181
         ],
         [
           "src/spin/LICENSE",
-          181
+          182
         ]
       ]
     },
@@ -3518,7 +3542,7 @@
       "files": [
         [
           "LICENSE",
-          182
+          183
         ]
       ]
     },
@@ -3532,7 +3556,7 @@
         ],
         [
           "LICENSE-MIT",
-          183
+          184
         ]
       ]
     },
@@ -3556,15 +3580,15 @@
       "files": [
         [
           "LICENSE",
-          184
-        ],
-        [
-          "LICENSE-APACHE",
           185
         ],
         [
-          "LICENSE-MIT",
+          "LICENSE-APACHE",
           186
+        ],
+        [
+          "LICENSE-MIT",
+          187
         ]
       ]
     },
@@ -3588,7 +3612,7 @@
       "files": [
         [
           "COPYRIGHT",
-          187
+          188
         ],
         [
           "LICENSE-APACHE",
@@ -3596,7 +3620,7 @@
         ],
         [
           "LICENSE-MIT",
-          188
+          189
         ]
       ]
     },
@@ -3610,7 +3634,7 @@
         ],
         [
           "LICENSE-MIT",
-          189
+          190
         ]
       ]
     },
@@ -3624,7 +3648,7 @@
         ],
         [
           "LICENSE-MIT",
-          189
+          190
         ]
       ]
     },
@@ -3642,7 +3666,7 @@
         ],
         [
           "LICENSE-UNICODE",
-          190
+          191
         ]
       ]
     },
@@ -3652,7 +3676,7 @@
       "files": [
         [
           "COPYRIGHT",
-          191
+          192
         ],
         [
           "LICENSE-APACHE",
@@ -3660,11 +3684,11 @@
         ],
         [
           "LICENSE-MIT",
-          188
+          189
         ],
         [
           "LICENSE-UNICODE",
-          192
+          193
         ]
       ]
     },
@@ -3674,11 +3698,11 @@
       "files": [
         [
           "LICENSE-APACHE",
-          193
+          194
         ],
         [
           "LICENSE-MIT",
-          194
+          195
         ]
       ]
     },
@@ -3688,7 +3712,7 @@
       "files": [
         [
           "COPYRIGHT",
-          191
+          192
         ],
         [
           "LICENSE-APACHE",
@@ -3696,7 +3720,7 @@
         ],
         [
           "LICENSE-MIT",
-          188
+          189
         ]
       ]
     },
@@ -3706,7 +3730,7 @@
       "files": [
         [
           "LICENSE.txt",
-          195
+          196
         ]
       ]
     },
@@ -3730,7 +3754,7 @@
       "files": [
         [
           "LICENSE",
-          196
+          197
         ]
       ]
     },
@@ -3740,7 +3764,7 @@
       "files": [
         [
           "COPYRIGHT",
-          197
+          198
         ],
         [
           "LICENSE-APACHE",
@@ -3758,7 +3782,7 @@
       "files": [
         [
           "COPYRIGHT",
-          198
+          199
         ],
         [
           "LICENSE-APACHE",
@@ -3780,7 +3804,7 @@
         ],
         [
           "LICENSE-MIT",
-          199
+          200
         ]
       ]
     },
@@ -3790,7 +3814,49 @@
       "files": [
         [
           "LICENSE",
-          200
+          201
+        ]
+      ]
+    },
+    {
+      "name": "wasm-bindgen 0.2.130",
+      "license": "MIT OR Apache-2.0",
+      "files": [
+        [
+          "LICENSE-APACHE",
+          5
+        ],
+        [
+          "LICENSE-MIT",
+          37
+        ]
+      ]
+    },
+    {
+      "name": "wasm-bindgen-futures 0.4.80",
+      "license": "MIT OR Apache-2.0",
+      "files": [
+        [
+          "LICENSE-APACHE",
+          5
+        ],
+        [
+          "LICENSE-MIT",
+          37
+        ]
+      ]
+    },
+    {
+      "name": "wasm-bindgen-shared 0.2.130",
+      "license": "MIT OR Apache-2.0",
+      "files": [
+        [
+          "LICENSE-APACHE",
+          5
+        ],
+        [
+          "LICENSE-MIT",
+          37
         ]
       ]
     },
@@ -3800,7 +3866,7 @@
       "files": [
         [
           "LICENSE.txt",
-          201
+          202
         ]
       ]
     },
@@ -3810,11 +3876,11 @@
       "files": [
         [
           "LICENSE.txt",
-          201
+          202
         ],
         [
           "wayland.xml",
-          202
+          203
         ]
       ]
     },
@@ -3834,7 +3900,7 @@
       "files": [
         [
           "LICENSE.txt",
-          201
+          202
         ]
       ]
     },
@@ -3844,227 +3910,227 @@
       "files": [
         [
           "LICENSE.txt",
-          201
+          202
         ],
         [
           "protocols/COPYING",
-          203
-        ],
-        [
-          "protocols/stable/linux-dmabuf/linux-dmabuf-v1.xml",
           204
         ],
         [
-          "protocols/stable/presentation-time/presentation-time.xml",
+          "protocols/stable/linux-dmabuf/linux-dmabuf-v1.xml",
           205
         ],
         [
-          "protocols/stable/tablet/tablet-v2.xml",
+          "protocols/stable/presentation-time/presentation-time.xml",
           206
         ],
         [
-          "protocols/stable/viewporter/viewporter.xml",
+          "protocols/stable/tablet/tablet-v2.xml",
           207
         ],
         [
-          "protocols/stable/xdg-shell/xdg-shell.xml",
+          "protocols/stable/viewporter/viewporter.xml",
           208
         ],
         [
-          "protocols/staging/alpha-modifier/alpha-modifier-v1.xml",
+          "protocols/stable/xdg-shell/xdg-shell.xml",
           209
         ],
         [
-          "protocols/staging/color-management/color-management-v1.xml",
+          "protocols/staging/alpha-modifier/alpha-modifier-v1.xml",
           210
         ],
         [
-          "protocols/staging/color-representation/color-representation-v1.xml",
+          "protocols/staging/color-management/color-management-v1.xml",
           211
         ],
         [
-          "protocols/staging/commit-timing/commit-timing-v1.xml",
+          "protocols/staging/color-representation/color-representation-v1.xml",
           212
         ],
         [
-          "protocols/staging/content-type/content-type-v1.xml",
+          "protocols/staging/commit-timing/commit-timing-v1.xml",
           213
         ],
         [
-          "protocols/staging/cursor-shape/cursor-shape-v1.xml",
+          "protocols/staging/content-type/content-type-v1.xml",
           214
         ],
         [
-          "protocols/staging/drm-lease/drm-lease-v1.xml",
+          "protocols/staging/cursor-shape/cursor-shape-v1.xml",
           215
         ],
         [
-          "protocols/staging/ext-background-effect/ext-background-effect-v1.xml",
+          "protocols/staging/drm-lease/drm-lease-v1.xml",
           216
         ],
         [
-          "protocols/staging/ext-data-control/ext-data-control-v1.xml",
+          "protocols/staging/ext-background-effect/ext-background-effect-v1.xml",
           217
         ],
         [
-          "protocols/staging/ext-foreign-toplevel-list/ext-foreign-toplevel-list-v1.xml",
+          "protocols/staging/ext-data-control/ext-data-control-v1.xml",
           218
         ],
         [
-          "protocols/staging/ext-idle-notify/ext-idle-notify-v1.xml",
+          "protocols/staging/ext-foreign-toplevel-list/ext-foreign-toplevel-list-v1.xml",
           219
         ],
         [
-          "protocols/staging/ext-image-capture-source/ext-image-capture-source-v1.xml",
+          "protocols/staging/ext-idle-notify/ext-idle-notify-v1.xml",
           220
         ],
         [
-          "protocols/staging/ext-image-copy-capture/ext-image-copy-capture-v1.xml",
+          "protocols/staging/ext-image-capture-source/ext-image-capture-source-v1.xml",
           221
         ],
         [
-          "protocols/staging/ext-session-lock/ext-session-lock-v1.xml",
+          "protocols/staging/ext-image-copy-capture/ext-image-copy-capture-v1.xml",
           222
         ],
         [
-          "protocols/staging/ext-transient-seat/ext-transient-seat-v1.xml",
+          "protocols/staging/ext-session-lock/ext-session-lock-v1.xml",
           223
         ],
         [
-          "protocols/staging/ext-workspace/ext-workspace-v1.xml",
+          "protocols/staging/ext-transient-seat/ext-transient-seat-v1.xml",
           224
         ],
         [
-          "protocols/staging/fifo/fifo-v1.xml",
-          212
-        ],
-        [
-          "protocols/staging/fractional-scale/fractional-scale-v1.xml",
+          "protocols/staging/ext-workspace/ext-workspace-v1.xml",
           225
         ],
         [
-          "protocols/staging/linux-drm-syncobj/linux-drm-syncobj-v1.xml",
+          "protocols/staging/fifo/fifo-v1.xml",
+          213
+        ],
+        [
+          "protocols/staging/fractional-scale/fractional-scale-v1.xml",
           226
         ],
         [
-          "protocols/staging/pointer-warp/pointer-warp-v1.xml",
+          "protocols/staging/linux-drm-syncobj/linux-drm-syncobj-v1.xml",
           227
         ],
         [
-          "protocols/staging/security-context/security-context-v1.xml",
+          "protocols/staging/pointer-warp/pointer-warp-v1.xml",
           228
         ],
         [
-          "protocols/staging/single-pixel-buffer/single-pixel-buffer-v1.xml",
+          "protocols/staging/security-context/security-context-v1.xml",
           229
         ],
         [
-          "protocols/staging/tearing-control/tearing-control-v1.xml",
+          "protocols/staging/single-pixel-buffer/single-pixel-buffer-v1.xml",
           230
         ],
         [
-          "protocols/staging/xdg-activation/xdg-activation-v1.xml",
+          "protocols/staging/tearing-control/tearing-control-v1.xml",
           231
         ],
         [
-          "protocols/staging/xdg-dialog/xdg-dialog-v1.xml",
+          "protocols/staging/xdg-activation/xdg-activation-v1.xml",
           232
         ],
         [
-          "protocols/staging/xdg-session-management/xdg-session-management-v1.xml",
+          "protocols/staging/xdg-dialog/xdg-dialog-v1.xml",
           233
         ],
         [
-          "protocols/staging/xdg-system-bell/xdg-system-bell-v1.xml",
+          "protocols/staging/xdg-session-management/xdg-session-management-v1.xml",
           234
         ],
         [
-          "protocols/staging/xdg-toplevel-drag/xdg-toplevel-drag-v1.xml",
+          "protocols/staging/xdg-system-bell/xdg-system-bell-v1.xml",
           235
         ],
         [
-          "protocols/staging/xdg-toplevel-icon/xdg-toplevel-icon-v1.xml",
+          "protocols/staging/xdg-toplevel-drag/xdg-toplevel-drag-v1.xml",
           236
         ],
         [
-          "protocols/staging/xdg-toplevel-tag/xdg-toplevel-tag-v1.xml",
+          "protocols/staging/xdg-toplevel-icon/xdg-toplevel-icon-v1.xml",
           237
         ],
         [
-          "protocols/staging/xwayland-shell/xwayland-shell-v1.xml",
+          "protocols/staging/xdg-toplevel-tag/xdg-toplevel-tag-v1.xml",
           238
         ],
         [
-          "protocols/unstable/fullscreen-shell/fullscreen-shell-unstable-v1.xml",
+          "protocols/staging/xwayland-shell/xwayland-shell-v1.xml",
           239
         ],
         [
-          "protocols/unstable/idle-inhibit/idle-inhibit-unstable-v1.xml",
+          "protocols/unstable/fullscreen-shell/fullscreen-shell-unstable-v1.xml",
           240
         ],
         [
-          "protocols/unstable/input-method/input-method-unstable-v1.xml",
+          "protocols/unstable/idle-inhibit/idle-inhibit-unstable-v1.xml",
           241
         ],
         [
-          "protocols/unstable/input-timestamps/input-timestamps-unstable-v1.xml",
+          "protocols/unstable/input-method/input-method-unstable-v1.xml",
           242
         ],
         [
-          "protocols/unstable/keyboard-shortcuts-inhibit/keyboard-shortcuts-inhibit-unstable-v1.xml",
+          "protocols/unstable/input-timestamps/input-timestamps-unstable-v1.xml",
           243
         ],
         [
-          "protocols/unstable/linux-explicit-synchronization/linux-explicit-synchronization-unstable-v1.xml",
+          "protocols/unstable/keyboard-shortcuts-inhibit/keyboard-shortcuts-inhibit-unstable-v1.xml",
           244
         ],
         [
-          "protocols/unstable/pointer-constraints/pointer-constraints-unstable-v1.xml",
+          "protocols/unstable/linux-explicit-synchronization/linux-explicit-synchronization-unstable-v1.xml",
           245
         ],
         [
-          "protocols/unstable/pointer-gestures/pointer-gestures-unstable-v1.xml",
+          "protocols/unstable/pointer-constraints/pointer-constraints-unstable-v1.xml",
           246
         ],
         [
-          "protocols/unstable/primary-selection/primary-selection-unstable-v1.xml",
+          "protocols/unstable/pointer-gestures/pointer-gestures-unstable-v1.xml",
           247
         ],
         [
-          "protocols/unstable/relative-pointer/relative-pointer-unstable-v1.xml",
-          245
-        ],
-        [
-          "protocols/unstable/tablet/tablet-unstable-v1.xml",
+          "protocols/unstable/primary-selection/primary-selection-unstable-v1.xml",
           248
         ],
         [
-          "protocols/unstable/text-input/text-input-unstable-v1.xml",
-          241
+          "protocols/unstable/relative-pointer/relative-pointer-unstable-v1.xml",
+          246
         ],
         [
-          "protocols/unstable/text-input/text-input-unstable-v3.xml",
+          "protocols/unstable/tablet/tablet-unstable-v1.xml",
           249
         ],
         [
-          "protocols/unstable/xdg-decoration/xdg-decoration-unstable-v1.xml",
+          "protocols/unstable/text-input/text-input-unstable-v1.xml",
+          242
+        ],
+        [
+          "protocols/unstable/text-input/text-input-unstable-v3.xml",
           250
         ],
         [
-          "protocols/unstable/xdg-foreign/xdg-foreign-unstable-v1.xml",
+          "protocols/unstable/xdg-decoration/xdg-decoration-unstable-v1.xml",
           251
+        ],
+        [
+          "protocols/unstable/xdg-foreign/xdg-foreign-unstable-v1.xml",
+          252
         ],
         [
           "protocols/unstable/xdg-foreign/xdg-foreign-unstable-v2.xml",
-          251
+          252
         ],
         [
           "protocols/unstable/xdg-output/xdg-output-unstable-v1.xml",
-          243
+          244
         ],
         [
           "protocols/unstable/xwayland-keyboard-grab/xwayland-keyboard-grab-unstable-v1.xml",
-          243
+          244
         ]
       ]
     },
@@ -4074,15 +4140,15 @@
       "files": [
         [
           "LICENSE.txt",
-          201
+          202
         ],
         [
           "protocols/xx-input-method/xx-input-method-v2.xml",
-          252
+          253
         ],
         [
           "protocols/xx-session-management/xx-session-management-v1.xml",
-          233
+          234
         ]
       ]
     },
@@ -4092,23 +4158,23 @@
       "files": [
         [
           "LICENSE.txt",
-          201
+          202
         ],
         [
           "protocols/gtk-primary-selection.xml",
-          247
+          248
         ],
         [
           "protocols/input-method-unstable-v2.xml",
-          253
-        ],
-        [
-          "protocols/server-decoration.xml",
           254
         ],
         [
-          "protocols/virtual-keyboard-unstable-v1.xml",
+          "protocols/server-decoration.xml",
           255
+        ],
+        [
+          "protocols/virtual-keyboard-unstable-v1.xml",
+          256
         ]
       ]
     },
@@ -4118,127 +4184,127 @@
       "files": [
         [
           "LICENSE.txt",
-          201
+          202
         ],
         [
           "plasma-wayland-protocols/src/protocols/appmenu.xml",
-          256
+          257
         ],
         [
           "plasma-wayland-protocols/src/protocols/blur.xml",
-          257
-        ],
-        [
-          "plasma-wayland-protocols/src/protocols/contrast.xml",
-          257
-        ],
-        [
-          "plasma-wayland-protocols/src/protocols/dpms.xml",
-          254
-        ],
-        [
-          "plasma-wayland-protocols/src/protocols/fake-input.xml",
-          254
-        ],
-        [
-          "plasma-wayland-protocols/src/protocols/idle.xml",
-          254
-        ],
-        [
-          "plasma-wayland-protocols/src/protocols/kde-external-brightness-v1.xml",
           258
         ],
         [
-          "plasma-wayland-protocols/src/protocols/kde-lockscreen-overlay-v1.xml",
+          "plasma-wayland-protocols/src/protocols/contrast.xml",
+          258
+        ],
+        [
+          "plasma-wayland-protocols/src/protocols/dpms.xml",
+          255
+        ],
+        [
+          "plasma-wayland-protocols/src/protocols/fake-input.xml",
+          255
+        ],
+        [
+          "plasma-wayland-protocols/src/protocols/idle.xml",
+          255
+        ],
+        [
+          "plasma-wayland-protocols/src/protocols/kde-external-brightness-v1.xml",
           259
         ],
         [
-          "plasma-wayland-protocols/src/protocols/kde-output-device-v2.xml",
+          "plasma-wayland-protocols/src/protocols/kde-lockscreen-overlay-v1.xml",
           260
         ],
         [
-          "plasma-wayland-protocols/src/protocols/kde-output-management-v2.xml",
+          "plasma-wayland-protocols/src/protocols/kde-output-device-v2.xml",
           261
         ],
         [
-          "plasma-wayland-protocols/src/protocols/kde-output-order-v1.xml",
+          "plasma-wayland-protocols/src/protocols/kde-output-management-v2.xml",
           262
         ],
         [
-          "plasma-wayland-protocols/src/protocols/kde-primary-output-v1.xml",
+          "plasma-wayland-protocols/src/protocols/kde-output-order-v1.xml",
           263
         ],
         [
-          "plasma-wayland-protocols/src/protocols/kde-screen-edge-v1.xml",
+          "plasma-wayland-protocols/src/protocols/kde-primary-output-v1.xml",
           264
         ],
         [
-          "plasma-wayland-protocols/src/protocols/keystate.xml",
+          "plasma-wayland-protocols/src/protocols/kde-screen-edge-v1.xml",
           265
         ],
         [
-          "plasma-wayland-protocols/src/protocols/org-kde-plasma-virtual-desktop.xml",
+          "plasma-wayland-protocols/src/protocols/keystate.xml",
           266
         ],
         [
-          "plasma-wayland-protocols/src/protocols/output-management.xml",
+          "plasma-wayland-protocols/src/protocols/org-kde-plasma-virtual-desktop.xml",
           267
+        ],
+        [
+          "plasma-wayland-protocols/src/protocols/output-management.xml",
+          268
         ],
         [
           "plasma-wayland-protocols/src/protocols/outputdevice.xml",
-          267
+          268
         ],
         [
           "plasma-wayland-protocols/src/protocols/plasma-shell.xml",
-          268
-        ],
-        [
-          "plasma-wayland-protocols/src/protocols/plasma-window-management.xml",
-          268
-        ],
-        [
-          "plasma-wayland-protocols/src/protocols/remote-access.xml",
           269
         ],
         [
-          "plasma-wayland-protocols/src/protocols/server-decoration-palette.xml",
-          256
+          "plasma-wayland-protocols/src/protocols/plasma-window-management.xml",
+          269
         ],
         [
-          "plasma-wayland-protocols/src/protocols/server-decoration.xml",
-          254
-        ],
-        [
-          "plasma-wayland-protocols/src/protocols/shadow.xml",
-          254
-        ],
-        [
-          "plasma-wayland-protocols/src/protocols/slide.xml",
-          257
-        ],
-        [
-          "plasma-wayland-protocols/src/protocols/surface-extension.xml",
+          "plasma-wayland-protocols/src/protocols/remote-access.xml",
           270
         ],
         [
-          "plasma-wayland-protocols/src/protocols/text-input-unstable-v2.xml",
+          "plasma-wayland-protocols/src/protocols/server-decoration-palette.xml",
+          257
+        ],
+        [
+          "plasma-wayland-protocols/src/protocols/server-decoration.xml",
+          255
+        ],
+        [
+          "plasma-wayland-protocols/src/protocols/shadow.xml",
+          255
+        ],
+        [
+          "plasma-wayland-protocols/src/protocols/slide.xml",
+          258
+        ],
+        [
+          "plasma-wayland-protocols/src/protocols/surface-extension.xml",
           271
         ],
         [
-          "plasma-wayland-protocols/src/protocols/text-input.xml",
+          "plasma-wayland-protocols/src/protocols/text-input-unstable-v2.xml",
           272
         ],
         [
-          "plasma-wayland-protocols/src/protocols/wayland-eglstream-controller.xml",
+          "plasma-wayland-protocols/src/protocols/text-input.xml",
           273
         ],
         [
-          "plasma-wayland-protocols/src/protocols/zkde-screencast-unstable-v1.xml",
+          "plasma-wayland-protocols/src/protocols/wayland-eglstream-controller.xml",
           274
         ],
         [
-          "plasma-wayland-protocols/LICENSES/BSD-3-Clause.txt",
+          "plasma-wayland-protocols/src/protocols/zkde-screencast-unstable-v1.xml",
           275
+        ],
+        [
+          "plasma-wayland-protocols/LICENSES/BSD-3-Clause.txt",
+          276
         ],
         [
           "plasma-wayland-protocols/LICENSES/CC0-1.0.txt",
@@ -4246,15 +4312,15 @@
         ],
         [
           "plasma-wayland-protocols/LICENSES/LGPL-2.1-or-later.txt",
-          276
-        ],
-        [
-          "plasma-wayland-protocols/LICENSES/MIT-CMU.txt",
           277
         ],
         [
-          "plasma-wayland-protocols/LICENSES/MIT.txt",
+          "plasma-wayland-protocols/LICENSES/MIT-CMU.txt",
           278
+        ],
+        [
+          "plasma-wayland-protocols/LICENSES/MIT.txt",
+          279
         ]
       ]
     },
@@ -4264,47 +4330,47 @@
       "files": [
         [
           "LICENSE.txt",
-          201
+          202
         ],
         [
           "wlr-protocols/unstable/wlr-data-control-unstable-v1.xml",
-          279
-        ],
-        [
-          "wlr-protocols/unstable/wlr-export-dmabuf-unstable-v1.xml",
           280
         ],
         [
-          "wlr-protocols/unstable/wlr-foreign-toplevel-management-unstable-v1.xml",
+          "wlr-protocols/unstable/wlr-export-dmabuf-unstable-v1.xml",
           281
         ],
         [
-          "wlr-protocols/unstable/wlr-gamma-control-unstable-v1.xml",
+          "wlr-protocols/unstable/wlr-foreign-toplevel-management-unstable-v1.xml",
           282
         ],
         [
-          "wlr-protocols/unstable/wlr-input-inhibitor-unstable-v1.xml",
+          "wlr-protocols/unstable/wlr-gamma-control-unstable-v1.xml",
           283
         ],
         [
-          "wlr-protocols/unstable/wlr-layer-shell-unstable-v1.xml",
+          "wlr-protocols/unstable/wlr-input-inhibitor-unstable-v1.xml",
           284
         ],
         [
-          "wlr-protocols/unstable/wlr-output-management-unstable-v1.xml",
+          "wlr-protocols/unstable/wlr-layer-shell-unstable-v1.xml",
           285
         ],
         [
-          "wlr-protocols/unstable/wlr-output-power-management-unstable-v1.xml",
+          "wlr-protocols/unstable/wlr-output-management-unstable-v1.xml",
           286
         ],
         [
-          "wlr-protocols/unstable/wlr-screencopy-unstable-v1.xml",
+          "wlr-protocols/unstable/wlr-output-power-management-unstable-v1.xml",
           287
         ],
         [
-          "wlr-protocols/unstable/wlr-virtual-pointer-unstable-v1.xml",
+          "wlr-protocols/unstable/wlr-screencopy-unstable-v1.xml",
           288
+        ],
+        [
+          "wlr-protocols/unstable/wlr-virtual-pointer-unstable-v1.xml",
+          289
         ]
       ]
     },
@@ -4314,7 +4380,21 @@
       "files": [
         [
           "LICENSE.txt",
-          201
+          202
+        ]
+      ]
+    },
+    {
+      "name": "web-sys 0.3.107",
+      "license": "MIT OR Apache-2.0",
+      "files": [
+        [
+          "LICENSE-APACHE",
+          5
+        ],
+        [
+          "LICENSE-MIT",
+          37
         ]
       ]
     },
@@ -4324,11 +4404,11 @@
       "files": [
         [
           "LICENSE-APACHE",
-          289
+          290
         ],
         [
           "LICENSE-MIT",
-          290
+          291
         ]
       ]
     },
@@ -4338,11 +4418,11 @@
       "files": [
         [
           "LICENSE-APACHE",
-          291
+          292
         ],
         [
           "LICENSE-MIT",
-          292
+          293
         ]
       ]
     },
@@ -4352,11 +4432,11 @@
       "files": [
         [
           "LICENSE",
-          293
+          294
         ],
         [
           "Trust data",
-          294
+          295
         ]
       ]
     },
@@ -4370,7 +4450,7 @@
         ],
         [
           "LICENSE-MIT",
-          295
+          296
         ]
       ]
     },
@@ -4384,7 +4464,7 @@
         ],
         [
           "LICENSE-MIT",
-          296
+          297
         ]
       ]
     },
@@ -4412,11 +4492,11 @@
       "files": [
         [
           "license-apache-2.0",
-          297
+          298
         ],
         [
           "license-mit",
-          298
+          299
         ]
       ]
     },
@@ -4426,11 +4506,11 @@
       "files": [
         [
           "license-apache-2.0",
-          297
+          298
         ],
         [
           "license-mit",
-          298
+          299
         ]
       ]
     },
@@ -4440,11 +4520,11 @@
       "files": [
         [
           "license-apache-2.0",
-          297
+          298
         ],
         [
           "license-mit",
-          298
+          299
         ]
       ]
     },
@@ -4454,11 +4534,11 @@
       "files": [
         [
           "license-apache-2.0",
-          297
+          298
         ],
         [
           "license-mit",
-          298
+          299
         ]
       ]
     },
@@ -4468,11 +4548,11 @@
       "files": [
         [
           "license-apache-2.0",
-          297
+          298
         ],
         [
           "license-mit",
-          298
+          299
         ]
       ]
     },
@@ -4482,11 +4562,11 @@
       "files": [
         [
           "license-apache-2.0",
-          297
+          298
         ],
         [
           "license-mit",
-          298
+          299
         ]
       ]
     },
@@ -4496,11 +4576,11 @@
       "files": [
         [
           "license-apache-2.0",
-          297
+          298
         ],
         [
           "license-mit",
-          298
+          299
         ]
       ]
     },
@@ -4510,11 +4590,11 @@
       "files": [
         [
           "license-apache-2.0",
-          297
+          298
         ],
         [
           "license-mit",
-          298
+          299
         ]
       ]
     },
@@ -4524,11 +4604,11 @@
       "files": [
         [
           "license-apache-2.0",
-          297
+          298
         ],
         [
           "license-mit",
-          298
+          299
         ]
       ]
     },
@@ -4538,11 +4618,11 @@
       "files": [
         [
           "license-apache-2.0",
-          297
+          298
         ],
         [
           "license-mit",
-          298
+          299
         ]
       ]
     },
@@ -4552,11 +4632,11 @@
       "files": [
         [
           "license-apache-2.0",
-          297
+          298
         ],
         [
           "license-mit",
-          298
+          299
         ]
       ]
     },
@@ -4566,11 +4646,11 @@
       "files": [
         [
           "license-apache-2.0",
-          297
+          298
         ],
         [
           "license-mit",
-          298
+          299
         ]
       ]
     },
@@ -4580,11 +4660,11 @@
       "files": [
         [
           "license-apache-2.0",
-          297
+          298
         ],
         [
           "license-mit",
-          298
+          299
         ]
       ]
     },
@@ -4594,11 +4674,11 @@
       "files": [
         [
           "license-apache-2.0",
-          297
+          298
         ],
         [
           "license-mit",
-          298
+          299
         ]
       ]
     },
@@ -4608,11 +4688,11 @@
       "files": [
         [
           "license-apache-2.0",
-          297
+          298
         ],
         [
           "license-mit",
-          298
+          299
         ]
       ]
     },
@@ -4622,11 +4702,11 @@
       "files": [
         [
           "license-apache-2.0",
-          297
+          298
         ],
         [
           "license-mit",
-          298
+          299
         ]
       ]
     },
@@ -4636,11 +4716,11 @@
       "files": [
         [
           "license-apache-2.0",
-          297
+          298
         ],
         [
           "license-mit",
-          298
+          299
         ]
       ]
     },
@@ -4660,7 +4740,7 @@
       "files": [
         [
           "LICENSE-MIT",
-          299
+          300
         ]
       ]
     },
@@ -4694,7 +4774,7 @@
         ],
         [
           "LICENSE-MIT",
-          300
+          301
         ]
       ]
     },
@@ -4708,7 +4788,7 @@
         ],
         [
           "LICENSE-MIT",
-          300
+          301
         ]
       ]
     },
@@ -4718,7 +4798,7 @@
       "files": [
         [
           "LICENSE",
-          301
+          302
         ]
       ]
     },
@@ -4728,7 +4808,7 @@
       "files": [
         [
           "LICENSE",
-          302
+          303
         ]
       ]
     },
@@ -4738,15 +4818,15 @@
       "files": [
         [
           "LICENSE-APACHE",
-          303
-        ],
-        [
-          "LICENSE-MIT",
           304
         ],
         [
-          "LICENSE-ZLIB",
+          "LICENSE-MIT",
           305
+        ],
+        [
+          "LICENSE-ZLIB",
+          306
         ]
       ]
     },
@@ -4766,7 +4846,7 @@
       "files": [
         [
           "LICENSE",
-          306
+          307
         ]
       ]
     },
@@ -4786,7 +4866,7 @@
       "files": [
         [
           "LICENSE",
-          306
+          307
         ]
       ]
     },
@@ -4796,7 +4876,7 @@
       "files": [
         [
           "LICENSE",
-          306
+          307
         ]
       ]
     },
@@ -4806,7 +4886,7 @@
       "files": [
         [
           "LICENSE",
-          307
+          308
         ]
       ]
     },
@@ -4816,15 +4896,15 @@
       "files": [
         [
           "LICENSE-APACHE",
-          308
-        ],
-        [
-          "LICENSE-BSD",
           309
         ],
         [
-          "LICENSE-MIT",
+          "LICENSE-BSD",
           310
+        ],
+        [
+          "LICENSE-MIT",
+          311
         ]
       ]
     },
@@ -4848,7 +4928,7 @@
         ],
         [
           "LICENSE-MIT",
-          311
+          312
         ]
       ]
     },
@@ -4878,7 +4958,7 @@
       "files": [
         [
           "LICENSE",
-          181
+          182
         ]
       ]
     },
@@ -4888,7 +4968,7 @@
       "files": [
         [
           "LICENSE",
-          312
+          313
         ]
       ]
     },
@@ -4908,7 +4988,7 @@
       "files": [
         [
           "COPYING",
-          313
+          314
         ]
       ]
     },
@@ -4922,11 +5002,11 @@
         ],
         [
           "LICENSE-MIT",
-          314
+          315
         ],
         [
           "LICENSE-ZLIB",
-          315
+          316
         ]
       ]
     },
@@ -4940,11 +5020,11 @@
         ],
         [
           "LICENSE-MIT",
-          314
+          315
         ],
         [
           "LICENSE-ZLIB",
-          315
+          316
         ]
       ]
     },
@@ -4954,7 +5034,7 @@
       "files": [
         [
           "LICENSE",
-          306
+          307
         ]
       ]
     },
@@ -5138,6 +5218,7 @@
     "Copyright (c) 2017 tokio-jsonrpc developers\n\nPermission is hereby granted, free of charge, to any\nperson obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the\nSoftware without restriction, including without\nlimitation the rights to use, copy, modify, merge,\npublish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software\nis furnished to do so, subject to the following\nconditions:\n\nThe above copyright notice and this permission notice\nshall be included in all copies or substantial portions\nof the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF\nANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED\nTO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT\nSHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR\nIN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\nDEALINGS IN THE SOFTWARE.",
     "MIT License\n\nCopyright (c) [2021] [Marvin Countryman]\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.",
     "Copyright (c) 2019 Carl Lerche\n\nPermission is hereby granted, free of charge, to any\nperson obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the\nSoftware without restriction, including without\nlimitation the rights to use, copy, modify, merge,\npublish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software\nis furnished to do so, subject to the following\nconditions:\n\nThe above copyright notice and this permission notice\nshall be included in all copies or substantial portions\nof the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF\nANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED\nTO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT\nSHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR\nIN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\nDEALINGS IN THE SOFTWARE.",
+    "Copyright (c) 2021 Orson Peters <orsonpeters@gmail.com>\n\nThis software is provided 'as-is', without any express or implied warranty. In\nno event will the authors be held liable for any damages arising from the use of\nthis software.\n\nPermission is granted to anyone to use this software for any purpose, including\ncommercial applications, and to alter it and redistribute it freely, subject to\nthe following restrictions:\n\n 1. The origin of this software must not be misrepresented; you must not claim\n    that you wrote the original software. If you use this software in a product,\n    an acknowledgment in the product documentation would be appreciated but is\n    not required.\n\n 2. Altered source versions must be plainly marked as such, and must not be\n    misrepresented as being the original software.\n\n 3. This notice may not be removed or altered from any source distribution.",
     "Copyright (c) 2018 The Servo Project Developers\n\nPermission is hereby granted, free of charge, to any\nperson obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the\nSoftware without restriction, including without\nlimitation the rights to use, copy, modify, merge,\npublish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software\nis furnished to do so, subject to the following\nconditions:\n\nThe above copyright notice and this permission notice\nshall be included in all copies or substantial portions\nof the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF\nANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED\nTO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT\nSHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR\nIN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\nDEALINGS IN THE SOFTWARE.",
     "Copyright (c) 2018 Lucas Timmins & Victor Berger\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in\nall copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN\nTHE SOFTWARE.",
     "Copyright (c) 2017 Robert Grosse\n\nPermission is hereby granted, free of charge, to any\nperson obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the\nSoftware without restriction, including without\nlimitation the rights to use, copy, modify, merge,\npublish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software\nis furnished to do so, subject to the following\nconditions:\n\nThe above copyright notice and this permission notice\nshall be included in all copies or substantial portions\nof the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF\nANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED\nTO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT\nSHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR\nIN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\nDEALINGS IN THE SOFTWARE.",

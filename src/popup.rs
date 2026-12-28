@@ -53,9 +53,9 @@ impl App {
             self.report_designer
                 .properties_open()
                 .then_some(REPORT_PROPERTIES)
-        } else if self.updates.is_open() {
+        } else if self.updates_open() {
             Some(UPDATES)
-        } else if self.shared_projects.is_open() {
+        } else if self.shared_projects_open() {
             Some(SHARED_PROJECTS)
         } else if self.task_information.is_some() && self.project_access().tasks.read {
             Some(TASK_INFORMATION)

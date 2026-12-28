@@ -362,31 +362,37 @@ impl Guide {
             ctx.request_repaint();
         }
 
-        titlebar::show(ctx, &app.session.plan().name, &app.updates, |ui| {
-            if menu::command(ui, "Exit walkthrough", true)
-                .on_hover_text("Discard the practice plan and return to your project")
-                .clicked()
-            {
-                self.exit = true;
-            }
-            let toggle = if self.hidden {
-                "Show guide"
-            } else {
-                "Hide guide"
-            };
-            if menu::command(ui, toggle, true).clicked() {
-                self.hidden = !self.hidden;
-            }
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                ui.weak(if ui.available_width() > 410.0 {
-                    "Practice edits are discarded on exit"
+        titlebar::show(
+            ctx,
+            &app.session.plan().name,
+            #[cfg(not(target_arch = "wasm32"))]
+            &app.updates,
+            |ui| {
+                if menu::command(ui, "Exit walkthrough", true)
+                    .on_hover_text("Discard the practice plan and return to your project")
+                    .clicked()
+                {
+                    self.exit = true;
+                }
+                let toggle = if self.hidden {
+                    "Show guide"
                 } else {
-                    "Discarded on exit"
-                });
-                ui.available_rect_before_wrap()
-            })
-            .inner
-        });
+                    "Hide guide"
+                };
+                if menu::command(ui, toggle, true).clicked() {
+                    self.hidden = !self.hidden;
+                }
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    ui.weak(if ui.available_width() > 410.0 {
+                        "Practice edits are discarded on exit"
+                    } else {
+                        "Discarded on exit"
+                    });
+                    ui.available_rect_before_wrap()
+                })
+                .inner
+            },
+        );
 
         if self.hidden {
             self.demo = None;

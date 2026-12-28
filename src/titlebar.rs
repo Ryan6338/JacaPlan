@@ -77,7 +77,7 @@ fn client_caption(ctx: &Context) -> bool {
 pub(super) fn show(
     ctx: &Context,
     title: &str,
-    updates: &crate::updates::Updates,
+    #[cfg(not(target_arch = "wasm32"))] updates: &crate::updates::Updates,
     toolbar: impl FnOnce(&mut Ui) -> Rect,
 ) {
     let mode = mode();
@@ -112,6 +112,7 @@ pub(super) fn show(
                     .layout(Layout::right_to_left(Align::Center)),
             );
             controls.spacing_mut().item_spacing.x = 3.0;
+            #[cfg(not(target_arch = "wasm32"))]
             updates.titlebar_controls(&mut controls);
             crate::about::help_button(&mut controls);
             row.max.x = controls.available_rect_before_wrap().right() - 5.0;
@@ -123,9 +124,9 @@ pub(super) fn show(
             content.set_clip_rect(row.intersect(ui.clip_rect()));
             content.spacing_mut().item_spacing.x = 3.0;
             let gap = toolbar(&mut content).intersect(row);
-            if mode != Mode::System && gap.width() > 0.0 {
+            if (cfg!(target_arch = "wasm32") || mode != Mode::System) && gap.width() > 0.0 {
                 paint_title(ui, gap, title);
-                if !fullscreen {
+                if !fullscreen && mode != Mode::System {
                     drag = gap;
                     if client_caption(ctx) {
                         let response = ui.interact(gap, caption_id(), Sense::click_and_drag());

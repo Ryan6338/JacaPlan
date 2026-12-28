@@ -30,7 +30,7 @@ pub const NATIVE_VERSION: u32 = 1;
 const RECOVERY_VERSION: u32 = 1;
 pub const NATIVE_EXTENSION: &str = "jplan";
 const FILE_LIMIT_MIB: u64 = 64;
-const FILE_LIMIT: u64 = FILE_LIMIT_MIB * 1024 * 1024;
+pub const FILE_LIMIT: u64 = FILE_LIMIT_MIB * 1024 * 1024;
 
 #[derive(Serialize)]
 struct NativeFile<'a> {
