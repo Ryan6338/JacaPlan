@@ -437,12 +437,6 @@ impl BoardLayout {
         self.range_anchor = None;
     }
 
-    /// Scroll a row into view without putting a cell into click-to-edit mode.
-    pub(super) fn reveal_task_name(&mut self) {
-        self.cursor_column = None;
-        self.reveal_cell = true;
-    }
-
     pub(super) fn has_selected_cell(&self) -> bool {
         !self.cursor_new && self.cursor_column.is_some()
     }
@@ -2158,18 +2152,28 @@ impl App {
                 .unwrap_or(if new == 0 { new } else { 0 })
         };
         let column = self.board_layout.cursor_column.unwrap_or(1);
+        let task_row = rows.get(row).copied();
+        let editable = editable_column(&self.board_layout.view, column, plan, task_row);
+        if self.new_task_row.is_none()
+            && matches!(editable, Some(Column::Duration | Column::Predecessors))
+            && ctx.input_mut(|input| {
+                if !input.modifiers.matches_exact(Modifiers::NONE)
+                    || !input.consume_key(Modifiers::NONE, Key::F)
+                {
+                    return false;
+                }
+                // Native input also sends the letter as text. Keep it out of the editor.
+                input.events.retain(
+                    |event| !matches!(event, egui::Event::Text(text) if text.eq_ignore_ascii_case("f")),
+                );
+                true
+            })
+        {
+            self.edit_gantt_cursor(task_row, column, None);
+            return;
+        }
         let range = GridRange::new(self.board_layout.range_anchor, (row, column));
-        match table_keys::read(
-            ctx,
-            editable_column(
-                &self.board_layout.view,
-                column,
-                plan,
-                rows.get(row).copied(),
-            )
-            .is_some(),
-            true,
-        ) {
+        match table_keys::read(ctx, editable.is_some(), true) {
             Some(TableKey::Move {
                 row: dy,
                 column: dx,
@@ -3458,7 +3462,7 @@ impl App {
                         }
                     } else {
                         let response = table::cell_response(ui, whole_cell.intersect(table_clip),
-                            Id::new(("task-cell", task.id, index)), Sense::click_and_drag());
+                            gantt_cell_id(task.id, index), Sense::click_and_drag());
                         table::cell_access(&response,
                             &format!("Task {} · {}", task.id.0, column_name(plan, &view, index)), &text, active);
                         if column == Some(Column::Field(GanttField::RiskClass))
@@ -3833,9 +3837,7 @@ impl App {
                     self.board_layout.cursor_column = Some(column);
                     self.select(id, false);
                     self.board_layout.range_anchor = Some(anchor);
-                    ui.memory_mut(|memory| {
-                        memory.request_focus(Id::new(("task-cell", id, column)))
-                    });
+                    ui.memory_mut(|memory| memory.request_focus(gantt_cell_id(id, column)));
                 }
             }
             Some(Action::ReorderTasks(drop)) => {
@@ -3860,9 +3862,7 @@ impl App {
                         let column = self.board_layout.column();
                         self.select(id, false);
                         self.board_layout.range_anchor = Some((first.0, column));
-                        ui.memory_mut(|memory| {
-                            memory.request_focus(Id::new(("task-cell", id, column)))
-                        });
+                        ui.memory_mut(|memory| memory.request_focus(gantt_cell_id(id, column)));
                     }
                 }
             }
@@ -4054,6 +4054,10 @@ impl App {
             _ => {}
         }
     }
+}
+
+pub(super) fn gantt_cell_id(task: TaskId, column: usize) -> Id {
+    Id::new(("task-cell", task, column))
 }
 
 pub(super) fn gantt_editor_id(task: TaskId, column: Column) -> Id {

@@ -21,21 +21,21 @@ pub(super) const STEPS: &[Step] = &[
     Step {
         page: Gantt,
         title: "Link the tasks",
-        instruction: "[Select the second task] and [press `F4` to edit `Predecessors`]. [Enter the first task’s ID (`{id}`)] and [press `Enter`].",
+        instruction: "[Select the second task’s `Predecessors` cell]. [Click the selected cell or press `F` to edit]. [Enter the first task’s ID (`{id}`)] and [press `Enter`].",
         exercise: Link,
         result: "Follow the arrow from preparation to the check. A predecessor tells the selected task which work it must wait for.",
     },
     Step {
         page: Gantt,
         title: "Mark the handover",
-        instruction: "[Click `New task name`] and [type `Kit ready`]. [Press `Tab` to reach `Duration`], [enter `0d`] and [press `Enter`]. To correct a duration, [select the task] and [press `F3`].",
+        instruction: "[Click `New task name`] and [type `Kit ready`]. [Press `Tab` to reach `Duration`], [set it to `0d`] and [press `Enter`]. To correct a duration, [select its `Duration` cell] and [click it again or press `F`].",
         exercise: Milestone,
         result: "Find the diamond. A duration of `0d` marks a milestone, a point in time such as a handover or approval.",
     },
     Step {
         page: Gantt,
         title: "Connect the milestone",
-        instruction: "Which task must finish before handover? [Select the third task], [press `F4`], [type the second task’s ID (`{id}`)] and [press `Enter`].",
+        instruction: "Which task must finish before handover? [Select the third task’s `Predecessors` cell]. [Click the selected cell or press `F` to edit]. [Enter the second task’s ID (`{id}`)] and [press `Enter`].",
         exercise: Connect,
         result: "Compare the last two `Finish` dates. The handover now follows the check and will move with it.",
     },
@@ -49,7 +49,7 @@ pub(super) const STEPS: &[Step] = &[
     Step {
         page: Gantt,
         title: "See what a delay changes",
-        instruction: "[Select the first task], [press `F3`], [enter `2d`] and [press `Enter`]. Compare the milestone with its baseline.",
+        instruction: "[Select the first task’s `Duration` cell]. [Click the selected cell or press `F` to edit]. [Replace the duration with `2d`] and [press `Enter`]. Compare the milestone with its baseline.",
         exercise: Delay,
         result: "The links carry the delay through the schedule. Use `Undo` and `Redo` to compare the two finishes.",
     },
@@ -226,6 +226,6 @@ pub(super) const STEPS: &[Step] = &[
         title: "Start your own plan",
         instruction: "From memory, how do you link tasks, mark a handover and save the original dates? Choose `Finish` to return to your project, then `File` → `New plan` to start fresh.",
         exercise: Explore(&[]),
-        result: "Select the later task, press `F4` and enter the earlier task’s ID. Give the handover a duration of `0d`. Choose `Baseline` → `Set baseline` before changing dates.",
+        result: "Select the later task’s `Predecessors` cell. Click it again or press `F`, then enter the earlier task’s ID. Give the handover a duration of `0d`. Choose `Baseline` → `Set baseline` before changing dates.",
     },
 ];

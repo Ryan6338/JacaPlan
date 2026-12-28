@@ -1,5 +1,5 @@
 use super::*;
-use crate::tests::{click_label, example_app, frame, key};
+use crate::tests::{click_at, click_label, example_app, frame, key};
 use crate::{Command, TaskId};
 use egui::{Event, Key, Modifiers, Pos2, Rect, Shape, vec2};
 
@@ -36,6 +36,33 @@ fn enter(app: &mut App, ctx: &Context, value: &str) {
     frame(app, ctx, vec![key(Key::Enter, Modifiers::NONE)]);
     frame(app, ctx, vec![]);
     assert!(editor(app).error.is_none(), "{:?}", editor(app).error);
+}
+
+fn click_gantt_cell(app: &mut App, ctx: &Context, row: usize, column: Column) {
+    let practice = editor(app);
+    let task = practice.session.plan().tasks[row].id;
+    let index = crate::board::grid_column(&practice.board_layout.view, column);
+    let cell = ctx
+        .read_response(crate::board::gantt_cell_id(task, index))
+        .expect("Gantt cell is visible");
+    click_at(
+        app,
+        ctx,
+        cell.interact_rect.center(),
+        egui::PointerButton::Primary,
+        2,
+    );
+}
+
+fn press_edit_key(app: &mut App, ctx: &Context) {
+    frame(
+        app,
+        ctx,
+        vec![key(Key::F, Modifiers::NONE), Event::Text("f".into())],
+    );
+    frame(app, ctx, vec![]);
+    let edit = editor(app).edit.as_ref().expect("cell editor opened");
+    assert_eq!(edit.text, edit.original);
 }
 
 fn done(app: &App) {
@@ -99,7 +126,8 @@ fn examples_run_end_to_end_in_a_fresh_editor_and_finish_restores_the_dirty_plan(
             click_label(&mut app, &ctx, "Show answer");
             let output = frame(&mut app, &ctx, vec![]);
             assert!(output.shapes.iter().any(
-                |shape| matches!(&shape.shape, Shape::Text(t) if t.galley.text().contains("F4")
+                |shape| matches!(&shape.shape, Shape::Text(t) if t.galley.text().contains("Predecessors")
+                    && t.galley.text().contains("press F")
                     && t.galley.text().contains("0d") && t.galley.text().contains("Set baseline"))
             ));
             click_label(&mut app, &ctx, "Hide answer");
@@ -152,8 +180,7 @@ fn keyboard_and_pointer_edits_drive_feedback_and_undo_in_the_real_gantt() {
     done(&app);
     click_label(&mut app, &ctx, "Next step");
     skip_demo(&mut app, &ctx);
-    frame(&mut app, &ctx, vec![key(Key::F4, Modifiers::NONE)]);
-    frame(&mut app, &ctx, vec![]);
+    click_gantt_cell(&mut app, &ctx, 1, Column::Predecessors);
     enter(&mut app, &ctx, "1");
     done(&app);
     click_label(&mut app, &ctx, "Next step");
@@ -166,8 +193,7 @@ fn keyboard_and_pointer_edits_drive_feedback_and_undo_in_the_real_gantt() {
     done(&app);
     click_label(&mut app, &ctx, "Next step");
     skip_demo(&mut app, &ctx);
-    frame(&mut app, &ctx, vec![key(Key::F4, Modifiers::NONE)]);
-    frame(&mut app, &ctx, vec![]);
+    press_edit_key(&mut app, &ctx);
     enter(&mut app, &ctx, "2");
     done(&app);
     click_label(&mut app, &ctx, "Next step");
@@ -178,8 +204,7 @@ fn keyboard_and_pointer_edits_drive_feedback_and_undo_in_the_real_gantt() {
     let finish = editor(&app).session.schedule().rows[2].finish;
     click_label(&mut app, &ctx, "Next step");
     skip_demo(&mut app, &ctx);
-    frame(&mut app, &ctx, vec![key(Key::F3, Modifiers::NONE)]);
-    frame(&mut app, &ctx, vec![]);
+    press_edit_key(&mut app, &ctx);
     enter(&mut app, &ctx, "3d");
     done(&app);
     let rows = &editor(&app).session.schedule().rows;
@@ -633,9 +658,11 @@ fn replay_highlight_responds_to_unsuccessful_attempts_and_resets_on_replay_or_su
     frame(&mut app, &ctx, vec![key(Key::Enter, Modifiers::NONE)]);
     frame(&mut app, &ctx, vec![]);
     assert!(tour(&app).guide.turn.suggest_replay);
-    click_label(&mut app, &ctx, "Kit ready");
-    frame(&mut app, &ctx, vec![key(Key::F3, Modifiers::NONE)]);
-    frame(&mut app, &ctx, vec![]);
+    click_gantt_cell(&mut app, &ctx, 2, Column::Duration);
+    if editor(&app).edit.is_none() {
+        click_gantt_cell(&mut app, &ctx, 2, Column::Duration);
+    }
+    frame(&mut app, &ctx, vec![key(Key::A, Modifiers::COMMAND)]);
     enter(&mut app, &ctx, "0d");
     done(&app);
     assert!(!tour(&app).guide.turn.suggest_replay);

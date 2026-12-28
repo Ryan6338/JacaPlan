@@ -209,8 +209,8 @@ impl Exercise {
     }
 
     pub(super) fn reveal(self, app: &mut App) {
-        let row = match self {
-            Milestone if app.session.plan().tasks.len() >= 3 => 2,
+        let (row, column) = match self {
+            Milestone if app.session.plan().tasks.len() >= 3 => (2, Column::Duration),
             FirstTask | SecondTask | Milestone if !self.done(app) => {
                 app.board_layout.select_editor(Column::Name, true);
                 app.scroll_to = true;
@@ -238,14 +238,16 @@ impl Exercise {
                 }
                 return;
             }
-            Link => 1,
-            Connect => 2,
-            Delay => 0,
+            Link => (1, Column::Predecessors),
+            Connect => (2, Column::Predecessors),
+            Delay => (0, Column::Duration),
             _ => return,
         };
         if let Some(task) = app.session.plan().tasks.get(row) {
             app.select(task.id, true);
-            app.board_layout.reveal_task_name();
+            let index = crate::board::grid_column(&app.board_layout.view, column);
+            app.board_layout.view.columns[index] = true;
+            app.board_layout.select_editor(column, false);
         }
     }
 

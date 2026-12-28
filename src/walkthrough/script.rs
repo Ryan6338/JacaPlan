@@ -1,6 +1,6 @@
 //! Targets are resolved against the current frame of the planner. No screen
 //! coordinates or assumptions about the user's task IDs are recorded here.
-use crate::walkthrough::{App, Exercise::*, Page, Step, exercises::worker};
+use crate::walkthrough::{App, Column, Exercise::*, Page, Step, exercises::worker};
 use eframe::egui::{Id, Key, PointerButton, PointerButton::*};
 use jacaplan_core::ResourceId;
 
@@ -34,22 +34,25 @@ pub(super) fn script(app: &App, step: &Step) -> Vec<Action> {
     // A tall menu can cover its own opener in a small window.
     const CLOSE_MENU: Action = Keypress(Key::Escape);
     let type_in = |label, value: &str| vec![click(label), Type(value.into()), ENTER];
-    let task_name = |row: usize| Widget(Id::new(("task-cell", tasks[row].id, 1usize)));
+    let task_cell = |row: usize, column| {
+        let column = crate::board::grid_column(&app.board_layout.view, column);
+        Widget(crate::board::gantt_cell_id(tasks[row].id, column))
+    };
     match step.exercise {
         FirstTask => type_in("New task name", "Prepare kit"),
         SecondTask => type_in("New task name", "Check kit"),
         Link | Connect => {
             let row = if step.exercise == Link { 1 } else { 2 };
             vec![
-                Click(task_name(row), Primary),
-                Keypress(Key::F4),
+                Point(task_cell(row, Column::Predecessors)),
+                Click(task_cell(row, Column::Predecessors), Primary),
                 Type(tasks[row - 1].id.to_string()),
                 ENTER,
             ]
         }
         Milestone if tasks.len() >= 3 => vec![
-            Click(task_name(2), Primary),
-            Keypress(Key::F3),
+            Point(task_cell(2, Column::Duration)),
+            Keypress(Key::F),
             Type("0d".into()),
             ENTER,
         ],
@@ -62,8 +65,8 @@ pub(super) fn script(app: &App, step: &Step) -> Vec<Action> {
         ],
         Baseline => vec![click("Baseline"), click("Set baseline")],
         Delay => vec![
-            Click(task_name(0), Primary),
-            Keypress(Key::F3),
+            Point(task_cell(0, Column::Duration)),
+            Keypress(Key::F),
             Type("2d".into()),
             ENTER,
         ],

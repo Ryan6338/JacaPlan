@@ -257,7 +257,7 @@ impl Progress {
                 Some(Hint::at(first()?, 0))
             }
         };
-        let gantt_edit = |row: usize, column, shortcut| {
+        let gantt_edit = |row: usize, column| {
             let task = tasks[row].id;
             let correcting = step.exercise == Milestone;
             let id = crate::board::gantt_editor_id(task, column);
@@ -283,16 +283,19 @@ impl Progress {
                 return Some(Hint::entry(rect, phrase, confirm));
             }
             let phrase = if correcting { 5 } else { 0 };
-            Some(
-                if app.selected == Some(task) && app.board_layout.has_selected_cell() {
-                    Hint::at(first()?, phrase + 1).key(shortcut)
-                } else {
-                    Hint::at(first()?, phrase)
-                },
-            )
+            let index = crate::board::grid_column(&app.board_layout.view, column);
+            let selected = app.selected == Some(task)
+                && app.board_layout.has_selected_cell()
+                && app.board_layout.column() == index;
+            let rect = first()?;
+            Some(if selected {
+                Hint::at(rect, phrase + 1).key("F")
+            } else {
+                Hint::at(rect, phrase)
+            })
         };
         let hint = match step.exercise {
-            Milestone if tasks.len() >= 3 => return gantt_edit(2, Column::Duration, "F3"),
+            Milestone if tasks.len() >= 3 => return gantt_edit(2, Column::Duration),
             FirstTask | SecondTask | Milestone => {
                 let name = Id::new(("new-gantt-task", 1usize));
                 let duration = Id::new(("new-gantt-task", 2usize));
@@ -321,9 +324,9 @@ impl Progress {
                     0,
                 )
             }
-            Link => return gantt_edit(1, Column::Predecessors, "F4"),
-            Connect => return gantt_edit(2, Column::Predecessors, "F4"),
-            Delay => return gantt_edit(0, Column::Duration, "F3"),
+            Link => return gantt_edit(1, Column::Predecessors),
+            Connect => return gantt_edit(2, Column::Predecessors),
+            Delay => return gantt_edit(0, Column::Duration),
             Labels | Durations if step.exercise.done(app) => Hint::at(target(1)?, 2).key("Esc"),
             Baseline | Labels | Started | MilestoneTimeline | TimelineTasks | Durations => {
                 return menu(0);
