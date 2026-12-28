@@ -14,7 +14,7 @@ impl Demo {
         transform: TSTransform,
         now: f64,
         step: &Step,
-    ) {
+    ) -> Rect {
         let area = painter.clip_rect();
         let cursor = transform * self.cursor;
         let palette = Palette::current(painter.ctx());
@@ -24,6 +24,10 @@ impl Demo {
             ((now - self.start) / 0.3).clamp(0.0, 1.0)
         } as f32;
         let target = (transform * self.interest).expand2(vec2(7.0, 5.0));
+        if fade > 0.0 {
+            let halo = Rect::from_center_size(cursor, vec2(24.0, 24.0));
+            crate::walkthrough::spotlight::paint(painter, target, halo, fade);
+        }
         let tag = self.hint.map(|hint| {
             let width = if hint.len() > 5 { 102.0 } else { 57.0 };
             let center = area
@@ -31,25 +35,23 @@ impl Demo {
                 .clamp(cursor + vec2(width * 0.5 + 20.0, 32.0));
             (hint, Rect::from_center_size(center, vec2(width, 26.0)))
         });
-        // The demo's example names and IDs can differ from the practice plan.
-        if target.is_positive() {
+        // The corner crop shares the live lesson's text and controls.
+        let card = if painter.layer_id().order == eframe::egui::Order::Tooltip {
             let anchor = tag.map_or(target, |(_, rect)| target.union(rect));
             instruction::show(
-                painter.ctx(),
+                painter,
                 &self.editor,
                 step,
                 Some(anchor),
                 self.phrase,
-                false,
-            );
-        }
+                instruction::Mode::Demo,
+            )
+        } else {
+            Rect::NOTHING
+        };
         if fade <= 0.0 {
-            return;
+            return card;
         }
-        let halo = Rect::from_center_size(cursor, vec2(24.0, 24.0));
-        crate::walkthrough::spotlight::paint(painter, target, halo, fade);
-        // Keep the cursor visible as it crosses the floating instructions.
-        let painter = instruction::painter(painter.ctx()).with_clip_rect(area);
         let radius = if self.pressed { 10.0 } else { 17.0 };
         painter.circle_filled(cursor, radius, palette.accent.gamma_multiply(0.19 * fade));
         painter.circle_stroke(
@@ -90,5 +92,6 @@ impl Demo {
                 palette.on_primary.gamma_multiply(fade),
             );
         }
+        card
     }
 }

@@ -94,8 +94,15 @@ impl Walkthrough {
         self.editor.draw_planner(ctx, frame, Some(&mut self.guide));
         if let Some(demo) = &mut self.guide.demo {
             self.guide.turn.advance_at = None;
-            if !demo.show(ctx, &STEPS[self.guide.step]) {
-                self.guide.demo = None;
+            let step = &STEPS[self.guide.step];
+            let (playing, card) = demo.draw(ctx, step, None);
+            if card.is_positive() {
+                let painter = ctx.layer_painter(demo::Demo::layer());
+                let mut ui = instruction::controls(&painter, card);
+                self.guide.navigation(&mut ui, &mut self.editor);
+            }
+            if !playing && let Some(demo) = self.guide.demo.take() {
+                self.guide.turn.preview = demo::Preview::capture(ctx, &self.editor, step, demo);
                 ctx.request_repaint();
             }
         } else {
@@ -122,6 +129,8 @@ pub(super) struct Guide {
 
 #[derive(Default)]
 struct Turn {
+    preview: Option<Box<demo::Preview>>,
+    next_tab: Option<Page>,
     anchor: Option<egui::Rect>,
     advance_at: Option<f64>,
     reviewing: bool,
@@ -216,6 +225,14 @@ impl Page {
         })
     }
 
+    fn tab_label(self, current: Self) -> &'static str {
+        if self == Self::Sheet && current == Self::Calendar {
+            "Resources"
+        } else {
+            self.label()
+        }
+    }
+
     fn label(self) -> &'static str {
         match self {
             Self::Gantt => "Gantt",
@@ -257,6 +274,23 @@ impl Guide {
         STEPS[step].exercise.reveal(app);
     }
 
+    fn next(&mut self, app: &mut App) {
+        let next = self.step + 1;
+        if let Some(step) = STEPS.get(next)
+            && step.page != Page::current(app)
+        {
+            // Leave the planner in place until the learner chooses a tab.
+            self.demo = None;
+            self.demonstrated = true;
+            self.turn = Turn {
+                next_tab: Some(step.page),
+                ..Turn::default()
+            };
+        } else {
+            self.go_to(app, next);
+        }
+    }
+
     fn go_to(&mut self, app: &mut App, step: usize) {
         let Some(next) = STEPS.get(step) else {
             self.exit = true;
@@ -274,7 +308,10 @@ impl Guide {
     /// Returns true when the demonstration will supply the planner for this frame.
     pub(super) fn show(&mut self, app: &mut App, ctx: &Context) -> bool {
         let page = Page::current(app);
-        if STEPS[self.step].page != page {
+        if STEPS[self.step].page != page
+            && !(self.turn.next_tab == Some(Page::Sheet)
+                && matches!(page, Page::Graph | Page::Usage))
+        {
             // A direct tab change is also a way to jump to a chapter.
             let step = STEPS
                 .iter()
@@ -311,6 +348,7 @@ impl Guide {
 
         if self.hidden {
             self.demo = None;
+            self.turn.preview = None;
             return false;
         }
         let step = &STEPS[self.step];
@@ -393,6 +431,25 @@ impl Guide {
     fn panel(&mut self, ui: &mut Ui, app: &mut App, palette: &Palette) {
         let number = self.step;
         let step = &STEPS[number];
+        if let Some(target) = self.turn.next_tab {
+            ui.horizontal(|ui| {
+                ui.label(table::bold(
+                    RichText::new("Walkthrough").color(palette.accent),
+                ));
+                ui.separator();
+                ui.label(format!(
+                    "Click the {} tab",
+                    target.tab_label(Page::current(app))
+                ));
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if menu::command(ui, "Back", true).clicked() {
+                        self.go_to(app, number);
+                        self.turn.reviewing = true;
+                    }
+                });
+            });
+            return;
+        }
         let exercise = step.exercise;
         let setup = !exercise.ready(app);
         let done = !setup && self.completed(app, ui.ctx());
@@ -414,7 +471,8 @@ impl Guide {
             ));
             ui.weak(format!("{} / {}", self.step + 1, STEPS.len()));
             ui.separator();
-            if self.demo.is_none() || ui.available_width() > 540.0 {
+            if (self.demo.is_none() && self.turn.preview.is_none()) || ui.available_width() > 540.0
+            {
                 ui.label(table::bold(RichText::new(step.page.label())));
             }
             if let Some(demo) = &self.demo {
@@ -439,41 +497,12 @@ impl Guide {
                 }
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                let next = if last {
-                    let finish = menu::primary(ui, "Finish")
-                        .on_hover_text("Discard practice edits and return to your project");
-                    self.turn.anchor = Some(finish.rect);
-                    finish
-                } else {
-                    menu::command(ui, "Next step", true).on_hover_text(format!(
-                        "{} · {}",
-                        STEPS[number + 1].page.label(),
-                        STEPS[number + 1].title
-                    ))
-                };
-                if next.clicked() {
-                    self.go_to(app, self.step + 1);
+                let watching = self.demo.is_some();
+                self.navigation(ui, app);
+                if watching || self.step != number || self.turn.next_tab.is_some() {
+                    return;
                 }
-                if menu::command(ui, "Back", self.step > 0)
-                    .on_hover_text("Review the previous instruction and keep your edits")
-                    .clicked()
-                {
-                    self.go_to(app, self.step - 1);
-                }
-                if let Some(demo) = &mut self.demo {
-                    if menu::tinted_command(ui, "Skip demo", true)
-                        .on_hover_text("Try it yourself now (Esc)")
-                        .clicked()
-                    {
-                        self.demo = None;
-                    } else if menu::command(ui, if demo.paused { "Resume" } else { "Pause" }, true)
-                        .on_hover_text("Pause or resume this demonstration (Space)")
-                        .clicked()
-                    {
-                        demo.paused = !demo.paused;
-                        ui.ctx().request_repaint();
-                    }
-                } else if setup {
+                if setup {
                     let setup_button = guide_button(ui, "Set up", true).on_hover_text(
                         "Add missing examples from earlier steps to this practice plan",
                     );
@@ -488,7 +517,12 @@ impl Guide {
                         .on_hover_text("Watch this step again without changing your practice plan")
                         .clicked()
                     {
+                        self.turn.preview = None;
                         self.demo = demo::Demo::new(app, step, ui.ctx());
+                    }
+                    if self.turn.preview.is_some() && menu::command(ui, "Hide demo", true).clicked()
+                    {
+                        self.turn.preview = None;
                     }
                 } else {
                     let label = if self.show_answer {
@@ -511,5 +545,51 @@ impl Guide {
             2,
             palette.accent,
         );
+    }
+
+    // Both the toolbar and the demo card drive the same playback and lesson.
+    fn navigation(&mut self, ui: &mut Ui, app: &mut App) {
+        let number = self.step;
+        let last = number + 1 == STEPS.len();
+        let next = if last {
+            let finish = menu::primary(ui, "Finish")
+                .on_hover_text("Discard practice edits and return to your project");
+            self.turn.anchor = Some(finish.rect);
+            finish
+        } else {
+            menu::command(ui, "Next step", true).on_hover_text(format!(
+                "{} · {}",
+                STEPS[number + 1].page.label(),
+                STEPS[number + 1].title
+            ))
+        };
+        if next.clicked() {
+            self.next(app);
+            ui.ctx().request_repaint();
+            return;
+        }
+        if menu::command(ui, "Back", self.step > 0)
+            .on_hover_text("Review the previous instruction and keep your edits")
+            .clicked()
+        {
+            self.go_to(app, self.step - 1);
+            ui.ctx().request_repaint();
+            return;
+        }
+        if let Some(demo) = &mut self.demo {
+            if menu::tinted_command(ui, "Skip demo", true)
+                .on_hover_text("Try it yourself now")
+                .clicked()
+            {
+                self.demo = None;
+                ui.ctx().request_repaint();
+            } else if menu::command(ui, if demo.paused { "Resume" } else { "Pause" }, true)
+                .on_hover_text("Pause or resume this demonstration")
+                .clicked()
+            {
+                demo.paused = !demo.paused;
+                ui.ctx().request_repaint();
+            }
+        }
     }
 }

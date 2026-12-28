@@ -31,6 +31,55 @@ fn skip_demo(app: &mut App, ctx: &Context) {
     }
 }
 
+fn click_card(app: &mut App, ctx: &Context, label: &str) {
+    let output = frame(app, ctx, vec![]);
+    let card = instruction_rect(&output);
+    let pos = output
+        .shapes
+        .iter()
+        .find_map(|s| match &s.shape {
+            Shape::Text(t)
+                if t.galley.text() == label
+                    && card.contains_rect(t.galley.rect.translate(t.pos.to_vec2())) =>
+            {
+                Some(t.pos + t.galley.size() * 0.5)
+            }
+            _ => None,
+        })
+        .unwrap_or_else(|| panic!("missing {label} in {card:?}"));
+    if label != "Continue" {
+        assert!(label_rect(&output, label).bottom() < card.top());
+    }
+    click_at(app, ctx, pos, egui::PointerButton::Primary, 2);
+}
+
+#[test]
+fn floating_controls_drive_the_same_demo_and_let_learners_continue_early() {
+    let ctx = Context::default();
+    crate::configure(&ctx);
+    let mut app = App::new();
+    open(&mut app, &ctx);
+    click_card(&mut app, &ctx, "Pause");
+    assert!(tour(&app).guide.demo.as_ref().unwrap().paused);
+    click_card(&mut app, &ctx, "Resume");
+    assert!(!tour(&app).guide.demo.as_ref().unwrap().paused);
+    click_card(&mut app, &ctx, "Back");
+    assert_eq!(tour(&app).guide.step, 0);
+    click_card(&mut app, &ctx, "Skip demo");
+    assert!(tour(&app).guide.demo.is_none());
+    assert!(tour(&app).guide.turn.preview.is_none());
+    click_label(&mut app, &ctx, "New task name");
+    enter(&mut app, &ctx, "Prepare kit");
+    click_card(&mut app, &ctx, "Continue");
+    assert_eq!(tour(&app).guide.step, 1);
+    click_card(&mut app, &ctx, "Back");
+    assert_eq!(tour(&app).guide.step, 0);
+    click_card(&mut app, &ctx, "Continue");
+    click_card(&mut app, &ctx, "Next step");
+    assert_eq!(tour(&app).guide.step, 2);
+    assert_eq!(editor(&app).session.plan().tasks.len(), 1);
+}
+
 fn enter(app: &mut App, ctx: &Context, value: &str) {
     frame(app, ctx, vec![Event::Text(value.into())]);
     frame(app, ctx, vec![key(Key::Enter, Modifiers::NONE)]);
@@ -156,7 +205,7 @@ fn examples_run_end_to_end_in_a_fresh_editor_and_finish_restores_the_dirty_plan(
             let output = frame(&mut app, &ctx, vec![]);
             assert!(output.shapes.iter().any(
                 |shape| matches!(&shape.shape, Shape::Text(t) if t.galley.text().contains("Predecessors")
-                    && t.galley.text().contains("press F")
+                    && t.galley.text().contains("Click it again")
                     && t.galley.text().contains("0d") && t.galley.text().contains("Set baseline"))
             ));
             click_label(&mut app, &ctx, "Hide answer");
@@ -164,6 +213,12 @@ fn examples_run_end_to_end_in_a_fresh_editor_and_finish_restores_the_dirty_plan(
             click_label(&mut app, &ctx, "Finish");
         } else {
             click_label(&mut app, &ctx, "Next step");
+            let next = STEPS[n + 1].page;
+            if next != step.page {
+                assert_eq!(Page::current(editor(&app)), step.page);
+                assert_eq!(tour(&app).guide.turn.next_tab, Some(next));
+                click_label(&mut app, &ctx, next.tab_label(step.page));
+            }
         }
     }
     assert!(app.walkthrough.is_none());
@@ -386,6 +441,7 @@ fn replay_preserves_a_completed_viewing_exercise_and_names_with_assignment_synta
     skip_demo(&mut app, &ctx);
     assert!(tour(&app).guide.completed(editor(&app), &ctx));
     click_label(&mut app, &ctx, "Next step");
+    click_label(&mut app, &ctx, "Task Usage");
     click_label(&mut app, &ctx, "Set up");
     skip_demo(&mut app, &ctx);
     let entry = exercises::assignment_entry(editor(&app).session.plan());
@@ -533,7 +589,7 @@ fn hiding_the_guide_keeps_the_practice_editor_and_window_close_protects_the_orig
     assert_eq!(app.session.plan(), &original);
 }
 
-fn label_rect(output: &egui::FullOutput, label: &str) -> Rect {
+pub(super) fn label_rect(output: &egui::FullOutput, label: &str) -> Rect {
     output
         .shapes
         .iter()
@@ -596,6 +652,7 @@ fn demo_types_then_returns_control_without_changing_the_learners_history() {
         );
     }
     assert!(partial && result && tour(&app).guide.demo.is_none());
+    assert!(tour(&app).guide.turn.preview.is_some());
     assert!(!editor(&app).session.can_undo());
     for _ in 0..3 {
         let output = frame(
@@ -614,6 +671,7 @@ fn demo_types_then_returns_control_without_changing_the_learners_history() {
     click_label(&mut app, &ctx, "New task name");
     assert!(editor(&app).new_task_row.is_some());
     enter(&mut app, &ctx, "My preparation");
+    assert!(tour(&app).guide.turn.preview.is_none());
     click_label(&mut app, &ctx, "Undo");
     let revision = editor(&app).session.revision();
     assert!(editor(&app).session.can_redo());
@@ -827,8 +885,12 @@ pub(super) fn instruction_rect(output: &egui::FullOutput) -> Rect {
 
 // Check the glyphs under the marker, including phrases split across rows.
 pub(super) fn marked_phrase(output: &egui::FullOutput, step: &Step) -> String {
+    // The corner player has a scaled copy of the same title and its own marker.
+    let live = instruction_rect(output);
     let Some(label) = output.shapes.iter().find_map(|s| match &s.shape {
-        Shape::Text(t) if t.galley.text().starts_with(step.title) => Some(t),
+        Shape::Text(t) if live.contains(t.pos) && t.galley.text().starts_with(step.title) => {
+            Some(t)
+        }
         _ => None,
     }) else {
         return String::new();
@@ -949,5 +1011,8 @@ fn pausing_or_leaving_the_window_freezes_the_demonstration_in_place() {
     assert!(tour(&app).guide.demo.is_none());
     let output = draw(&mut app, now + 60., true, vec![]);
     assert_eq!(marked_phrase(&output, &STEPS[0]), "Click New task name");
+    // At minimum size both bottom corners are occupied by the field and card.
+    let preview = label_rect(&output, "Looping demo");
+    assert!(preview.right() <= 640. && preview.bottom() < instruction_rect(&output).top());
     assert!(editor(&app).session.plan().tasks.is_empty());
 }

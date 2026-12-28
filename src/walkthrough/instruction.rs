@@ -1,5 +1,5 @@
 //! Paint the lesson after the planner has resolved the current control. A
-//! painter keeps the card out of hit testing, even over a menu or a dialog.
+//! painter keeps the text out of hit testing. Only the buttons accept input.
 use super::{App, Exercise, Step, spotlight};
 use crate::{table, theme::Palette};
 use eframe::egui::{
@@ -121,29 +121,66 @@ pub(super) fn painter(ctx: &Context) -> Painter {
     ))
 }
 
+pub(super) enum Mode {
+    Demo,
+    Practice,
+    Complete,
+    Answer,
+    Tab(&'static str),
+}
+
+const PADDING: Vec2 = vec2(14., 11.);
+const ROW_HEIGHT: f32 = crate::menu_layout::ROW_HEIGHT;
+
+pub(super) fn controls(painter: &Painter, card: Rect) -> egui::Ui {
+    let inner = card.shrink2(PADDING);
+    let row = inner.with_min_y(inner.bottom() - ROW_HEIGHT);
+    painter.hline(
+        inner.x_range(),
+        row.top() - 6.,
+        (1., Palette::current(painter.ctx()).line),
+    );
+    let mut ui = egui::Ui::new(
+        painter.ctx().clone(),
+        painter.layer_id().id.with("buttons"),
+        egui::UiBuilder::new()
+            .layer_id(painter.layer_id())
+            .max_rect(row)
+            .layout(egui::Layout::right_to_left(egui::Align::Center)),
+    );
+    ui.spacing_mut().item_spacing.x = 5.;
+    ui
+}
+
 pub(super) fn show(
-    ctx: &Context,
+    painter: &Painter,
     app: &App,
     step: &Step,
     anchor: Option<Rect>,
     phrase: Option<usize>,
-    feedback: bool,
-) {
-    let body = if !step.exercise.ready(app) {
+    mode: Mode,
+) -> Rect {
+    let ctx = painter.ctx();
+    let body = if let Mode::Tab(label) = mode {
+        format!("Click the `{label}` tab to continue.")
+    } else if !step.exercise.ready(app) {
         "Choose `Set up` to add the examples needed for this lesson, or `Back` to practise the previous step.".into()
-    } else if feedback {
+    } else if matches!(mode, Mode::Complete | Mode::Answer) {
         step.exercise.feedback(app, step.result)
     } else {
         step.prompt(app)
     };
     let bounds = ctx.available_rect().shrink(10.0);
-    let padding = vec2(14.0, 11.0);
-    let width = (bounds.width() - 2.0 * padding.x).clamp(100.0, 332.0);
+    let width = (bounds.width() - 2.0 * PADDING.x).clamp(100.0, 332.0);
     let (galley, highlight) = layout(ctx, step.title, &body, width, phrase);
-    let card = position(bounds, galley.size() + padding * 2.0, anchor);
-    let origin = card.min + padding;
+    let mut size = galley.size();
+    if matches!(mode, Mode::Demo | Mode::Complete) {
+        size.x = width;
+        size.y += ROW_HEIGHT + 12.;
+    }
+    let card = position(bounds, size + PADDING * 2.0, anchor);
+    let origin = card.min + PADDING;
     let palette = Palette::current(ctx);
-    let painter = painter(ctx);
     painter.add(ctx.style().visuals.popup_shadow.as_shape(card, 10));
     painter.rect(
         card,
@@ -153,7 +190,7 @@ pub(super) fn show(
         egui::StrokeKind::Inside,
     );
     if let Some(phrase) = highlight {
-        highlight_phrase(&painter, &galley, origin, phrase);
+        highlight_phrase(painter, &galley, origin, phrase);
     }
     ctx.accesskit_node_builder(Id::new(INSTRUCTION), |node| {
         node.set_role(accesskit::Role::Label);
@@ -167,6 +204,7 @@ pub(super) fn show(
         });
     });
     painter.galley(origin, galley, palette.ink);
+    card
 }
 
 fn highlight_phrase(painter: &Painter, galley: &Galley, origin: Pos2, phrase: Range<usize>) {

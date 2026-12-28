@@ -2,7 +2,9 @@
 //! Its session, undo history, focus, popups and pending edits all go away together
 //! on completion or cancellation. Only its painted output reaches the host.
 mod overlay;
+mod preview;
 use super::script::{self, Action};
+pub(super) use preview::Preview;
 
 use super::{App, Exercise, Step};
 use eframe::egui::{
@@ -10,6 +12,8 @@ use eframe::egui::{
     TextureHandle, TextureId, emath::TSTransform, pos2,
 };
 use std::collections::{HashMap, VecDeque};
+
+const INITIAL_CURSOR: Pos2 = pos2(180.0, 30.0);
 
 pub(super) struct Demo {
     pub(super) editor: Box<App>,
@@ -35,10 +39,10 @@ pub(super) struct Demo {
 }
 
 impl Demo {
-    pub(super) fn new(app: &App, step: &Step, host: &Context) -> Option<Self> {
+    fn example(app: &App, step: &Step) -> Option<Box<App>> {
         // A completed exercise may no longer have an empty row or an unticked
         // setting. Replay it with just its prerequisites in that case.
-        let mut editor = if step.exercise.done(app) {
+        let editor = if step.exercise.done(app) {
             let mut example = Box::new(App::new());
             step.exercise.prepare(&mut example);
             example
@@ -60,9 +64,11 @@ impl Demo {
             copy.usage_range = app.usage_range.clone();
             copy
         };
-        if !step.exercise.ready(&editor) {
-            return None;
-        }
+        step.exercise.ready(&editor).then_some(editor)
+    }
+
+    pub(super) fn new(app: &App, step: &Step, host: &Context) -> Option<Self> {
+        let mut editor = Self::example(app, step)?;
         step.page.open(&mut editor);
         step.exercise.reveal(&mut editor);
         let actions = script::script(&editor, step);
@@ -91,7 +97,6 @@ impl Demo {
         ctx.enable_accesskit();
         crate::report_designer::install_text_fonts(&ctx);
         let start = host.input(|i| i.time);
-        let from = pos2(180.0, 30.0);
         Some(Self {
             ctx,
             editor,
@@ -111,18 +116,27 @@ impl Demo {
             since: start + 0.5,
             arrived_at: None,
             phase: 0,
-            from,
-            cursor: from,
+            from: INITIAL_CURSOR,
+            cursor: INITIAL_CURSOR,
             interest: Rect::NOTHING,
             pressed: false,
             hint: None,
         })
     }
 
-    pub(super) fn show(&mut self, host: &Context, step: &Step) -> bool {
+    pub(super) fn layer() -> egui::LayerId {
+        egui::LayerId::new(egui::Order::Tooltip, egui::Id::new("walkthrough-demo"))
+    }
+
+    pub(super) fn draw(
+        &mut self,
+        host: &Context,
+        step: &Step,
+        preview: Option<Rect>,
+    ) -> (bool, Rect) {
         let area = host.available_rect();
         if !area.is_positive() {
-            return false;
+            return (false, Rect::NOTHING);
         }
         // Keep the original layout until this demo ends. Resizing the window
         // must not move a cell between pointer down and up, or hide a field
@@ -132,9 +146,6 @@ impl Demo {
             let scale = fit(self.minimum).min(1.);
             (area.size() / scale, host.pixels_per_point() * scale)
         });
-        let scale = fit(canvas);
-        let target = Rect::from_center_size(area.center(), canvas * scale);
-        let transform = TSTransform::new(target.min.to_vec2(), scale);
         // Freeze both the cursor and the editor's own clock. In particular,
         // don't release a queued click or type a letter while paused.
         let (time, focused) = host.input(|i| (i.time, i.focused));
@@ -143,7 +154,11 @@ impl Demo {
         self.last_frame = time;
         let events = if playing_frame {
             self.playback += elapsed;
-            host.request_repaint();
+            if preview.is_some() {
+                host.request_repaint_after_secs(1.0 / 30.0);
+            } else {
+                host.request_repaint();
+            }
             std::mem::take(&mut self.events)
         } else {
             Vec::new()
@@ -175,14 +190,23 @@ impl Demo {
                 playing = self.advance(now);
             }
         });
-        let painter = host
-            .layer_painter(egui::LayerId::background())
-            .with_clip_rect(area);
-        painter.rect_filled(area, 0, host.style().visuals.panel_fill);
-        let painter = painter.with_clip_rect(target);
+        let (layer, clip, transform) = if let Some(crop) = preview {
+            let layer = egui::LayerId::new(egui::Order::Middle, Self::layer().id);
+            (layer, crop, self.focus_transform(canvas, crop))
+        } else {
+            let scale = fit(canvas);
+            let target = Rect::from_center_size(area.center(), canvas * scale);
+            (
+                Self::layer(),
+                area,
+                TSTransform::new(target.min.to_vec2(), scale),
+            )
+        };
+        let painter = host.layer_painter(layer).with_clip_rect(clip);
+        painter.rect_filled(clip, 0, host.style().visuals.panel_fill);
         self.paint_editor(&painter, output, transform);
-        self.paint_overlay(&painter, transform, now, step);
-        playing
+        let card = self.paint_overlay(&painter, transform, now, step);
+        (playing, card)
     }
 
     // A separate egui context owns a different font atlas, even with identical
@@ -234,6 +258,13 @@ impl Demo {
             return elapsed < 1.35;
         };
         if elapsed < 0.0 {
+            // Place the first instruction before the cursor starts moving.
+            if !self.interest.is_positive()
+                && let Action::Click(target, _) | Action::Point(target) = action
+                && let Some(rect) = target.rect(&self.ctx)
+            {
+                self.interest = rect;
+            }
             return true;
         }
         let dropping = matches!(action, Action::Drag(_, _)) && self.phase == 1;
@@ -429,7 +460,7 @@ mod tests {
                             time: Some(now),
                             ..Default::default()
                         },
-                        |host| playing = demo.show(host, step),
+                        |host| playing = demo.draw(host, step, None).0,
                     );
                     if cursor != demo.cursor {
                         stationary_since = now;
@@ -495,10 +526,11 @@ mod tests {
                 let mut playing = true;
                 for _ in 0..240 {
                     time += 0.09;
-                    // Follow the instructions literally. Learners need not know
-                    // the demo's Select All shortcut to replace a default value.
+                    // Only the delay lesson asks the learner to select existing text.
                     let mut events = std::mem::take(&mut actor.events);
-                    events.retain(|e| !matches!(e, Event::Key { key: Key::A, .. }));
+                    if step.exercise != Exercise::Delay {
+                        events.retain(|e| !matches!(e, Event::Key { key: Key::A, .. }));
+                    }
                     let input = egui::RawInput {
                         screen_rect: Some(Rect::from_min_size(Pos2::ZERO, size)),
                         time: Some(time),
@@ -628,6 +660,49 @@ mod tests {
                             tour.show(ctx, None);
                         },
                     );
+                }
+                let next = STEPS[number + 1].page;
+                if step.page != next {
+                    let mut draw = |events, dt| {
+                        time += dt;
+                        ctx.run(
+                            egui::RawInput {
+                                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, size)),
+                                time: Some(time),
+                                events,
+                                ..Default::default()
+                            },
+                            |ctx| {
+                                tour.show(ctx, None);
+                            },
+                        )
+                    };
+                    // No amount of waiting should switch tabs on the learner.
+                    let out = draw(vec![], 15.);
+                    let label = next.tab_label(step.page);
+                    let tab = crate::walkthrough::tests::label_rect(&out, label);
+                    let card = crate::walkthrough::tests::instruction_rect(&out);
+                    assert!(
+                        !card.intersects(tab) && card.expand(40.).intersects(tab),
+                        "{label} at {size:?}: {card:?} and {tab:?}"
+                    );
+                    let pos = tab.center();
+                    for pressed in [true, false] {
+                        draw(
+                            vec![
+                                Event::PointerMoved(pos),
+                                Event::PointerButton {
+                                    pos,
+                                    button: PointerButton::Primary,
+                                    pressed,
+                                    modifiers: Modifiers::NONE,
+                                },
+                            ],
+                            0.1,
+                        );
+                    }
+                    draw(vec![], 0.1);
+                    tour.guide.demo = None;
                 }
                 assert_eq!(
                     tour.guide.step,
