@@ -138,6 +138,7 @@ struct CellContent<'a> {
     label: RichText,
     hint: Option<&'a str>,
     options: &'a [String],
+    assignment: Option<(&'a Plan, TaskId)>,
 }
 
 struct CellPosition {
@@ -1217,9 +1218,28 @@ impl TableEdits {
                     label: label.into(),
                     hint,
                     options,
+                    assignment: None,
                 },
             )
         })
+    }
+
+    pub(super) fn assign_resource(&mut self, ui: &mut Ui, plan: &Plan, task: TaskId) {
+        let cell = Cell::AssignResource(task);
+        self.slot(ui, cell, |table, ui, rect| {
+            table.editable_cell(
+                ui,
+                rect,
+                cell,
+                CellContent {
+                    value: String::new(),
+                    label: "Assign Resource".into(),
+                    hint: Some("Type a name or #ID, then choose a resource or press Enter"),
+                    options: &[],
+                    assignment: Some((plan, task)),
+                },
+            )
+        });
     }
 
     fn editable_cell(
@@ -1234,6 +1254,7 @@ impl TableEdits {
             label,
             hint,
             options,
+            assignment,
         } = content;
         let editor_id = ui.make_persistent_id(("resource-cell", cell));
         let editable = self.can_edit(cell);
@@ -1265,7 +1286,17 @@ impl TableEdits {
             } else {
                 egui::TextStyle::Body.resolve(ui.style())
             };
-            let (response, picked, keep_editing) = if options.is_empty() {
+            let (response, picked, keep_editing) = if let Some((plan, task)) = assignment {
+                let result = table::resource_picker::edit(
+                    ui,
+                    rect,
+                    editor_id,
+                    &mut draft.text,
+                    table::resource_picker::Field::Assignments(plan, Some(task)),
+                    table::resource_picker::Cell { focus, font, step },
+                );
+                (result.response, result.picked, result.keep_editing)
+            } else if options.is_empty() {
                 let width = ui.available_width();
                 let mut output = table::cell_editor(
                     ui,
@@ -1330,7 +1361,7 @@ impl TableEdits {
             let selected = self.selected == Some(cell);
             let arrow = editable
                 && selected
-                && !options.is_empty()
+                && (!options.is_empty() || assignment.is_some())
                 && table::dropdown::arrow(ui, rect, editor_id).clicked();
             if arrow {
                 table::dropdown::open(ui, editor_id);

@@ -7,6 +7,7 @@ use crate::{
     resource_cells::{
         AssignmentField, Cell, ResourceField, TableEdits, decimal_text, rate_text, set_kind,
     },
+    table::resource_picker::{self, Choice},
     theme::Palette,
     usage_range::{Period, Scale},
     workspace::DialogHighlights,
@@ -2298,11 +2299,18 @@ fn assignment_fields(
         .values()
         .filter(|resource| !resource.budget && !assigned.contains_key(&resource.id))
         .collect();
+    let pick_resource = |ui: &mut Ui| {
+        resource_picker::search(
+            ui,
+            candidates.iter().map(|&r| Choice::resource(r, r)).collect(),
+        )
+    };
     let mut remove = None;
     let mut replace = None;
     if candidates.is_empty()
         || assigned.is_empty()
         || draft.insert_at.is_some()
+            && !egui::Popup::is_any_open(ui.ctx())
             && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape))
     {
         draft.insert_at = None;
@@ -2335,15 +2343,13 @@ fn assignment_fields(
                         crate::menu::combo("insert-assignment")
                             .width(ui.available_width())
                             .selected_text("Choose resource")
+                            .searchable()
                             .show_ui(ui, |ui| {
-                                for resource in &candidates {
-                                    if ui.button(&resource.name).clicked() {
-                                        added = Some((
-                                            resource.id,
-                                            AssignmentAmount::for_resource(resource),
-                                        ));
-                                        ui.close();
-                                    }
+                                if let Some(resource) = pick_resource(ui) {
+                                    added = Some((
+                                        resource.id,
+                                        AssignmentAmount::for_resource(resource),
+                                    ));
                                 }
                             });
                     });
@@ -2365,20 +2371,18 @@ fn assignment_fields(
                             .width(ui.available_width())
                             .truncate()
                             .selected_text(&resource.name)
+                            .searchable()
                             .show_ui(ui, |ui| {
-                                for candidate in &candidates {
-                                    if ui.button(&candidate.name).clicked() {
-                                        replace = Some((
-                                            id,
-                                            candidate.id,
-                                            if candidate.kind == amount.kind() {
-                                                *amount
-                                            } else {
-                                                AssignmentAmount::for_resource(candidate)
-                                            },
-                                        ));
-                                        ui.close();
-                                    }
+                                if let Some(candidate) = pick_resource(ui) {
+                                    replace = Some((
+                                        id,
+                                        candidate.id,
+                                        if candidate.kind == amount.kind() {
+                                            *amount
+                                        } else {
+                                            AssignmentAmount::for_resource(candidate)
+                                        },
+                                    ));
                                 }
                             });
                     });
@@ -2486,21 +2490,20 @@ fn assignment_fields(
     crate::menu::combo("add-assignment")
         .accessible_name("+ Assign resource")
         .selected_text("+ Assign resource")
+        .searchable()
         .show_ui(ui, |ui| {
-            for resource in candidates {
-                if !resource.budget
-                    && !assigned.contains_key(&resource.id)
-                    && ui.button(&resource.name).clicked()
-                {
-                    assigned.insert(resource.id, AssignmentAmount::for_resource(resource));
-                    ui.close();
-                }
-            }
-            if let Some(pool) = &mut draft.pool
+            let resource = if let Some(pool) = &mut draft.pool
                 && let Some(workspace) = &app.workspace
             {
                 pool.update(ui, workspace);
-                pool.choices(ui);
+                pool.choices(ui, &candidates)
+            } else {
+                pick_resource(ui)
+            };
+            if let Some(resource) = resource {
+                assigned
+                    .entry(resource.id)
+                    .or_insert_with(|| AssignmentAmount::for_resource(resource));
             }
         });
     if plan.resources.pool.is_empty()

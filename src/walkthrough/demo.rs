@@ -651,36 +651,41 @@ mod tests {
                         _ => {}
                     }
                 }
-                // Let the feedback expire without clicking any guide controls.
-                for elapsed in [0.1, 5.0] {
-                    time += elapsed;
-                    let _ = ctx.run(
+                let mut draw = |events, dt| {
+                    time += dt;
+                    ctx.run(
                         egui::RawInput {
                             screen_rect: Some(Rect::from_min_size(Pos2::ZERO, size)),
                             time: Some(time),
+                            events,
                             ..Default::default()
                         },
                         |ctx| {
                             tour.show(ctx, None);
                         },
-                    );
+                    )
+                };
+                let pointer = |pos, pressed| {
+                    vec![
+                        Event::PointerMoved(pos),
+                        Event::PointerButton {
+                            pos,
+                            button: PointerButton::Primary,
+                            pressed,
+                            modifiers: Modifiers::NONE,
+                        },
+                    ]
+                };
+                // Every explanation should still be readable after a long pause.
+                draw(vec![], 0.1);
+                draw(vec![], 1.);
+                let feedback = draw(vec![], 60.);
+                let button = crate::walkthrough::tests::label_rect(&feedback, "Continue");
+                for pressed in [true, false] {
+                    draw(pointer(button.center(), pressed), 0.1);
                 }
                 let next = STEPS[number + 1].page;
                 if step.page != next {
-                    let mut draw = |events, dt| {
-                        time += dt;
-                        ctx.run(
-                            egui::RawInput {
-                                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, size)),
-                                time: Some(time),
-                                events,
-                                ..Default::default()
-                            },
-                            |ctx| {
-                                tour.show(ctx, None);
-                            },
-                        )
-                    };
                     // No amount of waiting should switch tabs on the learner.
                     let out = draw(vec![], 15.);
                     let label = next.tab_label(step.page);
@@ -690,20 +695,8 @@ mod tests {
                         !card.intersects(tab) && card.expand(40.).intersects(tab),
                         "{label} at {size:?}: {card:?} and {tab:?}"
                     );
-                    let pos = tab.center();
                     for pressed in [true, false] {
-                        draw(
-                            vec![
-                                Event::PointerMoved(pos),
-                                Event::PointerButton {
-                                    pos,
-                                    button: PointerButton::Primary,
-                                    pressed,
-                                    modifiers: Modifiers::NONE,
-                                },
-                            ],
-                            0.1,
-                        );
+                        draw(pointer(tab.center(), pressed), 0.1);
                     }
                     draw(vec![], 0.1);
                     tour.guide.demo = None;

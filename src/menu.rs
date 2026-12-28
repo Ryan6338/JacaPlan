@@ -307,6 +307,14 @@ pub(super) struct AccessibleCombo {
 }
 
 impl AccessibleCombo {
+    pub(super) fn searchable(mut self) -> Self {
+        self.combo = self
+            .combo
+            .height(320.)
+            .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside);
+        self
+    }
+
     pub(super) fn selected_text(mut self, text: impl Into<egui::WidgetText>) -> Self {
         let text = text.into();
         self.text = text.text().to_owned();

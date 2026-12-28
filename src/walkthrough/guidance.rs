@@ -153,7 +153,6 @@ impl Guide {
                     _ => false,
                 }))
         {
-            self.turn.advance_at = None;
             return;
         }
         let painter = instruction::painter(ctx);
@@ -208,20 +207,21 @@ impl Guide {
         };
         let card = instruction::show(&painter, app, step, self.turn.anchor, phrase, mode);
         self.turn.continue_visible = done;
-        if done
-            && crate::menu::primary(&mut instruction::controls(&painter, card), "Continue")
+        if done {
+            self.turn.preview = None;
+            // A tooltip from the last task can overlap Continue while the learner reads.
+            ctx.move_to_top(painter.layer_id());
+            if crate::menu::primary(&mut instruction::controls(&painter, card), "Continue")
                 .clicked()
-        {
-            self.next(app);
-            ctx.request_repaint();
-            return;
-        }
-        if !ready || done {
+            {
+                self.next(app);
+                ctx.request_repaint();
+            }
+        } else if !ready {
             self.turn.preview = None;
         } else if let Some(preview) = &mut self.turn.preview {
             preview.show(ctx, step, self.turn.anchor, card);
         }
-        self.advance_when_done(app, ctx, done);
     }
 
     pub(super) fn can_advance(app: &App, ctx: &Context) -> bool {
@@ -233,24 +233,6 @@ impl Guide {
             && !app.backlog_view.inline_active()
             && !app.procurement_view.inline_active()
             && ctx.input(|i| i.focused && !i.pointer.any_down())
-    }
-
-    fn advance_when_done(&mut self, app: &mut App, ctx: &Context, done: bool) {
-        // Recheck the live editor every frame. Undo cancels the countdown,
-        // and changing lessons must never commit another edit in progress.
-        self.turn.reviewing &= done;
-        if !done || self.turn.reviewing || !Self::can_advance(app, ctx) {
-            self.turn.advance_at = None;
-            return;
-        }
-        let now = ctx.input(|i| i.time);
-        let deadline = *self.turn.advance_at.get_or_insert(now + 4.0);
-        if now >= deadline {
-            self.next(app);
-            ctx.request_repaint();
-        } else {
-            ctx.request_repaint_after_secs((deadline - now).min(1.0) as f32);
-        }
     }
 }
 

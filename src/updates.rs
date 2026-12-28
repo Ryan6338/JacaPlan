@@ -455,8 +455,34 @@ mod tests {
                 })
                 .unwrap();
             assert!(button.left() > version.right() && button.bottom() <= 30.);
+            assert_eq!(button.height(), 18.);
+            let icon = output
+                .shapes
+                .iter()
+                .filter_map(|item| match &item.shape {
+                    egui::Shape::Path(path)
+                        if button.contains_rect(path.visual_bounding_rect()) =>
+                    {
+                        Some(path.visual_bounding_rect())
+                    }
+                    _ => None,
+                })
+                .fold(egui::Rect::NOTHING, |bounds, rect| bounds.union(rect));
+            assert!(icon.is_positive() && icon.height() <= 10.);
             if width >= 820. {
                 assert!(button.contains_rect(text_rect(&output, "Update to 1.10.0").unwrap()));
+                let label = output
+                    .shapes
+                    .iter()
+                    .find_map(|item| match &item.shape {
+                        egui::Shape::Text(t) if t.galley.text() == "Update to 1.10.0" => Some(t),
+                        _ => None,
+                    })
+                    .unwrap();
+                assert_eq!(
+                    label.galley.job.sections[0].format.font_id,
+                    egui::FontId::proportional(13.)
+                );
             }
             let title = text_rect(&output, "Field Kit Launch").unwrap();
             let status = text_rect(&output, "Unsaved changes").unwrap();

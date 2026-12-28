@@ -54,15 +54,20 @@ impl Updates {
 
 fn update_button(ui: &mut Ui, label: &str) -> egui::Response {
     let palette = Palette::ui(ui);
-    let font = egui::FontId::new(14.0, table::bold_family());
+    let font = egui::FontId::proportional(13.0);
     let text = ui
         .painter()
         .layout_no_wrap(label.to_owned(), font, palette.on_primary);
-    let width = text.size().x + 42.0;
+    let width = text.size().x + 28.0;
     // Leave space for Help, the running version and the compact master toolbar.
     let compact = ui.available_width() - width < 490.0;
-    let (_, rect) = ui.allocate_space(vec2(if compact { 26.0 } else { width }, 24.0));
-    let response = ui.interact(rect, ui.id().with("available-update"), Sense::click());
+    // Keep the pointer target easy to hit even with a slim highlight.
+    let (_, target) = ui.allocate_space(vec2(if compact { 26.0 } else { width }, 24.0));
+    let rect = egui::Rect::from_center_size(
+        target.center(),
+        vec2(if compact { 18.0 } else { width }, 18.0),
+    );
+    let response = ui.interact(target, ui.id().with("available-update"), Sense::click());
     response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label));
     let fill = if response.is_pointer_button_down_on() {
         palette.primary_pressed
@@ -71,16 +76,16 @@ fn update_button(ui: &mut Ui, label: &str) -> egui::Response {
     } else {
         palette.primary
     };
-    ui.painter().rect_filled(rect, 12, fill);
+    ui.painter().rect_filled(rect, 9, fill);
     let center = if compact {
         rect.center()
     } else {
-        rect.left_center() + vec2(17.0, 0.0)
+        rect.left_center() + vec2(11.5, 0.0)
     };
-    update_icon(ui, center, 5.6, palette.on_primary);
+    update_icon(ui, center, 3.6, palette.on_primary);
     if !compact {
         ui.painter().galley(
-            rect.left_center() + vec2(31.0, -text.size().y / 2.0),
+            rect.left_center() + vec2(21.0, -text.size().y / 2.0),
             text,
             palette.on_primary,
         );

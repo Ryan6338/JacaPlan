@@ -614,10 +614,22 @@ impl TaskInformation {
                     let choices = gantt_fields::choices(plan, timing, column);
                     let presence = workspace::presence_column(column);
                     let caption = ui.label(&label);
-                    if choices.is_empty() {
+                    if column == Column::Resources {
+                        let response = ui
+                            .add_enabled_ui(enabled, |ui| {
+                                crate::table::resource_picker::task_field(
+                                    ui,
+                                    Id::new(("task-resources", self.id)),
+                                    &mut field.value,
+                                    plan,
+                                )
+                            })
+                            .inner
+                            .labelled_by(caption.id);
+                        highlights.field(presence, response);
+                    } else if choices.is_empty() {
                         let hint = match column {
                             Column::Start | Column::Finish => "Use Auto to clear the date",
-                            Column::Resources => "Name [50%], #ID",
                             Column::Field(GanttField::Successors) => "Task IDs, e.g. 4FS",
                             _ => "",
                         };

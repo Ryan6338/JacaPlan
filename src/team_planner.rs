@@ -838,7 +838,7 @@ fn handle_card(
                 .map_or(0, |(origin, at)| (at - origin).num_minutes()),
         });
     }
-    menu::context(response, |ui| {
+    menu::context_with(response, 218.0, true, |ui| {
         if menu::item(ui, "Task information").clicked() {
             *action = Some(Action::Inspect(card.id.task));
             ui.close();
@@ -883,17 +883,18 @@ fn handle_card(
                         "Assign to"
                     },
                     |ui| {
-                        for (&id, person) in eligible {
-                            if menu::item(ui, &person.name).clicked() {
-                                *action = Some(Action::Move(
-                                    card.id,
-                                    DropTarget {
-                                        resource: Some(id),
-                                        start: None,
-                                    },
-                                ));
-                                ui.close();
-                            }
+                        use crate::table::resource_picker::{Choice, search};
+                        let choices = eligible
+                            .map(|(&id, person)| Choice::resource(person, id))
+                            .collect();
+                        if let Some(id) = search(ui, choices) {
+                            *action = Some(Action::Move(
+                                card.id,
+                                DropTarget {
+                                    resource: Some(id),
+                                    start: None,
+                                },
+                            ));
                         }
                         if card.id.resource.is_some()
                             && !card.posted

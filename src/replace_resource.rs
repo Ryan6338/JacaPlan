@@ -132,13 +132,22 @@ fn resource_picker(
     let label = selection
         .and_then(|item| plan.resources.pool.get(&item))
         .map_or("Choose a resource", |resource| &resource.name);
-    menu::combo(id).selected_text(label).show_ui(ui, |ui| {
-        for (&id, resource) in &plan.resources.pool {
-            if resource.kind == ResourceKind::Work && Some(id) != other {
-                ui.selectable_value(selection, Some(id), &resource.name);
+    menu::combo(id)
+        .selected_text(label)
+        .searchable()
+        .show_ui(ui, |ui| {
+            use crate::table::resource_picker::{Choice, search};
+            let options = plan
+                .resources
+                .pool
+                .values()
+                .filter(|r| r.kind == ResourceKind::Work && !r.budget && Some(r.id) != other)
+                .map(|r| Choice::resource(r, r.id))
+                .collect();
+            if let Some(id) = search(ui, options) {
+                *selection = Some(id);
             }
-        }
-    });
+        });
 }
 
 impl App {

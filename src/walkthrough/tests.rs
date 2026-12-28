@@ -94,7 +94,7 @@ fn clicking_the_demo_skips_without_passing_the_click_to_the_planner() {
 }
 
 #[test]
-fn floating_controls_drive_the_same_demo_and_let_learners_continue_early() {
+fn floating_controls_drive_the_same_demo_and_let_learners_continue() {
     let ctx = Context::default();
     crate::configure(&ctx);
     let mut app = App::new();
@@ -817,16 +817,16 @@ fn enter_continues_visible_feedback_once_without_reusing_the_edit_keypress() {
     assert!(editor(&app).new_task_row.is_none());
     frame(&mut app, &ctx, vec![release]);
 
-    // Back disables the timer, but an explicit Enter still continues.
+    // Enter also works when revisiting a completed exercise.
     click_label(&mut app, &ctx, "Back");
-    assert!(tour(&app).guide.turn.reviewing);
+    assert!(tour(&app).guide.turn.continue_visible);
     frame(&mut app, &ctx, vec![press]);
     assert_eq!(tour(&app).guide.step, 1);
     assert_eq!(editor(&app).session.plan().tasks.len(), 1);
 }
 
 #[test]
-fn completion_advances_after_feedback_unless_undone_hidden_or_reviewing() {
+fn completion_waits_for_continue_after_undo_hiding_and_review() {
     let ctx = Context::default();
     crate::configure(&ctx);
     let mut app = App::new();
@@ -847,11 +847,13 @@ fn completion_advances_after_feedback_unless_undone_hidden_or_reviewing() {
     assert_eq!(tour(&app).guide.step, 0);
     click_label(&mut app, &ctx, "New task name");
     enter(&mut app, &ctx, "Prepare kit");
-    wait(&mut app, 1., true);
+    wait(&mut app, 60., true);
     assert_eq!(tour(&app).guide.step, 0);
+    assert!(tour(&app).guide.turn.continue_visible);
     click_label(&mut app, &ctx, "Undo");
     wait(&mut app, 10., true);
     assert_eq!(tour(&app).guide.step, 0);
+    assert!(!tour(&app).guide.turn.continue_visible);
     click_label(&mut app, &ctx, "Redo");
     click_label(&mut app, &ctx, "Hide guide");
     wait(&mut app, 10., true);
@@ -859,14 +861,16 @@ fn completion_advances_after_feedback_unless_undone_hidden_or_reviewing() {
     click_label(&mut app, &ctx, "Show guide");
     wait(&mut app, 10., false);
     wait(&mut app, 10., true);
+    wait(&mut app, 60., true);
     assert_eq!(tour(&app).guide.step, 0);
-    wait(&mut app, 4., true);
+    click_card(&mut app, &ctx, "Continue");
     assert_eq!(tour(&app).guide.step, 1);
     frame(&mut app, &ctx, vec![]);
     assert!(tour(&app).guide.demo.is_some());
     click_label(&mut app, &ctx, "Back");
     wait(&mut app, 10., true);
     assert_eq!(tour(&app).guide.step, 0);
+    assert!(tour(&app).guide.turn.continue_visible);
     assert_eq!(editor(&app).session.plan().tasks.len(), 1);
 }
 

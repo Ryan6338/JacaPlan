@@ -40,7 +40,11 @@ Choose a named **Project calendar** in the library to use it project-wide. To as
 
 **Resource usage** groups assignments under each resource. It shows dates, assignment units, remaining work and other measures. Choose **Hours**, **Days**, **Weeks** or **Months** to change the period detail. The measure buttons switch among work, overtime, cost and saved baseline values. Click a task link to find the assigned task.
 
-In the Gantt **Resources** column, enter names or IDs. An entry such as `Installer [50%]` assigns half of that resource’s available unit to the task. For a zero-duration milestone, enter the person’s name without a percentage to record responsibility. It adds no hours, capacity demand or labour charges, and the person’s calendar does not move the milestone. Assigning a person to a recurring series updates occurrences that have yet to start. A positive-duration task marked as a milestone still uses normal assignments.
+In the Gantt **Resources** column, **Task Usage → Assign Resource** or **Task information → Assignments**, start typing a name or `#ID`. Press **Enter** to accept the highlighted match. To choose another match, use the up and down arrows or scroll and click a name. You can also search the **Assign resources** menu.
+
+Separate assignments with commas or semicolons. An entry such as `Installer [50%]` assigns half of that resource’s available unit to the task. Choosing a suggestion replaces only the name you’re editing and keeps the amount in brackets.
+
+For a zero-duration milestone, enter the person’s name without a percentage to record responsibility. It adds no hours, capacity demand or labour charges, and the person’s calendar does not move the milestone. Assigning a person to a recurring series updates occurrences that have yet to start. A positive-duration task marked as a milestone still uses normal assignments.
 
 <figure class="app-figure">
   <a href="images/resources/usage.png">

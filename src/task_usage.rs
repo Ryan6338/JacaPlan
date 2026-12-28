@@ -597,14 +597,7 @@ impl App {
                                         ui,
                                         RichText::new("+").color(crate::theme::Palette::ui(ui).accent),
                                     );
-                                    table.cell_with_options(
-                                        ui,
-                                        Cell::AssignResource(task.id),
-                                        String::new(),
-                                        "Assign Resource",
-                                        Some("Type an existing resource name or #ID, then press Enter"),
-                                        &[],
-                                    );
+                                    table.assign_resource(ui, plan, task.id);
                                     for _ in 2..columns.len() {
                                         table.label(ui, "");
                                     }
