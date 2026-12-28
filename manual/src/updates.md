@@ -2,7 +2,7 @@
 
 ## Install JacaPlan
 
-Choose the installer for your operating system and processor under **Installers** at [jacaplan.com](https://jacaplan.com/#download). Save your work and close JacaPlan before installing a newer version.
+Choose the installer for your operating system and processor at [jacaplan.com](https://jacaplan.com/#download). If the site recognises your operating system, it shows those installers first. To download for a different computer, look under **Other operating systems**. Save your work and close JacaPlan before installing a newer version.
 
 - **Windows x86-64** — Run the file ending in `windows-x86_64-setup.exe`. Setup adds JacaPlan to your Start menu for your Windows account. You can also select a desktop shortcut. Remove it through **Settings → Apps → Installed apps**.
 - **macOS** — Open `macos-aarch64.pkg` for Apple silicon or `macos-x86_64.pkg` for Intel and follow Installer. Launch **JacaPlan** from **Applications**. To remove it, quit and move **JacaPlan.app** to the Trash.

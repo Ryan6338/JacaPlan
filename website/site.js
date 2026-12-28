@@ -44,6 +44,40 @@ document.querySelectorAll('.scenario-input').forEach((option) => {
   });
 });
 
+const installers = document.querySelector('#installers');
+const featured = document.querySelector('#featured-installer');
+const otherInstallers = document.querySelector('#other-installers');
+const downloadTitle = document.querySelector('.download-heading h3');
+const heroDownload = document.querySelector('.hero .button-primary');
+
+function desktopOS() {
+  const { userAgentData, userAgent, platform, maxTouchPoints } = navigator;
+  // Android and ChromeOS can report Linux. iPads can present as desktop Macs.
+  if (userAgentData?.mobile || /Android|CrOS|iPhone|iPad|iPod|Mobile|Windows Phone/i.test(userAgent)) {
+    return null;
+  }
+
+  const system = userAgentData?.platform || platform || userAgent;
+  if (/^(Windows|Win32|Win64)$|Windows NT/i.test(system)) return 'Windows';
+  if (/macOS|MacIntel|Macintosh|Mac OS X/i.test(system) && maxTouchPoints <= 1) return 'macOS';
+  if (/\bLinux\b/i.test(system)) return 'Linux';
+  return null;
+}
+
+function featureInstaller() {
+  const os = desktopOS();
+  const row = installers.querySelector(`[data-os="${os}"]`);
+  if (!row) return;
+
+  // Keep the processor choices and the Linux distribution label from the original list.
+  heroDownload.textContent = `Download for ${os}`;
+  downloadTitle.replaceChildren('Download for ', ...row.querySelector('dt').childNodes);
+  featured.append(...row.querySelectorAll('a'));
+  row.remove();
+  featured.hidden = false;
+  otherInstallers.hidden = false;
+}
+
 async function updateDownloads() {
   const repository = 'Ryan6338/JacaPlan';
   const releases = `https://github.com/${repository}/releases`;
@@ -72,9 +106,8 @@ async function updateDownloads() {
   version.textContent = tag;
 
   // Build links only to recognised files in this repository.
-  const installers = document.querySelector('#installers');
   const portable = document.querySelector('#portable');
-  let missing = 0;
+  let missing = false;
   for (const link of document.querySelectorAll('a[data-platform]')) {
     const name = `jacaplan-${tag.slice(1)}-${link.dataset.platform}`;
     const uploaded = release.assets.some(asset =>
@@ -82,9 +115,9 @@ async function updateDownloads() {
     );
     if (uploaded) {
       link.href = `${releases}/download/${tag}/${name}`;
-    } else if (installers.contains(link)) {
+    } else if (installers.contains(link) || featured.contains(link)) {
       link.hidden = true;
-      missing++;
+      missing = true;
     }
   }
 
@@ -93,11 +126,18 @@ async function updateDownloads() {
     const note = document.querySelector('#installer-note');
     note.hidden = false;
     portable.open = true;
-    if (missing === installers.querySelectorAll('a').length) {
-      installers.hidden = true;
+    installers.hidden = !installers.querySelector('a:not([hidden])');
+    featured.hidden = !featured.querySelector('a:not([hidden])');
+    otherInstallers.hidden = featured.hidden || installers.hidden;
+    if (featured.hidden) {
+      heroDownload.textContent = 'Download JacaPlan';
+      downloadTitle.textContent = 'Installers';
+    }
+    if (featured.hidden && installers.hidden) {
       note.textContent = 'This release only offers portable downloads.';
     }
   }
 }
 
+featureInstaller();
 updateDownloads();

@@ -1,4 +1,5 @@
 """Render the actual download controls against synthetic GitHub releases offline."""
+from html import unescape
 from html.parser import HTMLParser
 import json
 import os
@@ -15,6 +16,9 @@ from release_artifacts import INSTALLERS, names
 SITE = Path(__file__).resolve().parents[1] / "website"
 CHROME = os.environ.get("CHROME") or shutil.which("google-chrome") or shutil.which("chromium")
 RELEASES = "https://github.com/Ryan6338/JacaPlan/releases"
+PREFIX = f"{RELEASES}/download/v1.2.3/jacaplan-1.2.3-"
+ASSETS = [dict(name=name, state="uploaded", size=10, browser_download_url="https://invalid/")
+          for name in names("1.2.3")]
 PROBE = """
 <script>
 window.addEventListener('load', () => {
@@ -23,6 +27,10 @@ window.addEventListener('load', () => {
   const output = document.createElement('pre');
   output.id = 'downloads';
   output.textContent = JSON.stringify({
+    hero: document.querySelector('.hero .button-primary').textContent,
+    heading: document.querySelector('.download-heading h3').textContent,
+    featured: links('#featured-installer a'),
+    others: !document.querySelector('#other-installers').hidden,
     installers: links('#installers a'),
     portable: links('#portable a'),
     expanded: document.querySelector('#portable').open,
@@ -60,14 +68,21 @@ class Downloads(unittest.TestCase):
                     self.assertTrue(path.is_relative_to(SITE) and path.is_file())
                     self.assertGreater(path.stat().st_size, 0)
 
-    def render(self, assets, tag="v1.2.3"):
+    def render(self, assets, tag="v1.2.3", *, pending=False, **browser):
         release = dict(tag_name=tag, draft=False, prerelease=False, assets=assets)
         mock = f'async () => ({{ok: true, json: async () => ({json.dumps(release)})}})'
-        if assets is None:
+        if pending:
+            mock = '() => new Promise(() => {})'
+        elif assets is None:
             mock = 'async () => {throw Error("offline")}'
+        # Keep the fallback tests independent of the OS running Chrome.
+        properties = dict(userAgentData=None, platform="", userAgent="", maxTouchPoints=0)
+        properties.update(browser)
+        descriptors = {key: {"value": value} for key, value in properties.items()}
         html = (SITE / "index.html").read_text(encoding="utf-8")
         html = html.replace("<head>", f'<head><base href="{SITE.as_uri()}/">'
-                            f'<script>window.fetch = {mock};</script>')
+                            f'<script>window.fetch = {mock};'
+                            f'Object.defineProperties(navigator, {json.dumps(descriptors)});</script>')
         with tempfile.TemporaryDirectory() as tmp:
             page = Path(tmp) / "index.html"
             page.write_text(html.replace("</body>", PROBE + "</body>"), encoding="utf-8")
@@ -78,16 +93,50 @@ class Downloads(unittest.TestCase):
             ], check=True, capture_output=True, encoding="utf-8", timeout=30)
         probe = re.search(r'<pre id="downloads">([^<]+)</pre>', result.stdout)
         self.assertIsNotNone(probe, "The download controls did not render")
-        return json.loads(probe[1])
+        return json.loads(unescape(probe[1]))
 
     def test_installers_first_then_portable(self):
-        assets = [dict(name=name, state="uploaded", size=10, browser_download_url="https://invalid/")
-                  for name in names("1.2.3")]
-        state = self.render(assets)
-        prefix = f"{RELEASES}/download/v1.2.3/jacaplan-1.2.3-"
-        self.assertEqual(state["installers"], sorted(prefix + s for s in INSTALLERS.values()))
-        self.assertEqual(state["portable"], sorted(prefix + s for s in INSTALLERS))
+        state = self.render(ASSETS)
+        self.assertEqual(state["installers"], sorted(PREFIX + s for s in INSTALLERS.values()))
+        self.assertEqual(state["portable"], sorted(PREFIX + s for s in INSTALLERS))
+        self.assertEqual(state["heading"], "Installers")
+        self.assertEqual(state["hero"], "Download JacaPlan")
+        self.assertFalse(state["featured"] or state["others"])
         self.assertFalse(state["expanded"] or state["note"])
+
+    def test_desktop_installers(self):
+        for system, browser in (
+            ("Windows", dict(userAgentData={"platform": "Windows"})),
+            ("macOS", dict(platform="MacIntel")),
+            ("Linux", dict(userAgent="Mozilla/5.0 (X11; Linux x86_64)")),
+        ):
+            with self.subTest(system=system):
+                state = self.render(ASSETS, **browser)
+                self.assertEqual(state["hero"], f"Download for {system}")
+                title = f"Download for {system}"
+                if system == "Linux":
+                    title += " Debian & Ubuntu"
+                self.assertEqual(state["heading"], title)
+                self.assertTrue(state["others"])
+                featured = [PREFIX + s for s in INSTALLERS.values() if s.startswith(system.lower() + "-")]
+                self.assertEqual(state["featured"], sorted(featured))
+                self.assertEqual(sorted(state["featured"] + state["installers"]),
+                                 sorted(PREFIX + s for s in INSTALLERS.values()))
+                self.assertEqual(state["portable"], sorted(PREFIX + s for s in INSTALLERS))
+                self.assertFalse(state["expanded"] or state["note"])
+
+    def test_unsupported_systems_keep_all_installers(self):
+        for browser in (
+            dict(userAgentData={"platform": "Chrome OS"}, platform="Linux x86_64"),
+            dict(userAgentData={"platform": "Linux", "mobile": True}),
+            dict(platform="Linux armv8l", userAgent="Mozilla/5.0 (Linux; Android 14)"),
+            dict(platform="MacIntel", maxTouchPoints=5),
+            dict(platform="FreeBSD amd64"),
+        ):
+            with self.subTest(browser=browser):
+                state = self.render(ASSETS, **browser)
+                self.assertEqual(state["installers"], sorted(PREFIX + s for s in INSTALLERS.values()))
+                self.assertFalse(state["featured"] or state["others"])
 
     def test_portable_only_and_incomplete_installer(self):
         assets = [dict(name="jacaplan-1.2.3-" + s, state="uploaded", size=10) for s in INSTALLERS]
@@ -102,12 +151,22 @@ class Downloads(unittest.TestCase):
             f"{RELEASES}/download/v1.2.3/jacaplan-1.2.3-macos-aarch64.pkg"
         ])
         self.assertTrue(partial["expanded"] and partial["note"])
+        windows = self.render(assets, platform="Win32")
+        self.assertEqual(windows, partial)
+        mac = self.render(assets, platform="MacIntel")
+        self.assertEqual(mac["featured"], partial["installers"])
+        self.assertFalse(mac["others"] or mac["installers"])
+        self.assertTrue(mac["expanded"] and mac["note"])
 
     def test_offline_and_invalid_tag_use_html_fallback(self):
         for assets in (None, []):
             state = self.render(assets, "v1.2.3/other")
             self.assertEqual(state["installers"], [RELEASES + "/latest"] * 5)
             self.assertEqual(state["portable"], [RELEASES + "/latest"] * 5)
+        windows = self.render(None, platform="Win32")
+        self.assertEqual(windows["featured"], [RELEASES + "/latest"])
+        self.assertEqual(windows["installers"], [RELEASES + "/latest"] * 4)
+        self.assertEqual(windows, self.render(None, platform="Win32", pending=True))
 
 
 if __name__ == "__main__":

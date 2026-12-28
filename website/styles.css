@@ -512,12 +512,32 @@ code { font: 0.9em ui-monospace, "DejaVu Sans Mono", monospace; }
   background: #171222a0;
 }
 
-.platforms p { color: var(--night-muted); }
-.platforms p a, .platforms dd a { text-decoration-thickness: 1px; }
-.platforms p a:hover, .platforms dd a:hover { color: #e4cdff; }
+.platforms p, .download-heading a { color: var(--night-muted); }
+.download-heading a, .platforms dd a { text-decoration-thickness: 1px; }
+.download-heading a:hover, .platforms dd a:hover { color: #e4cdff; }
 .download-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0.5rem; }
-.download-heading strong { font-size: 1.2rem; color: var(--night-text); }
+.download-heading h3 { font-size: 1.2rem; line-height: 1.55; }
 .download-heading a, #installer-note { font-size: 0.9rem; }
+#featured-installer:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.7rem;
+  margin-block: 1rem 1.75rem;
+}
+#featured-installer a {
+  flex: 1 1 11rem;
+  padding: 0.85rem 1rem;
+  border-radius: 0.5rem;
+  background: var(--lavender);
+  color: #221332;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+}
+#featured-installer a:hover { background: #e7d5ff; }
+#featured-installer a::before { content: "↓" / ""; margin-right: 0.5rem; }
+#other-installers { font-size: 1rem; color: #e4cdff; }
+#other-installers:not([hidden]) + #installers dd { gap: 0.85rem; }
 #installer-note { margin-block: 0.8rem; }
 .platforms dl { margin-block: 0.8rem; }
 .platforms dl div {
@@ -532,7 +552,7 @@ code { font: 0.9em ui-monospace, "DejaVu Sans Mono", monospace; }
 .platforms dt { font-weight: 690; }
 .platforms small { display: block; font-weight: 400; color: var(--night-muted); }
 .platforms dd { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.55rem; }
-#installers a {
+#other-installers[hidden] + #installers a {
   padding: 0.55rem 0.8rem;
   border-radius: 0.45rem;
   font-size: 0.9rem;
@@ -541,7 +561,7 @@ code { font: 0.9em ui-monospace, "DejaVu Sans Mono", monospace; }
   background: var(--lavender);
   text-decoration: none;
 }
-#installers a:hover { background: #e7d5ff; }
+#other-installers[hidden] + #installers a:hover { background: #e7d5ff; }
 .platforms details { border-top: 1px solid #554362; padding-top: 0.95rem; }
 .platforms summary { cursor: pointer; color: #e4cdff; font-weight: 600; }
 .platforms summary:hover { color: #fff; }
@@ -612,7 +632,7 @@ code { font: 0.9em ui-monospace, "DejaVu Sans Mono", monospace; }
 
   .platforms dl div { grid-template-columns: 1fr; }
   .platforms dd { justify-content: flex-start; }
-  .platforms small { display: inline; margin-left: 0.3rem; }
+  .platforms dt small { display: inline; margin-left: 0.3rem; }
 }
 
 @media (max-width: 22rem) {

@@ -68,6 +68,8 @@ The logo is copied from `assets/jacaplan.png`. The walkthrough is copied from `d
 
 Publish the signed desktop release as **Latest** on GitHub. The site reads the [latest public release](https://github.com/Ryan6338/JacaPlan/releases/latest) on page load, so a new version needs no Pages deployment. Keep the `vX.Y.Z` tag and `jacaplan-X.Y.Z-<platform>` filenames used by the release workflow.
 
-The download section puts Windows Setup, macOS packages and Debian packages first. **Portable downloads** expands to show all five standalone builds. The site matches exact filenames and constructs links only to uploaded assets in this repository. If any installer is missing, the site hides that option and expands the portable list. If scripts are disabled or the public API is unavailable, links open the latest release page. No GitHub token is required.
+When the browser reports Windows, macOS or desktop Linux, the download section highlights that system's installers and lists the rest under **Other operating systems**. Detection runs in the browser. The site leaves the processor choice to the visitor and labels Linux packages for Debian and Ubuntu. Mobile devices, unrecognised systems and browsers with JavaScript disabled get the full installer list.
+
+**Portable downloads** expands to show all five standalone builds. The site matches exact filenames and constructs links only to uploaded assets in this repository. If any installer is missing, the site hides that option and expands the portable list. If scripts are disabled or the public API is unavailable, links open the latest release page. No GitHub token is required.
 
 Run `python3 scripts/test_downloads.py` with Chrome installed to check the links against simulated releases without contacting GitHub. Set `CHROME` to the executable path if needed. Keep the test fixtures in sync with changes to the release filenames.
