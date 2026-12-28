@@ -62,7 +62,7 @@ fn native_frame() -> bool {
     false
 }
 
-fn caption_id() -> egui::Id {
+pub(super) fn caption_id() -> egui::Id {
     egui::Id::new("titlebar-caption")
 }
 
@@ -106,17 +106,15 @@ pub(super) fn show(
                     Mode::System => {}
                 }
             }
-            let mut version = ui.new_child(
+            let mut controls = ui.new_child(
                 egui::UiBuilder::new()
                     .max_rect(row.shrink2(vec2(4.0, 0.0)))
                     .layout(Layout::right_to_left(Align::Center)),
             );
-            version.spacing_mut().item_spacing.x = 3.0;
-            updates.version_button(&mut version);
-            version.set_style(ui.style().clone());
-            version.spacing_mut().item_spacing.x = 3.0;
-            crate::about::help_button(&mut version);
-            row.max.x = version.available_rect_before_wrap().right() - 5.0;
+            controls.spacing_mut().item_spacing.x = 3.0;
+            updates.titlebar_controls(&mut controls);
+            crate::about::help_button(&mut controls);
+            row.max.x = controls.available_rect_before_wrap().right() - 5.0;
             let mut content = ui.new_child(
                 egui::UiBuilder::new()
                     .max_rect(row)
@@ -151,11 +149,6 @@ fn paint_title(ui: &Ui, gap: Rect, title: &str) {
     if gap.width() <= 0.0 {
         return;
     }
-    // Keep the title centred when possible. In a narrow tile, slide it into
-    // the available gap so the save status cannot crowd it out completely.
-    let center = ui.max_rect().center();
-    let centered_width = 2.0 * (center.x - gap.left()).min(gap.right() - center.x);
-    let width = centered_width.max(120.0).min(gap.width());
     let palette = Palette::ui(ui);
     let color = if ui.input(|i| i.focused) {
         palette.ink
@@ -167,10 +160,9 @@ fn paint_title(ui: &Ui, gap: Rect, title: &str) {
         egui::TextStyle::Button.resolve(ui.style()),
         color,
     );
-    job.wrap = egui::text::TextWrapping::truncate_at_width(width);
+    job.wrap = egui::text::TextWrapping::truncate_at_width(gap.width());
     let text = ui.painter().layout_job(job);
-    let mut pos = center - text.size() * 0.5;
-    pos.x = pos.x.min(gap.right() - text.size().x).max(gap.left());
+    let pos = gap.center() - text.size() * 0.5;
     ui.painter().with_clip_rect(gap).galley(pos, text, color);
 }
 

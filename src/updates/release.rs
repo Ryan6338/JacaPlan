@@ -55,6 +55,7 @@ pub(super) struct Package {
     pub version: Version,
     pub binary: Asset,
     pub signature: Asset,
+    pub browser_url: String,
 }
 
 #[derive(Debug)]
@@ -115,6 +116,8 @@ fn parse(
         })
         .map(|(binary, signature)| Package {
             version: version.clone(),
+            // Use the pinned repository and exact platform filename, never an asset-supplied URL.
+            browser_url: format!("https://github.com/{repository}/releases/download/{tag}/{name}"),
             binary,
             signature,
         });
@@ -362,6 +365,13 @@ mod tests {
             let package = select(kind, &assets).unwrap();
             assert_eq!(package.binary.id, (i * 2 + 1) as u64);
             assert_eq!(package.version, version);
+            assert_eq!(
+                package.browser_url,
+                format!(
+                    "https://github.com/example/planner/releases/download/v2.0.0/{}",
+                    filename(&version, kind)
+                )
+            );
             assert!(select(kind, &assets[..i * 2 + 1]).is_none());
         }
     }

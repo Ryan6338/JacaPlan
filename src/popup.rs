@@ -7,7 +7,7 @@ use eframe::egui::{self, Context, Modifiers, ViewportBuilder, ViewportId};
 #[derive(Clone, Copy)]
 pub(super) struct Popup {
     key: &'static str,
-    size: [f32; 2],
+    pub(super) size: [f32; 2],
     minimum: [f32; 2],
 }
 
@@ -28,8 +28,8 @@ pub(super) const REPORT_PROPERTIES: Popup = Popup {
 };
 pub(super) const UPDATES: Popup = Popup {
     key: "software-updates",
-    size: [554.0, 524.0],
-    minimum: [355.0, 285.0],
+    size: [560.0, 606.0],
+    minimum: [355.0, 360.0],
 };
 
 impl Popup {

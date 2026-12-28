@@ -1,10 +1,11 @@
-//! The planner asks about stable releases in the background. Only an explicit
-//! Installing an update downloads a signed package and offers to restart.
+//! The planner checks for stable releases in the background. Only an explicit
+//! request downloads and installs a signed package.
 mod install;
 mod release;
+mod view;
 
-use crate::{App, menu, popup::UPDATES, theme::Palette, titlebar};
-use eframe::egui::{self, Context, Ui, ViewportId, mutex::Mutex};
+use crate::{App, popup::UPDATES, titlebar};
+use eframe::egui::{self, Context, ViewportId, mutex::Mutex};
 use install::{Staged, Target};
 use jacaplan::server_request;
 use release::Release;
@@ -12,11 +13,7 @@ use serde::{Deserialize, Serialize};
 use std::{
     fs,
     path::PathBuf,
-    sync::{
-        Arc,
-        atomic::{AtomicU64, Ordering},
-        mpsc::Receiver,
-    },
+    sync::{Arc, atomic::AtomicU64, mpsc::Receiver},
     time::{Duration, Instant},
 };
 
@@ -141,61 +138,6 @@ impl Updates {
         }
     }
 
-    pub(super) fn version_button(&self, ui: &mut Ui) -> egui::Response {
-        let mut state = self.0.lock();
-        let available = state.available_update();
-        let tooltip = if state.installed.is_some() {
-            "Update installed. Open release notes and restart options.".into()
-        } else if state.phase.is_some() {
-            "Updating JacaPlan…".into()
-        } else if let Some(release) = available {
-            format!(
-                "JacaPlan v{} is available. View release notes.",
-                release.version
-            )
-        } else if state.updates_disabled {
-            "View release notes".into()
-        } else {
-            "View release notes and check for updates".into()
-        };
-
-        let palette = Palette::ui(ui);
-        ui.spacing_mut().button_padding = egui::vec2(8.0, 3.0);
-        ui.spacing_mut().interact_size.y = 22.0;
-        let widgets = &mut ui.visuals_mut().widgets;
-        let color = if available.is_some() {
-            widgets.inactive.weak_bg_fill = palette.primary;
-            widgets.hovered.weak_bg_fill = palette.primary_hover;
-            widgets.active.weak_bg_fill = palette.primary_pressed;
-            widgets.inactive.bg_stroke = egui::Stroke::NONE;
-            palette.on_primary
-        } else {
-            widgets.inactive.weak_bg_fill = palette.stripe;
-            widgets.inactive.bg_stroke = egui::Stroke::new(1.0_f32, palette.line);
-            palette.ink
-        };
-        let response = ui
-            .add(
-                egui::Button::new(
-                    egui::RichText::new(titlebar::VERSION)
-                        .size(12.0)
-                        .color(color),
-                )
-                .frame(true)
-                .corner_radius(6),
-            )
-            .on_hover_cursor(egui::CursorIcon::PointingHand)
-            .on_hover_text(tooltip);
-        if response.clicked() {
-            state.open = true;
-            // Show known notes immediately, even for a skipped release or while offline.
-            if state.release.is_none() {
-                state.check(ui.ctx());
-            }
-        }
-        response
-    }
-
     fn show(&self, ctx: &Context, can_restart: bool) -> Option<PathBuf> {
         if self.is_open() {
             let state = Arc::clone(&self.0);
@@ -209,24 +151,14 @@ impl Updates {
                     }
                     let native = class != egui::ViewportClass::Embedded;
                     if (native && ctx.input(|input| input.viewport().close_requested()))
-                        || ctx.input_mut(|input| {
-                            input.consume_key(egui::Modifiers::NONE, egui::Key::Escape)
-                        })
+                        || !egui::Popup::is_any_open(ctx)
+                            && ctx.input_mut(|input| {
+                                input.consume_key(egui::Modifiers::NONE, egui::Key::Escape)
+                            })
                     {
                         state.open = false;
-                    } else if native {
-                        egui::CentralPanel::default()
-                            .show(ctx, |ui| state.content(ui, can_restart));
                     } else {
-                        let modal =
-                            egui::Modal::new(egui::Id::new("software-updates")).show(ctx, |ui| {
-                                ui.set_width(470.0);
-                                ui.set_height(365.0);
-                                state.content(ui, can_restart);
-                            });
-                        if modal.should_close() {
-                            state.open = false;
-                        }
+                        state.show_dialog(ctx, native, can_restart);
                     }
                     if !state.open || state.restart {
                         ctx.request_repaint_of(ViewportId::ROOT);
@@ -260,24 +192,6 @@ impl State {
                     .preferences
                     .hidden(&release.version.to_string(), chrono::Utc::now().timestamp())
         })
-    }
-
-    fn notes(&self, ui: &mut Ui) {
-        let (version, notes) = match &self.release {
-            Some(release) if release.newer || !release.notes.trim().is_empty() => {
-                (format!("v{}", release.version), release.notes.trim())
-            }
-            _ => (titlebar::VERSION.to_owned(), bundled_notes()),
-        };
-        ui.horizontal(|ui| {
-            ui.strong("Release notes");
-            ui.weak(version);
-        });
-        if notes.is_empty() {
-            ui.weak("No release notes were provided for this version.");
-        } else {
-            crate::markdown::show(ui, notes, crate::markdown::Source::ReleaseNotes);
-        }
     }
 
     fn persist(&mut self, ctx: &Context) {
@@ -345,132 +259,24 @@ impl State {
         }
     }
 
-    fn content(&mut self, ui: &mut Ui, can_restart: bool) {
-        ui.heading("JacaPlan updates");
-        ui.weak(format!("Running version {}", titlebar::VERSION));
-        ui.add_space(6.0);
-        if self.updates_disabled {
-            ui.label("This build has no update repository. Use your original installation method to update JacaPlan.");
-        } else if self.target.is_some() {
-            if ui
-                .checkbox(
-                    &mut self.preferences.automatic,
-                    "Check for updates automatically",
-                )
-                .changed()
-            {
-                self.persist(ui.ctx());
-            }
-        } else {
-            ui.label("Use your original installation method to update this copy.");
-        }
-        if self.settings_error {
-            ui.label("Could not save update preferences. They apply to this session only.");
-        }
-        ui.separator();
-        egui::ScrollArea::vertical()
-            .id_salt("update-details")
-            .max_height((ui.available_height() - 56.0).max(100.0))
-            .show(ui, |ui| {
-                if self.updates_disabled {
-                    self.notes(ui);
-                    return;
-                }
-                if let Some(error) = &self.error {
-                    ui.colored_label(Palette::ui(ui).critical_text, error);
-                }
-                if let Some(InstallPhase::Downloading { bytes, size }) = &self.phase {
-                    let fraction = bytes.load(Ordering::Relaxed) as f32 / *size as f32;
-                    ui.label("Downloading update…");
-                    ui.add(egui::ProgressBar::new(fraction).show_percentage());
-                    ui.ctx().request_repaint_after(Duration::from_millis(150));
-                } else if matches!(self.phase, Some(InstallPhase::Installing)) {
-                    ui.horizontal(|ui| {
-                        ui.spinner();
-                        ui.label("Installing update…");
-                    });
-                } else if self.job.is_some() {
-                    ui.horizontal(|ui| {
-                        ui.spinner();
-                        ui.label("Checking for updates…");
-                    });
-                } else if self.installed.is_some() {
-                    ui.strong("Update installed");
-                    ui.label("Restart to use the updated app.");
-                    if can_restart {
-                        if menu::primary(ui, "Restart").clicked() {
-                            self.restart = true;
-                        }
-                    } else {
-                        ui.label("Save or close your work, then return here to restart.");
-                    }
-                } else if let Some(release) = self.release.as_ref().filter(|r| r.newer) {
-                    ui.strong(format!("JacaPlan v{} is available", release.version));
-                    let version = release.version.to_string();
-                    let package = release.package.clone();
-                    let mut install = false;
-                    ui.horizontal_wrapped(|ui| {
-                        if self.target.is_some() && package.is_some() {
-                            install = menu::primary(ui, "Install Update").clicked();
-                        }
-                        ui.hyperlink_to("View release on GitHub", &release.page);
-                    });
-                    if self.target.is_some() && package.is_none() {
-                        ui.label("This release has no signed download for this platform.");
-                    }
-                    ui.horizontal_wrapped(|ui| {
-                        if ui
-                            .button("Remind me later")
-                            .on_hover_text("Remind me in three days")
-                            .clicked()
-                        {
-                            self.preferences.skipped = None;
-                            self.preferences.remind =
-                                Some((version.clone(), chrono::Utc::now().timestamp() + 3 * 86400));
-                            self.persist(ui.ctx());
-                            self.open = false;
-                        }
-                        if ui.button("Skip this version").clicked() {
-                            self.preferences.skipped = Some(version.clone());
-                            self.preferences.remind = None;
-                            self.persist(ui.ctx());
-                            self.open = false;
-                        }
-                    });
-                    if install && let (Some(target), Some(package)) = (self.target.clone(), package)
-                    {
-                        let progress = Arc::new(AtomicU64::new(0));
-                        self.phase = Some(InstallPhase::Downloading {
-                            bytes: Arc::clone(&progress),
-                            size: package.binary.size,
-                        });
-                        self.start(ui.ctx(), move || {
-                            target
-                                .prepare(&package, &progress)
-                                .map(ResultKind::Verified)
-                        });
-                        ui.ctx().request_repaint_of(ViewportId::ROOT);
-                    }
-                } else if self.error.is_none() {
-                    ui.label("JacaPlan is up to date.");
-                }
-                ui.separator();
-                self.notes(ui);
-            });
-        ui.separator();
-        ui.horizontal(|ui| {
-            if !self.updates_disabled
-                && self.installed.is_none()
-                && ui
-                    .add_enabled(self.job.is_none(), egui::Button::new("Check now"))
-                    .clicked()
-            {
-                self.check(ui.ctx());
-            }
-            if ui.button("Close").clicked() {
-                self.open = false;
-            }
+    fn install_update(&mut self, ctx: &Context) {
+        let Some(target) = self.target.clone() else {
+            return;
+        };
+        let Some(package) = self.release.as_ref().and_then(|r| r.package.clone()) else {
+            return;
+        };
+        let progress = Arc::new(AtomicU64::new(0));
+        self.phase = Some(InstallPhase::Downloading {
+            bytes: Arc::clone(&progress),
+            size: package.binary.size,
         });
+        self.start(ctx, move || {
+            target
+                .prepare(&package, &progress)
+                .map(ResultKind::Verified)
+        });
+        ctx.request_repaint_of(ViewportId::ROOT);
     }
 }
 
@@ -514,6 +320,7 @@ impl App {
 mod tests {
     use super::*;
     use crate::tests::{click_label, example_app, frame, open_project_menu};
+    use crate::theme::Palette;
     use std::sync::mpsc;
 
     fn text_rect(output: &egui::FullOutput, text: &str) -> Option<egui::Rect> {
@@ -574,10 +381,10 @@ mod tests {
         let output = frame(&mut app, &ctx, vec![]);
         assert!(text_rect(&output, "Updated calendar tools").is_some());
         assert!(
-            text_rect(&output, "Install Update").is_none(),
+            text_rect(&output, "Update now").is_none(),
             "development builds never self-replace"
         );
-        assert!(!highlighted(&ctx, &output));
+        assert!(text_rect(&output, "Update to 1.10.0").is_none());
         click_label(&mut app, &ctx, "Remind me later");
         assert!(!app.updates.is_open());
         let saved = fs::read(file).unwrap();
@@ -591,24 +398,17 @@ mod tests {
         assert_eq!(settings.as_object().unwrap().len(), 3);
     }
 
-    fn highlighted(ctx: &Context, output: &egui::FullOutput) -> bool {
-        let label = text_rect(output, titlebar::VERSION).unwrap();
-        output.shapes.iter().any(|item| {
-            matches!(&item.shape,
-            egui::Shape::Rect(rect) if rect.fill == Palette::current(ctx).primary
-                && rect.rect.contains(label.center()))
-        })
-    }
-
     #[test]
-    fn the_version_button_highlights_without_moving_the_caption_or_save_status() {
+    fn installed_version_is_borderless_and_the_update_has_its_own_button() {
         let ctx = Context::default();
         crate::configure(&ctx);
+        ctx.enable_accesskit();
         let mut app = example_app();
         app.recovered = true;
-        for width in [820., 1260.] {
+        for width in [640., 820., 1260.] {
             let draw = |app: &mut App| {
-                ctx.run(
+                let mut gap = egui::Rect::NOTHING;
+                let output = ctx.run(
                     egui::RawInput {
                         screen_rect: Some(egui::Rect::from_min_size(
                             egui::Pos2::ZERO,
@@ -616,27 +416,76 @@ mod tests {
                         )),
                         ..Default::default()
                     },
-                    |ctx| app.draw(ctx, None),
-                )
+                    |ctx| {
+                        app.draw(ctx, None);
+                        gap = ctx.read_response(titlebar::caption_id()).unwrap().rect;
+                    },
+                );
+                let title = text_rect(&output, "Field Kit Launch").unwrap();
+                assert!(
+                    (title.center().x - gap.center().x).abs() <= 1.,
+                    "{title:?} in {gap:?}"
+                );
+                output
             };
             app.updates.0.lock().release = None;
             let before = draw(&mut app);
-            assert!(!highlighted(&ctx, &before));
+            assert!(text_rect(&before, "Update to 1.10.0").is_none());
             app.updates.0.lock().release = Some(release::example());
             let output = draw(&mut app);
-            assert!(highlighted(&ctx, &output));
-            for text in ["Field Kit Launch", "Unsaved changes", titlebar::VERSION] {
-                assert_eq!(
-                    text_rect(&before, text).unwrap(),
-                    text_rect(&output, text).unwrap()
-                );
+            let palette = Palette::current(&ctx);
+            for frame in [&before, &output] {
+                let version = text_rect(frame, titlebar::VERSION).unwrap();
+                assert!(!frame.shapes.iter().any(|item| matches!(&item.shape,
+                    egui::Shape::Rect(rect) if rect.rect.contains(version.center())
+                    && (!rect.stroke.is_empty() || (rect.fill != palette.panel && rect.fill != egui::Color32::TRANSPARENT))
+                )));
+            }
+            let version = text_rect(&output, titlebar::VERSION).unwrap();
+            let button = output
+                .shapes
+                .iter()
+                .find_map(|item| match &item.shape {
+                    egui::Shape::Rect(rect)
+                        if rect.fill == palette.primary && rect.rect.top() < 30. =>
+                    {
+                        Some(rect.rect)
+                    }
+                    _ => None,
+                })
+                .unwrap();
+            assert!(button.left() > version.right() && button.bottom() <= 30.);
+            if width >= 820. {
+                assert!(button.contains_rect(text_rect(&output, "Update to 1.10.0").unwrap()));
             }
             let title = text_rect(&output, "Field Kit Launch").unwrap();
-            assert!((title.center().x - width / 2.).abs() <= 1.);
-            assert!(text_rect(&output, "Update").is_none());
-            assert!(text_rect(&output, "Update to v1.10.0").is_none());
+            let status = text_rect(&output, "Unsaved changes").unwrap();
+            assert!(title.right() < status.left() && status.right() < version.left());
+            assert!(
+                output
+                    .platform_output
+                    .accesskit_update
+                    .unwrap()
+                    .nodes
+                    .iter()
+                    .any(|(_, node)| node.role() == egui::accesskit::Role::Button
+                        && node.label() == Some("Update to 1.10.0"))
+            );
             assert!(!app.updates.is_open());
         }
+        click_label(&mut app, &ctx, "Update to 1.10.0");
+        assert!(app.updates.is_open());
+        assert!(app.updates.0.lock().job.is_none());
+        let output = frame(&mut app, &ctx, vec![]);
+        assert!(text_rect(&output, "Update available").is_some());
+        assert!(text_rect(&output, "JacaPlan 1.10.0 is available.").is_some());
+        assert!(
+            text_rect(
+                &output,
+                concat!("You have ", env!("CARGO_PKG_VERSION"), ".")
+            )
+            .is_some()
+        );
     }
 
     #[test]
@@ -686,7 +535,7 @@ mod tests {
             }
             app.updates.0.lock().release = Some(release);
             let output = frame(&mut app, &ctx, vec![]);
-            assert_eq!(highlighted(&ctx, &output), newer);
+            assert_eq!(text_rect(&output, "Update to 1.10.0").is_some(), newer);
             click_label(&mut app, &ctx, titlebar::VERSION);
             assert!(app.updates.is_open());
             assert!(app.updates.0.lock().job.is_none());
@@ -697,6 +546,128 @@ mod tests {
                 text_rect(&shown, "JacaPlan is up to date.").is_none(),
                 newer
             );
+        }
+    }
+
+    #[test]
+    fn browser_download_uses_the_matched_asset_and_never_starts_installation() {
+        for matched in [true, false] {
+            let ctx = Context::default();
+            crate::configure(&ctx);
+            let mut app = example_app();
+            let mut release = release::example();
+            let (button, expected) = if matched {
+                (
+                    "Download in web browser",
+                    release.package.as_ref().unwrap().browser_url.clone(),
+                )
+            } else {
+                release.package = None;
+                ("View release on GitHub", release.page.clone())
+            };
+            app.updates.0.lock().release = Some(release);
+            click_label(&mut app, &ctx, "Update to 1.10.0");
+            let output = frame(&mut app, &ctx, vec![]);
+            let pos = text_rect(&output, button).unwrap().center();
+            let press = |pressed| egui::Event::PointerButton {
+                pos,
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: egui::Modifiers::NONE,
+            };
+            frame(
+                &mut app,
+                &ctx,
+                vec![egui::Event::PointerMoved(pos), press(true)],
+            );
+            let output = frame(&mut app, &ctx, vec![press(false)]);
+            assert!(matches!(output.platform_output.commands.as_slice(),
+                [egui::OutputCommand::OpenUrl(open)] if open.url == expected));
+            assert!(app.updates.0.lock().job.is_none());
+            click_label(&mut app, &ctx, "Skip this version");
+            assert!(!app.updates.is_open());
+            let output = frame(&mut app, &ctx, vec![]);
+            assert!(text_rect(&output, "Update to 1.10.0").is_none());
+            assert!(text_rect(&output, titlebar::VERSION).is_some());
+        }
+    }
+
+    #[test]
+    fn update_settings_and_close_remain_accessible_with_an_update_available() {
+        let ctx = Context::default();
+        crate::configure(&ctx);
+        let mut app = example_app();
+        let tmp = tempfile::tempdir().unwrap();
+        let executable = tempfile::NamedTempFile::new_in(tmp.path()).unwrap();
+        {
+            let mut state = app.updates.0.lock();
+            state.release = Some(release::example());
+            state.settings_file = Some(tmp.path().join("updates.json"));
+            state.target = Some(
+                Target::at(
+                    executable.path().to_owned(),
+                    [0; 32],
+                    install::InstallKind::Executable,
+                )
+                .unwrap(),
+            );
+        }
+        click_label(&mut app, &ctx, "Update to 1.10.0");
+        click_label(&mut app, &ctx, "Settings");
+        let output = frame(&mut app, &ctx, vec![]);
+        assert!(text_rect(&output, "Check now").is_some());
+        click_label(&mut app, &ctx, "Check for updates automatically");
+        assert!(!app.updates.0.lock().preferences.automatic);
+        assert!(app.updates.is_open());
+        if egui::Popup::is_any_open(&ctx) {
+            frame(
+                &mut app,
+                &ctx,
+                vec![crate::tests::key(egui::Key::Escape, egui::Modifiers::NONE)],
+            );
+        }
+        assert!(app.updates.is_open());
+        click_label(&mut app, &ctx, "×");
+        assert!(!app.updates.is_open());
+        let output = frame(&mut app, &ctx, vec![]);
+        assert!(text_rect(&output, "Update to 1.10.0").is_some());
+    }
+
+    #[test]
+    fn long_notes_keep_update_actions_visible_in_a_small_window() {
+        let ctx = Context::default();
+        crate::configure(&ctx);
+        let executable = tempfile::NamedTempFile::new().unwrap();
+        let kind = install::InstallKind::Debian;
+        let mut release = release::example_for(kind);
+        release.notes = "A long change to the calendar.\n\n".repeat(100);
+        let mut state = State {
+            target: Some(Target::at(executable.path().to_owned(), [0; 32], kind).unwrap()),
+            release: Some(release),
+            ..Default::default()
+        };
+        for size in [egui::vec2(355., 360.), UPDATES.size.into()] {
+            let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, size);
+            let output = ctx.run(
+                egui::RawInput {
+                    screen_rect: Some(screen),
+                    ..Default::default()
+                },
+                |ctx| state.show_dialog(ctx, true, true),
+            );
+            let first_note = text_rect(&output, "A long change to the calendar.").unwrap();
+            let browser = text_rect(&output, "Download in web browser").unwrap();
+            assert!(first_note.top() < browser.top());
+            let mut buttons = Vec::new();
+            for label in ["Remind me later", "Skip this version", "Update now"] {
+                let rect = text_rect(&output, label).unwrap();
+                assert!(
+                    rect.top() > browser.bottom() && screen.contains_rect(rect),
+                    "{label} {rect:?}"
+                );
+                assert!(buttons.iter().all(|other| !rect.intersects(*other)));
+                buttons.push(rect);
+            }
         }
     }
 
@@ -746,7 +717,7 @@ mod tests {
             state.next_check = None;
         }
         let output = frame(&mut app, &ctx, vec![]);
-        assert!(text_rect(&output, "Install Update").is_some());
+        assert!(text_rect(&output, "Update now").is_some());
         {
             let mut state = app.updates.0.lock();
             state.job = Some(recv);
@@ -757,7 +728,7 @@ mod tests {
         }
         let output = frame(&mut app, &ctx, vec![]);
         assert!(text_rect(&output, "Downloading update…").is_some());
-        assert!(text_rect(&output, "Install Update").is_none());
+        assert!(text_rect(&output, "Update now").is_none());
 
         app.updates.0.lock().phase = Some(InstallPhase::Installing);
         let output = frame(&mut app, &ctx, vec![]);

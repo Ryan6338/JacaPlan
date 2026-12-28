@@ -114,7 +114,7 @@ pub(super) fn install(
     if (kind == InstallKind::Debian && output.status.code() == Some(126))
         || (kind == InstallKind::MacPackage && details.trim_end().ends_with("(-128)"))
     {
-        bail!("Installation was cancelled. Choose Install Update to try again.");
+        bail!("Installation was cancelled. Choose Update now to try again.");
     }
     let detail = details
         .lines()

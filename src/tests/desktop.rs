@@ -922,7 +922,15 @@ fn titlebar_keeps_a_drag_gap_and_the_planning_tabs_in_every_theme() {
                 .get_mut(&egui::ViewportId::ROOT)
                 .unwrap()
                 .native_pixels_per_point = Some(scale);
-            let output = ctx.run(input, |ctx| app.draw(ctx, None));
+            // Read the drag region in the same pass as the text, including on resize.
+            let mut gap = egui::Rect::NOTHING;
+            let output = ctx.run(input, |ctx| {
+                app.draw(ctx, None);
+                gap = ctx
+                    .read_response(crate::titlebar::caption_id())
+                    .unwrap()
+                    .rect;
+            });
             let text_rect = |label: &str| {
                 output
                     .shapes
@@ -944,12 +952,10 @@ fn titlebar_keeps_a_drag_gap_and_the_planning_tabs_in_every_theme() {
             assert!(file.right() < menu.left() && menu.left() - file.right() < 45.0);
             let status = text_rect("Local plan");
             let version = text_rect(crate::titlebar::VERSION);
-            if width >= 820.0 {
-                assert!(
-                    (caption.center().x - width * 0.5).abs() <= 1.0,
-                    "{caption:?}"
-                );
-            }
+            assert!(
+                (caption.center().x - gap.center().x).abs() <= 1.0,
+                "{caption:?} in {gap:?}"
+            );
             assert!(caption.left() > menu.right() && caption.right() < status.left() - 12.0);
             assert!(status.right() < version.left() && version.top() < 30.0);
             let controls = if cfg!(target_os = "macos") {
