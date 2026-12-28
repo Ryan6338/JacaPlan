@@ -12,6 +12,8 @@ Open [the local preview](http://localhost:8000/). This server previews the files
 
 The [Website workflow](../.github/workflows/website.yml) publishes [jacaplan.com](https://jacaplan.com/) to the existing `jacaplan` Direct Upload project. Its production branch is `main`. Keep the custom domains and DNS settings attached to this project.
 
+The **Open web app** button launches the [WebAssembly editor](web.md#automatic-deployment). The separate `jacaplan-app` Pages project serves it. Changes to the homepage alone do not rebuild the editor.
+
 - Pull requests that change `website/`, its test script or the workflow run checks without deployment credentials.
 - A push to `main` that changes files under `website/` runs the same checks. On success, a separate job checks out only `website/` at the tested commit and uses Wrangler to upload it to Pages.
 - To redeploy without a file change, choose **Actions → Website → Run workflow** on `main`. Running the workflow on any other branch only verifies the site.

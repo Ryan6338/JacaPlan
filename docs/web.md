@@ -23,9 +23,19 @@ python3 -m http.server 8077 --bind 127.0.0.1 --directory dist/web
 
 Open [the local editor](http://127.0.0.1:8077/). The modular build requires HTTP or HTTPS. Both editions require JavaScript, WebAssembly, WebGL and the browser's gzip DecompressionStream support.
 
-## Hosting
+## Automatic deployment
 
-Publish only the contents of `dist/web/` to a separate static site, for example a Cloudflare Pages project. The [landing page](website.md) and its deployment workflow are independent. Deploy the files together so the JavaScript bindings match the compiled module.
+The [Web app workflow](../.github/workflows/web-app.yml) builds the editor and checks local file editing in Chrome whenever a pull request or a push to `main` changes the editor, shared code, build inputs or workflow. It also verifies the standalone edition. Only successful builds on `main` can deploy. To rebuild manually, select **Actions → Web app → Run workflow** on `main`.
+
+The deploy job takes only the tested `dist/web/` artifact and publishes it to the `jacaplan-app` Cloudflare Pages Direct Upload project. The deploy job uses the same [GitHub environment and Pages credentials](website.md#one-time-setup) as the homepage. The build and tests run without deployment credentials. Routine deployments require no DNS access.
+
+The editor's custom domain is `app.jacaplan.com`. Keep it attached to `jacaplan-app` in Pages and point the proxied `app` CNAME to `jacaplan-app.pages.dev`. Use [the Pages address](https://jacaplan-app.pages.dev/) to check the editor independently of custom DNS. The [landing page](website.md) has its own project and workflow.
+
+When updating wasm-bindgen, update the CLI version and release archive SHA-256 in the workflow to match `Cargo.lock`. The build script also checks the CLI version before compiling.
+
+## Static hosting
+
+For a manual deployment, publish only the contents of `dist/web/`. Deploy the files together so the JavaScript bindings match the compiled module.
 
 The build script compresses the WebAssembly into `editor.bin` and checks the Pages 25 MiB asset limit. Serve the bytes as a normal binary file. The loader decompresses them before streaming the module to WebAssembly. Do not set a gzip content encoding on the file yourself. The included `_headers` configures Pages to allow WebAssembly and same-origin assets. Other static servers can use the same policy.
 

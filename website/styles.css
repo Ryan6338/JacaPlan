@@ -194,8 +194,15 @@ h1, h2, h3 { line-height: 1.1; }
   font-size: clamp(1.06rem, 1.35vw, 1.22rem);
 }
 
-.platform-note { margin-top: 1.15rem; font-size: 0.875rem; color: var(--night-muted); }
-.platform-note span { margin-inline: 0.36rem; }
+.platform-note {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem 1.15rem;
+  margin-top: 1.15rem;
+  font-size: 0.875rem;
+  color: var(--night-muted);
+}
+.platform-note a { color: var(--night-text); white-space: nowrap; }
 
 .product-frame {
   display: block;
@@ -748,6 +755,10 @@ html:has(.mac-download-dialog[open], .mac-guide[open]) { overflow: hidden; }
   .platforms dl div { grid-template-columns: 1fr; }
   .platforms dd { justify-content: flex-start; }
   .platforms dt small { display: inline; margin-left: 0.3rem; }
+}
+
+@media (max-width: 25rem) {
+  .hero .button { width: 100%; }
 }
 
 @media (max-width: 22rem) {

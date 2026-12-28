@@ -28,6 +28,7 @@ window.addEventListener('load', () => {
   output.id = 'downloads';
   output.textContent = JSON.stringify({
     hero: document.querySelector('.hero .button-primary').textContent,
+    editor: links('.hero a.button-outline'),
     heading: document.querySelector('.download-heading h3').textContent,
     featured: links('#featured-installer > a'),
     alternative: links('#featured-installer p a'),
@@ -232,6 +233,7 @@ window.addEventListener('load', () => {
         self.assertEqual(state["portable"], sorted(PREFIX + s for s in INSTALLERS))
         self.assertEqual(state["heading"], "Installers")
         self.assertEqual(state["hero"], "Download JacaPlan")
+        self.assertEqual(state["editor"], ["https://jacaplan-app.pages.dev/"])
         self.assertFalse(state["featured"] or state["others"])
         self.assertFalse(state["expanded"] or state["note"])
 
@@ -244,6 +246,7 @@ window.addEventListener('load', () => {
             with self.subTest(system=system):
                 state = self.render(ASSETS, **browser)
                 self.assertEqual(state["hero"], f"Download for {system}")
+                self.assertEqual(state["editor"], ["https://jacaplan-app.pages.dev/"])
                 title = f"Download for {system}"
                 if system == "Linux":
                     title += " Debian & Ubuntu"
