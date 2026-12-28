@@ -2,7 +2,7 @@
 
 ## v0.4.3
 
-- JacaPlan offers the walkthrough the first time you open the app. Updating keeps your choice. You can start the walkthrough anytime from **? → Walkthrough**.
+- JacaPlan offers the walkthrough on first launch. Updates won’t repeat the invitation. You can start it anytime from ? → Walkthrough.
 - Floating instructions sit beside the highlighted control. The demo cursor pauses for a second at each target. Use the controls in the instructions or toolbar, or click the demo to start practising.
 - Finished demos shrink into a corner and repeat in close-up at normal size. Choose **Hide demo** to clear the corner or **Replay** to watch at full size.
 - After each exercise, click **Continue**, press **Enter** or wait for the guide to advance. When the next lesson uses another tab, the guide highlights it and waits for you to click.
