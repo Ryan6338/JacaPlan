@@ -1,5 +1,11 @@
 # JacaPlan release notes
 
+## v0.4.2
+
+- When a walkthrough demo ends, the guide immediately highlights the first action and outlines the matching control. You can start without an extra click.
+- After adding two tasks in Gantt, practise switching to **Columns → Presaved → Entry**. The next demo keeps those columns visible while showing how to link the tasks.
+- The manual has clearer screenshots and illustrated instructions for recovering an unsaved plan.
+
 ## v0.4.1
 
 - See the running version and any available update separately in the title bar. The Updates window shows download and installation progress, offers a restart when ready, and provides a browser download for manual installation.
