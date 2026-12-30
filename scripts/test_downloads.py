@@ -9,7 +9,8 @@ import shutil
 import subprocess
 import tempfile
 import unittest
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urljoin, urlsplit
+from xml.etree import ElementTree
 
 from release_artifacts import INSTALLERS, names
 
@@ -101,19 +102,45 @@ window.addEventListener('load', () => {
 """
 
 
-class LocalFiles(HTMLParser):
+ORIGIN = "https://jacaplan.com"
+
+
+class SitePage(HTMLParser):
     def __init__(self):
         super().__init__()
-        self.paths = set()
+        self.links = set()
+        self.ids = set()
+        self.canonicals = []
+        self.meta = {}
+        self.title = ""
+        self.in_title = False
 
     def handle_starttag(self, tag, attrs):
+        fields = dict(attrs)
+        if "id" in fields:
+            self.ids.add(fields["id"])
+        if tag == "title":
+            self.in_title = True
+        if tag == "link" and fields.get("rel") == "canonical":
+            self.canonicals.append(fields.get("href"))
+        if tag == "meta":
+            key = fields.get("property") or fields.get("name")
+            self.meta[key] = fields.get("content")
+            if key == "og:image":
+                self.links.add(fields["content"])
         for name, value in attrs:
-            if name not in ("src", "srcset", "href") or not value:
+            if name not in ("src", "srcset", "href", "poster") or not value:
                 continue
             for item in value.split(",") if name == "srcset" else [value]:
-                url = urlsplit(item.split()[0])
-                if not url.scheme and not url.netloc and url.path not in ("", "/"):
-                    self.paths.add(url.path.lstrip("/"))
+                self.links.add(item.split()[0])
+
+    def handle_data(self, data):
+        if self.in_title:
+            self.title += data
+
+    def handle_endtag(self, tag):
+        if tag == "title":
+            self.in_title = False
 
 
 class Downloads(unittest.TestCase):
@@ -130,14 +157,46 @@ class Downloads(unittest.TestCase):
                 self.assertNotIn(b"ANIM", (folder / f"{name}-still.webp").read_bytes())
 
     def test_static_files(self):
-        for page in ("index.html", "404.html"):
-            files = LocalFiles()
-            files.feed((SITE / page).read_text(encoding="utf-8"))
-            for relative in files.paths:
-                with self.subTest(page=page, file=relative):
-                    path = (SITE / relative).resolve()
-                    self.assertTrue(path.is_relative_to(SITE) and path.is_file())
-                    self.assertGreater(path.stat().st_size, 0)
+        pages = {}
+        expected = set()
+        for path in SITE.rglob("*.html"):
+            route = "/" + path.relative_to(SITE).as_posix().removesuffix("index.html")
+            page = pages[route] = SitePage()
+            page.feed(path.read_text(encoding="utf-8"))
+            with self.subTest(route=route):
+                self.assertFalse(route.startswith("/samples/"))
+                if route == "/404.html":
+                    self.assertEqual(page.meta.get("robots"), "noindex")
+                    continue
+                expected.add(ORIGIN + route)
+                self.assertEqual(page.canonicals, [ORIGIN + route])
+                self.assertEqual(page.meta["og:url"], ORIGIN + route)
+                self.assertTrue(page.title and page.meta["description"])
+                self.assertEqual(page.meta["og:title"], page.title)
+                self.assertEqual(page.meta["og:description"], page.meta["description"])
+                self.assertNotIn("noindex", page.meta.get("robots", ""))
+
+        for route, page in pages.items():
+            for link in page.links:
+                url = urlsplit(urljoin(ORIGIN + route, link))
+                if url.netloc != urlsplit(ORIGIN).netloc:
+                    continue
+                with self.subTest(page=route, link=link):
+                    target = unquote(url.path)
+                    if target in pages:
+                        if url.fragment:
+                            self.assertIn(unquote(url.fragment), pages[target].ids)
+                    else:
+                        path = (SITE / target.lstrip("/")).resolve()
+                        self.assertTrue(path.is_relative_to(SITE) and path.is_file())
+                        self.assertGreater(path.stat().st_size, 0)
+
+        sitemap = ElementTree.parse(SITE / "sitemap.xml")
+        ns = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
+        locations = [loc.text for loc in sitemap.findall(f"{ns}url/{ns}loc")]
+        self.assertCountEqual(locations, expected)
+        self.assertIn(f"Sitemap: {ORIGIN}/sitemap.xml",
+                      (SITE / "robots.txt").read_text(encoding="utf-8").splitlines())
 
     def render(self, assets, tag="v1.2.3", *, pending=False, hints=None, probe=PROBE, **browser):
         release = dict(tag_name=tag, draft=False, prerelease=False, assets=assets)

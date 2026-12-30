@@ -30,7 +30,7 @@ The **Open web app** button launches the [WebAssembly editor](web.md#automatic-d
 If GitHub Actions is unavailable, use the same [Direct Upload project](https://developers.cloudflare.com/pages/get-started/direct-upload/).
 
 1. In **Workers & Pages → jacaplan → Deployments**, choose **Create deployment**.
-2. Select **Preview** to test changes or **Production** to publish. Upload the ZIP created below and verify that `index.html`, `404.html`, `_headers`, `robots.txt`, `sitemap.xml`, `site.js`, `styles.css`, `assets/` and `samples/` appear at its root.
+2. Select **Preview** to test changes or **Production** to publish. Upload the ZIP created below and verify that `index.html`, `404.html`, `_headers`, `robots.txt`, `sitemap.xml`, `site.js`, `styles.css`, `assets/`, `samples/`, `guides/` and `microsoft-project-alternative/` appear at its root.
 3. Choose **Save and deploy**. Check the production responses below after publishing.
 
 Create a fresh ZIP from the repository root. Only include the public site files.
@@ -38,8 +38,20 @@ Create a fresh ZIP from the repository root. Only include the public site files.
 ```sh
 mkdir -p output
 (cd website && python3 -m zipfile -c ../output/jacaplan-pages.zip \
-  index.html 404.html _headers robots.txt sitemap.xml site.js styles.css assets samples)
+  index.html 404.html _headers robots.txt sitemap.xml site.js styles.css \
+  assets samples guides microsoft-project-alternative)
 ```
+
+### Local checks
+
+Keep each public page in its own directory with an `index.html`. Link to the directory with a trailing slash and list its HTTPS canonical URL once in `sitemap.xml`. Keep HTML out of the download-only `samples/` directory.
+
+```sh
+node --check website/site.js
+python3 scripts/test_downloads.py
+```
+
+The Python checks cover local links, fragments, assets, social metadata and the sitemap as well as the Chrome download tests described below. Recheck the rover dates and saved simulation when updating the sample.
 
 ### Production checks
 

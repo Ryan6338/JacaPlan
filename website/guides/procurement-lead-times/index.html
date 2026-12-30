@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>How to link procurement lead times to a Gantt chart | JacaPlan</title>
+  <meta name="description" content="Try the Orchard survey rover plan. Increase one camera lead time by seven days and trace the effect on the software backlog, Sprint 3 and handover.">
+  <link rel="canonical" href="https://jacaplan.com/guides/procurement-lead-times/">
+  <meta name="theme-color" content="#171222">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="JacaPlan">
+  <meta property="og:url" content="https://jacaplan.com/guides/procurement-lead-times/">
+  <meta property="og:title" content="How to link procurement lead times to a Gantt chart | JacaPlan">
+  <meta property="og:description" content="Try the Orchard survey rover plan. Increase one camera lead time by seven days and trace the effect on the software backlog, Sprint 3 and handover.">
+  <meta property="og:image" content="https://jacaplan.com/assets/field-kit-gantt.webp">
+  <meta property="og:image:alt" content="Field Kit Launch in JacaPlan’s Gantt view, with task links and a release milestone.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/png" href="/assets/jacaplan.png">
+  <link rel="stylesheet" href="/styles.css?v=9">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="/"><img src="/assets/jacaplan.png" alt="" width="32" height="32">JacaPlan</a>
+      <nav class="site-nav" aria-label="Main">
+        <a href="/#features">Features</a>
+        <a href="/#demo">Demo</a>
+        <a href="/#learn">Docs</a>
+      </nav>
+      <div class="header-actions">
+        <a class="repo-link" href="https://app.jacaplan.com/">Web app</a>
+        <a class="button button-small button-header" href="/#download">Download</a>
+      </div>
+    </div>
+  </header>
+  <main id="main">
+    <article>
+      <header class="hero guide-header">
+        <div class="container reading">
+          <p class="eyebrow hero-eyebrow">Orchard survey rover · Procurement</p>
+          <h1>How to link procurement lead times to a Gantt chart</h1>
+          <p class="lead">If a camera arrives a week late, can the team still deliver the rover on time? In this example the team misses its current handover date by five calendar days.</p>
+          <div class="button-group">
+            <a class="button button-primary" href="/samples/orchard-pilot.jplan" download>Download the rover plan (.jplan)</a>
+            <a class="button button-outline" href="/#download">Get JacaPlan for desktop</a>
+          </div>
+        </div>
+      </header>
+
+      <div class="container reading guide">
+        <h2>Follow the camera order to Sprint 3</h2>
+        <p>The Orchard survey rover pilot is partway through development. The team approved the design on 17 November 2026 and ordered the survey camera on 20 November. It hasn’t arrived yet.</p>
+        <ol>
+          <li>In JacaPlan, choose <strong>File → Open plan…</strong> and select the downloaded <code>orchard-pilot.jplan</code>. Use <strong>Save as…</strong> to work on a copy. In the <a href="https://app.jacaplan.com/">web editor</a>, use <strong>Open…</strong> and <strong>Save a copy</strong>.</li>
+          <li>In <a href="https://ryan6338.github.io/JacaPlan/procurement.html#plan-when-purchases-arrive">Procurement</a>, choose <strong>Columns → Presaved → Scheduling</strong>. Find <strong>Survey camera</strong> (OR-010). Its <strong>Predecessors</strong> field points to <strong>Design approved</strong> (task 6). <strong>Required by</strong> points to <strong>Sprint 3 - Camera link</strong> (task 19).</li>
+          <li>Right-click the camera and open <strong>Item information…</strong> to check the links and order date. The estimated lead time is <code>33ed?</code>. The <code>ed</code> counts elapsed days, including weekends. The question mark marks an estimate.</li>
+          <li>In <a href="https://ryan6338.github.io/JacaPlan/backlog.html#plan-work-in-time-blocks">Backlog</a>, set <strong>Time block</strong> to Sprint 3. <strong>Read camera timestamps</strong> is blocked. The team can still test row matching and gap detection on recorded images. Use <strong>Show in Gantt</strong> to see the scheduled sprint.</li>
+        </ol>
+        <h2>Change only the lead time</h2>
+        <p>In the camera’s item dialog, replace <code>33ed?</code> with <code>40ed?</code> in <strong>Estimated Lead Time</strong> and choose <strong>Save item</strong>. Keep the order date, links and baseline intact. Compare <strong>Available</strong> with the Gantt dates for Sprint 3 and <strong>Pilot handed over</strong>.</p>
+        <table>
+          <caption>Orchard pilot · JacaPlan 0.4.4 scheduling engine</caption>
+          <thead><tr><th scope="col">Event</th><th scope="col">Current plan<br>33 days</th><th scope="col">Test copy<br>40 days</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Camera available</th><td>23 Dec 2026<br>00:00</td><td>30 Dec 2026<br>00:00</td></tr>
+            <tr><th scope="row">Sprint 3 starts</th><td>23 Dec 2026<br>08:00</td><td>30 Dec 2026<br>08:00</td></tr>
+            <tr><th scope="row">Pilot handed over</th><td>4 Feb 2027<br>17:00</td><td>9 Feb 2027<br>17:00</td></tr>
+          </tbody>
+        </table>
+        <h2>Why does a week cost five days?</h2>
+        <p>Sprint 3 also needs <strong>Platform ready</strong> (task 12, 10 December) and <strong>Sprint 2</strong> (task 18, 21 December). Both finish before the camera arrives. If another dependency finished later, the purchase could use that spare time, or float, without moving the sprint. Here the camera controls the start.</p>
+        <p>The sprint needs five working days. The original week includes two project holidays, 25 and 28 December, plus the weekend. Moving the start from 23 to 30 December removes only three working days. The sprint now ends on 6 January instead of 31 December. Those three working days move handover from Thursday 4 February to Tuesday 9 February, across a weekend.</p>
+        <p>The <strong>original baseline</strong> remains 22 January 2027 at 17:00. The project was already scheduled to finish 13 calendar days later before this test. The sample also records changes to wiring and fieldwork. Only the extra five days here isolate the effect of the longer lead time.</p>
+        <aside aria-label="Related guide">
+          <a class="text-link" href="/guides/monte-carlo-project-scheduling/">How much time should you allow for uncertainty? Calculate a P80 finish →</a>
+        </aside>
+      </div>
+    </article>
+  </main>
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <a class="brand" href="/"><img src="/assets/jacaplan.png" width="30" height="30" alt="">JacaPlan</a>
+      <nav aria-label="Project">
+        <a href="https://app.jacaplan.com/">Open web app</a>
+        <a href="https://ryan6338.github.io/JacaPlan/">Manual</a>
+        <a href="https://github.com/Ryan6338/JacaPlan">Source code</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

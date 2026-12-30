@@ -3,15 +3,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>JacaPlan — Free, open-source project planning software</title>
-  <meta name="description" content="Build Gantt charts, link tasks and check resource capacity with JacaPlan. Open local plans in your browser or work offline on Windows, macOS and Linux.">
+  <title>JacaPlan | Free open-source project management for engineers</title>
+  <meta name="description" content="Plan hardware and software together. Link purchases to sprints, see what moves your finish date and try a rover project on desktop or in your browser.">
   <link rel="canonical" href="https://jacaplan.com/">
   <meta name="theme-color" content="#171222">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="JacaPlan">
   <meta property="og:url" content="https://jacaplan.com/">
-  <meta property="og:title" content="JacaPlan — Free, open-source project planning software">
-  <meta property="og:description" content="Plan projects in your browser or on your desktop. Build Gantt charts, assign work and see how a delay changes your finish date.">
+  <meta property="og:title" content="JacaPlan | Free open-source project management for engineers">
+  <meta property="og:description" content="Plan hardware and software together. Link purchases to sprints, see what moves your finish date and try a rover project on desktop or in your browser.">
   <meta property="og:image" content="https://jacaplan.com/assets/field-kit-gantt.webp">
   <meta property="og:image:type" content="image/webp">
   <meta property="og:image:width" content="1280">
@@ -27,7 +27,7 @@
     }
   </script>
   <link rel="icon" type="image/png" href="assets/jacaplan.png">
-  <link rel="stylesheet" href="styles.css?v=8">
+  <link rel="stylesheet" href="styles.css?v=9">
   <script src="site.js?v=8" defer></script>
 </head>
 <body>
@@ -51,15 +51,16 @@
     <section class="hero" aria-labelledby="hero-title">
       <div class="container hero-grid">
         <div class="hero-copy">
-          <p class="eyebrow hero-eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>Open-source project planning</p>
-          <h1 id="hero-title">See what moves <span>your finish date.</span></h1>
-          <p>Build a schedule, assign work, and follow the impact of every delay. Edit local files in your browser or work offline with the desktop app.</p>
+          <p class="eyebrow hero-eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>See what moves your finish date</p>
+          <h1 id="hero-title">Plan hardware and software <span>projects together</span></h1>
+          <p>JacaPlan is free, open-source project management software for engineering teams. Link parts orders to software sprints and see how a late delivery affects handover.</p>
           <div class="button-group">
             <a class="button button-primary" href="#download">Download JacaPlan</a>
             <a class="button button-outline" href="https://app.jacaplan.com/">Open web app</a>
           </div>
           <p class="platform-note">
-            <span>Windows, macOS, Linux and web · Alpha</span>
+            <span>Work on Windows, macOS or Linux, or open a local plan in your browser.</span>
+            <strong>Alpha release</strong>
             <a href="#demo">Try the demo</a>
           </p>
         </div>
@@ -91,33 +92,33 @@
         <div class="feature-grid">
           <article class="feature-card">
             <div class="feature-icon marks-schedule" aria-hidden="true"><i></i><i></i><i></i></div>
-            <h3>Gantt &amp; dependencies</h3>
-            <p>Drag task bars, set working calendars, and trace the critical path in the Gantt or network view.</p>
+            <h3><a href="https://ryan6338.github.io/JacaPlan/gantt.html">Gantt &amp; dependencies</a></h3>
+            <p>Drag task bars, set working calendars and trace the critical path in the <a href="https://ryan6338.github.io/JacaPlan/network.html">network view</a>.</p>
           </article>
           <article class="feature-card">
             <div class="feature-icon marks-resources" aria-hidden="true"><i></i><i></i><i></i></div>
-            <h3>Resources &amp; capacity</h3>
+            <h3><a href="https://ryan6338.github.io/JacaPlan/resources.html">Resources &amp; capacity</a></h3>
             <p>Assign people and equipment, then compare demand with available hours.</p>
           </article>
           <article class="feature-card">
             <div class="feature-icon marks-progress" aria-hidden="true"><i></i><i></i><i></i></div>
-            <h3>Baselines &amp; costs</h3>
+            <h3><a href="https://ryan6338.github.io/JacaPlan/tracking.html">Baselines &amp; costs</a></h3>
             <p>Save the original schedule, enter actual work, and compare dates, costs, and earned value with the plan.</p>
           </article>
           <article class="feature-card">
             <div class="feature-icon marks-risk" aria-hidden="true"><i></i><i></i><i></i></div>
-            <h3>Schedule risk</h3>
-            <p>Simulate uncertain task durations and delivery times to estimate the chance of meeting a deadline.</p>
+            <h3><a href="/guides/monte-carlo-project-scheduling/">Monte Carlo schedule risk</a></h3>
+            <p>Simulate uncertain task durations and delivery times. Compare the scheduled finish with the P80 date.</p>
           </article>
           <article class="feature-card">
             <div class="feature-icon marks-linked" aria-hidden="true"><i></i><i></i><i></i></div>
-            <h3>Linked projects</h3>
-            <p>Coordinate dependencies and shared resources across separate schedules in a master plan.</p>
+            <h3><a href="/guides/procurement-lead-times/">Procurement &amp; lead times</a></h3>
+            <p>Link a purchase to a sprint in the <a href="https://ryan6338.github.io/JacaPlan/backlog.html">software backlog</a>. See which work has to wait for parts.</p>
           </article>
           <article class="feature-card">
             <div class="feature-icon marks-export" aria-hidden="true"><i></i><i></i><i></i></div>
-            <h3>Local files &amp; exports</h3>
-            <p>Keep editable <code>.jplan</code> files, exchange schedules as XML, and share PDF, spreadsheets, or interactive HTML.</p>
+            <h3><a href="https://ryan6338.github.io/JacaPlan/files.html">Local files &amp; exports</a></h3>
+            <p>Keep editable <code>.jplan</code> files and <a href="https://ryan6338.github.io/JacaPlan/linked-projects.html">link projects</a>. Check <a href="/microsoft-project-alternative/">Microsoft Project file exchange</a> before switching.</p>
           </article>
         </div>
       </div>
@@ -131,6 +132,7 @@
           <p>Give bench setup one more working day. Validation starts later and pushes the field release back by a day.</p>
           <p class="demo-subtext">The shaded dates mark a weekend and a site holiday. The thin bars show the original schedule after you apply the delay.</p>
           <a class="text-link" href="samples/parallel-tracks.jplan" download>Download the Field Kit sample <span class="file-type">.jplan</span></a>
+          <a class="text-link" href="/guides/procurement-lead-times/">Try a week’s delay on the rover camera</a>
         </div>
         <fieldset class="schedule-card">
           <legend class="sr-only">Field Kit Launch schedule scenario</legend>

@@ -6,10 +6,12 @@
 
 <p align="center">
   <strong>Open-source project planning for Windows, macOS and Linux.</strong><br />
-  Build a schedule offline, assign people and see how a delay changes your finish date.
+  Build a schedule, assign people and see how a delay changes your finish date.
 </p>
 
 <p align="center">
+  <a href="https://jacaplan.com/">Website</a> ·
+  <a href="https://jacaplan.com/guides/procurement-lead-times/">Rover scheduling guide</a> ·
   <a href="#download">Download</a> ·
   <a href="https://ryan6338.github.io/JacaPlan/#open-the-walkthrough">Walkthrough</a> ·
   <a href="https://ryan6338.github.io/JacaPlan/">Manual</a> ·
@@ -36,7 +38,7 @@ The thin bars show the original dates. Use **Save as** to keep the sample intact
 
 ## Web editor
 
-[Build JacaPlan for the browser](docs/web.md) to edit local `.jplan` files with the same Rust scheduling engine and Gantt chart. The build produces a static web app and an optional standalone HTML file that runs offline. **Save a copy** downloads your changes and leaves the original file untouched.
+[Build JacaPlan for the browser](docs/web.md) to edit local `.jplan` files with the same Rust scheduling engine and Gantt chart. The build produces a static web app and an optional standalone HTML file. **Save a copy** downloads your changes and leaves the original file untouched.
 
 ## Download
 
@@ -93,4 +95,4 @@ The applicable software licence governs its warranty and liability terms. This n
 
 JacaPlan’s original source, documentation and examples are available under your choice of the [MIT License](LICENSE-MIT) or the [Apache License 2.0](LICENSE-APACHE).
 
-Third-party material retains its own terms. See [ATTRIBUTION.md](ATTRIBUTION.md) and [NOTICE](NOTICE). Select **? → About JacaPlan** in the title bar to check the installed version and read the project, dependency and font licences offline.
+Third-party material retains its own terms. See [ATTRIBUTION.md](ATTRIBUTION.md) and [NOTICE](NOTICE). Select **? → About JacaPlan** in the title bar to check the installed version and read the project, dependency and font licences.

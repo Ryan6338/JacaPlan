@@ -185,7 +185,8 @@ h1, h2, h3 { line-height: 1.1; }
   font-weight: 760;
 }
 
-.hero h1 span { display: block; color: #d7baff; }
+.hero h1 span { color: var(--lavender); }
+.hero-copy h1 { font-size: clamp(2.6rem, 4.3vw, 3.85rem); text-wrap: balance; }
 
 .hero-copy > p:not(.eyebrow, .platform-note) {
   max-width: 32rem;
@@ -272,6 +273,8 @@ h1, h2, h3 { line-height: 1.1; }
 .feature-card { padding: clamp(1.3rem, 2.25vw, 2rem); background: #fffdfc; }
 .feature-card h3, .learn-card h3 { font-size: 1.26rem; font-weight: 720; letter-spacing: -0.027em; }
 .feature-card p, .learn-card p { margin-top: 0.6rem; color: var(--muted); }
+.feature-card a { text-decoration-color: #b69cda; text-decoration-thickness: 1px; }
+.feature-card a:hover { color: var(--purple); text-decoration-color: currentColor; }
 code { font: 0.9em ui-monospace, "DejaVu Sans Mono", monospace; }
 
 .feature-icon {
@@ -326,6 +329,7 @@ code { font: 0.9em ui-monospace, "DejaVu Sans Mono", monospace; }
 .demo-copy > p:not(.eyebrow) { max-width: 38ch; margin-top: 0.95rem; }
 .demo-subtext { color: var(--muted); }
 .demo-copy > a { display: inline-block; margin-top: 1.35rem; }
+.demo-copy > a + a { display: block; width: fit-content; margin-top: 0.75rem; }
 
 .text-link { color: var(--purple); font-weight: 720; text-decoration-thickness: 1px; }
 .text-link:hover { color: #351363; }
@@ -585,6 +589,57 @@ code { font: 0.9em ui-monospace, "DejaVu Sans Mono", monospace; }
 .site-footer p, .site-footer nav { color: var(--night-muted); font-size: 0.9rem; }
 .site-footer nav { display: flex; flex-wrap: wrap; gap: 0.6rem 1.5rem; }
 .site-footer a:hover { color: #fff; }
+
+/* Static guides */
+.reading { max-width: 48rem; }
+.hero.guide-header { padding-block: clamp(2.75rem, 6vw, 5.25rem); }
+.hero.guide-header h1 {
+  font-size: clamp(2.05rem, 5vw, 3.5rem);
+  line-height: 1.06;
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+}
+.lead {
+  margin-block: 1.3rem 1.55rem;
+  font-size: clamp(1.05rem, 1.9vw, 1.25rem);
+  color: var(--night-muted);
+}
+.guide {
+  padding-block: clamp(2.4rem, 5vw, 4rem);
+  line-height: 1.65;
+  font-size: clamp(1rem, 1.65vw, 1.125rem);
+  overflow-wrap: anywhere;
+}
+.guide h2 {
+  font-size: clamp(1.65rem, 3.5vw, 2.25rem);
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+}
+.guide h2:not(:first-child) { margin-top: 2.5rem; }
+.guide p, .guide li { margin-top: 1rem; }
+.guide ol { padding-left: 1.55em; }
+.guide li { padding-left: 0.3em; }
+.guide li::marker { font-weight: 700; color: var(--purple); }
+.guide a { color: var(--purple); }
+.guide table {
+  width: 100%;
+  margin-block: 1.55rem;
+  border-collapse: collapse;
+  font-size: clamp(0.89rem, 1.9vw, 1.05rem);
+  line-height: 1.4;
+  background: white;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+}
+.guide caption { text-align: left; color: var(--muted); margin-bottom: 0.65rem; }
+.guide :is(td, th) { padding: clamp(0.48rem, 1.45vw, 1rem); border-bottom: 1px solid var(--line); }
+.guide thead { color: var(--night-text); background: #35254c; }
+.guide .highlight { background: #eee7f6; color: var(--purple); font-weight: 700; }
+.guide aside { margin-top: 2.5rem; padding-top: 1.5rem; border-top: 1px solid var(--line); }
+@media (max-width: 34rem) {
+  .guide .formats th:first-child { width: 26%; }
+  .guide .formats th:last-child { width: 32%; }
+}
 
 dialog {
   width: min(calc(100% - 1.5rem), 72rem);
