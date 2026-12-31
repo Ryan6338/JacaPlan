@@ -25,6 +25,10 @@
   <a href="#licence"><img src="https://img.shields.io/badge/licence-MIT%20OR%20Apache--2.0-518516" alt="MIT OR Apache-2.0" /></a>
 </p>
 
+<p align="center">
+  <a href="https://openmacapps.com/apps/jaca-plan/"><img src="https://openmacapps.com/badge-large.svg" width="192" height="52" alt="Listed on OpenMacApps" /></a>
+</p>
+
 ![JacaPlan saves a baseline, extends Bench setup by one working day and traces the delayed release through the network diagram.](docs/screenshots/demo.gif)
 
 **Try it yourself.** Choose **? → Walkthrough** in the title bar to build a schedule from a blank practice plan. Watch the cursor demonstrate each step, then try it yourself, from adding the first task to creating a delivery report. Your open project stays separate.
